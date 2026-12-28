@@ -57,6 +57,7 @@ import { ConfigurationManager } from './ConfigurationManager.jsx'
 import { defaultConfigs } from './configuration.js'
 import { fontSizes, installProject, projectExtension } from './project.js'
 import { ProjectTransfer } from './ProjectTransfer.jsx'
+import { ChildRuleForm, childTitle } from './ChildRuleForm.jsx'
 import './style.css'
 import './lists.css'
 
@@ -94,7 +95,7 @@ function Logo() {
     </svg>
   )
 }
-function RuleBranch({ row, selected, select, nested = false }) {
+function RuleBranch({ row, selected, select, context, nested = false }) {
   const [expanded, setExpanded] = useState(true)
   const { file, name, line, children, missing, reference } = row
   const label = missing || row.showName ? name : file
@@ -116,6 +117,8 @@ function RuleBranch({ row, selected, select, nested = false }) {
         )}
         <button
           title={title}
+          aria-haspopup={missing ? undefined : 'menu'}
+          onContextMenu={missing ? undefined : (e) => context(e, row, setExpanded)}
           className={'file ' + (!missing && selected(row) ? 'chosen ' : '') + (missing ? 'error' : '')}
           onClick={() => select(row)}
         >
@@ -131,6 +134,7 @@ function RuleBranch({ row, selected, select, nested = false }) {
               row={child}
               selected={selected}
               select={select}
+              context={context}
               nested
             />
           ))}
@@ -189,6 +193,7 @@ function Workspace({ existing, importedName, replace }) {
     [focus, focusMode] = useState(false)
   const [open, expand] = useState(true),
     [outline, showOutline] = useState(true)
+  const [child, setChild] = useState(null)
   const [dialog, modal] = useState(''),
     [menu, toggle] = useState('')
   const [page, setPage] = useState('Console'),
@@ -329,6 +334,7 @@ function Workspace({ existing, importedName, replace }) {
     document.querySelector('.tab.current')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   }, [file])
   const close = () => {
+    setChild(null)
     setIncoming(null)
     modal('')
     toggle('')
@@ -347,6 +353,38 @@ function Workspace({ existing, importedName, replace }) {
   function selectRule(row) {
     activate(row.file)
     if (row.line > 1 || row.showName || row.missing) showLocation(row.file, row.line)
+  }
+  function ruleMenu(e, row, setExpanded) {
+    e.preventDefault()
+    const anchor = e.currentTarget.getBoundingClientRect()
+    setChild({ row, setExpanded, x: e.clientX || anchor.left, y: e.clientY || anchor.bottom })
+    toggle('rule')
+  }
+  function saveChild(plan) {
+    const parent = child.row.file
+    const next = { ...files, [parent]: plan.parentSource, [plan.file]: plan.code }
+    // Persister le parent et son enfant ensemble avant de changer d’onglet.
+    try {
+      localStorage.setItem(
+        key,
+        JSON.stringify({ ...latest.current, files: next, file: plan.file, tabs: [...tabs, plan.file] }),
+      )
+    } catch {
+      throw Error('Enregistrement impossible. Vérifiez le stockage local du navigateur.')
+    }
+    const state = parent === file ? editor.current.state : cache.current.get(parent)
+    if (plan.change && state?.doc.toString() === parsed.current.get(parent).source) {
+      const transaction = state.update({ changes: plan.change })
+      if (parent === file) editor.current.dispatch(transaction)
+      else cache.current.set(parent, transaction.state)
+    }
+    cache.current.delete(plan.file)
+    child.setExpanded(true)
+    setFiles(next)
+    activate(plan.file)
+    requestAnimationFrame(() => {
+      if (latest.current.file === plan.file) go(2, 5)
+    })
   }
   function closeTab(name) {
     if (tabs.length === 1) {
@@ -617,6 +655,28 @@ function Workspace({ existing, importedName, replace }) {
         if (!e.target.closest('.menuWrap')) toggle('')
       }}
     >
+      {menu === 'rule' && child && (
+        <div
+          className="menuWrap dropdown ruleMenu"
+          role="menu"
+          aria-label="Actions de la règle"
+          style={{
+            left: Math.max(4, Math.min(child.x, window.innerWidth - 246)),
+            top: Math.max(4, Math.min(child.y, window.innerHeight - 54)),
+          }}
+        >
+          <button
+            autoFocus
+            role="menuitem"
+            onClick={() => {
+              toggle('')
+              modal(childTitle)
+            }}
+          >
+            <FilePlus2 size={16} /> {childTitle}…
+          </button>
+        </div>
+      )}
       <input type="file" ref={pick} hidden onChange={load} />
       <input
         type="file"
@@ -721,6 +781,7 @@ function Workspace({ existing, importedName, replace }) {
                     row={row}
                     selected={selectedRule}
                     select={selectRule}
+                    context={ruleMenu}
                   />
                 ))}
             </div>
@@ -1026,7 +1087,15 @@ function Workspace({ existing, importedName, replace }) {
       )}
       {dialog && dialog !== 'Listes SSE' && dialog !== 'Configuration' && dialog !== projectDialog && (
         <Modal title={dialog} close={close} wide={['Générer une règle', 'Référence MOWGLI'].includes(dialog)}>
-          {dialog === 'Générer une règle' ? (
+          {dialog === childTitle ? (
+            <ChildRuleForm
+              programs={parsed.current}
+              row={child.row}
+              active={child.row.file === file ? currentRoutine?.name : undefined}
+              save={saveChild}
+              close={close}
+            />
+          ) : dialog === 'Générer une règle' ? (
             <Generator insert={isRoot ? null : insert} create={create} />
           ) : dialog === 'Référence MOWGLI' ? (
             <Library insert={insert} />
@@ -1107,7 +1176,7 @@ function Workspace({ existing, importedName, replace }) {
                   ))}
               {dialog === 'À propos' && (
                 <>
-                  <b>Mowgli Studio · 0.9</b>
+                  <b>Mowgli Studio · 0.9.1</b>
                   <p>
                     IDE indépendant pour le langage de politique Skyhigh SSE. Les fichiers et les paramètres
                     sont enregistrés dans ce navigateur. Utilisez Fichier → Exporter le projet pour les

@@ -192,6 +192,12 @@ Avec **Web.Request**, essayer `https://example.org/setup.exe` puis `https://exam
 
 ## Organiser les règles enfants avec INCLUDE
 
+Dans **Règles proxy**, faites un clic droit sur le parent et choisissez **Créer une règle enfant…**. Si le fichier regroupe plusieurs routines, choisissez celle à modifier. Saisissez le nom, vérifiez l’aperçu puis cliquez sur **Créer la règle**.
+
+Studio crée un fichier `.mwg` avec une routine `ON ANY`, ajoute `INCLUDE` juste avant l’accolade finale du parent et ouvre l’enfant dans l’éditeur. Pour un fragment sans routine, la commande est ajoutée en fin de fichier. Si une inclusion de cet enfant existe déjà dans le parent, elle reste à son emplacement initial. Un `END` antérieur conserve son effet.
+
+Pour « Filtre IA », Studio crée `Filtre_IA.mwg`, conserve le libellé dans `displayName` et insère `INCLUDE "Filtre_IA"`. Les noms de fichiers et de routines déjà utilisés sont signalés avant la création.
+
 Dans `Redirections.mwg`, ajoutez les deux règles enfants dans l’ordre souhaité.
 
 ```mowgli

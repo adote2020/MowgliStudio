@@ -120,6 +120,7 @@ export function linkIncludes(entry, programs, routines, issues) {
       file: program.file,
       name: node.name,
       showName,
+      routine: target !== group.file ? node.name : undefined,
       multiple: target !== group.file && group.declared.size > 1,
       line: program.line(node.t.from),
       children: [],

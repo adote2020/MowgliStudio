@@ -1,0 +1,92 @@
+import { keywords } from './catalog.js'
+import { ROOT_POLICY, lex } from './language.js'
+
+export function parentRoutines(program, row) {
+  const routines = program.roots.filter((n) => n.kind === 'routine')
+  return row.routine ? routines.filter((n) => n.name === row.routine) : routines
+}
+
+// CodeMirror et le parseur comptent les sauts de ligne comme un seul caractère.
+function includeEdit(source, routine, command) {
+  if (!routine) {
+    const prefix = source && !source.endsWith('\n') ? '\n' : ''
+    return { from: source.length, to: source.length, insert: prefix + command + '\n' }
+  }
+  const { close, body, t } = routine
+  const lineStart = (pos) => source.lastIndexOf('\n', pos - 1) + 1
+  const indentation = (pos) => source.slice(lineStart(pos), pos).match(/^[ \t]*/)[0]
+  const before = source.slice(lineStart(close), close)
+  const base = indentation(t.from)
+  const indent = body.map((n) => indentation(n.t.from)).find((s) => s.length > base.length) || base + '    '
+  if (!before.trim()) {
+    return { from: lineStart(close), to: lineStart(close), insert: indent + command + '\n' }
+  }
+  return {
+    from: close - before.match(/[ \t]*$/)[0].length,
+    to: close,
+    insert: '\n' + indent + command + '\n' + base,
+  }
+}
+
+function applyEdit(program, change) {
+  const { raw } = program
+  const { from, to, insert } = change
+  const eol = raw.match(/\r\n?|\n/)?.[0] || '\n'
+  let offset = from
+  for (const match of raw.matchAll(/\r\n/g)) {
+    if (match.index >= offset) break
+    offset++
+  }
+  return raw.slice(0, offset) + insert.replaceAll('\n', eol) + raw.slice(offset + to - from)
+}
+
+export function prepareChild(programs, parentFile, routineName, draft) {
+  const p = programs.get(parentFile)
+  if (!p || parentFile === ROOT_POLICY) return { error: 'Choisissez un fichier de règles.' }
+  const routine = p.roots.find((n) => n.kind === 'routine' && n.name === routineName)
+  if ((routineName && !routine) || (!p.valid && lex(p.source, p.lists).length > 1)) {
+    return { error: 'Corrigez les erreurs du fichier parent avant de créer une règle enfant.' }
+  }
+  if (!routine && p.roots.some((n) => n.kind === 'routine'))
+    return { error: 'Choisissez la routine parente.' }
+
+  const label = draft
+    .trim()
+    .replace(/\.mwg$/i, '')
+    .trim()
+  if (!draft) return { empty: true }
+  const name = label
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .replace(/[\s-]+/g, '_')
+  if (!/^[A-Za-z]\w*$/.test(name) || keywords.includes(name)) {
+    return { error: 'Commencez par une lettre et utilisez un nom non réservé, sans caractères spéciaux.' }
+  }
+  const file = name + '.mwg'
+  if (Array.from(programs.keys()).some((f) => f.toLowerCase() === file.toLowerCase())) {
+    return { error: 'Le fichier ' + file + ' existe déjà.' }
+  }
+  for (const other of programs.values()) {
+    if (
+      other.symbols.some(
+        (s) => s.kind === 'routine' && (s.name === name || [name, label].includes(s.attributes.displayName)),
+      )
+    ) {
+      return { error: 'Une règle du projet utilise déjà ce nom.' }
+    }
+  }
+  const command = 'INCLUDE "' + name + '"'
+  const existing = p.invocations.find(
+    (n) => n.kind === 'INCLUDE' && n.owner === (routineName || '') && [name, label, file].includes(n.x.value),
+  )
+  const change = existing ? null : includeEdit(p.source, routine, command)
+  const attribute = label === name ? '' : ' [displayName=' + JSON.stringify(label) + ']'
+  const code = 'ROUTINE ' + name + ' ON ANY' + attribute + ' {\n    \n}'
+  return {
+    file,
+    code,
+    command: existing ? 'INCLUDE ' + JSON.stringify(existing.x.value) : command,
+    change,
+    parentSource: change ? applyEdit(p, change) : p.raw,
+  }
+}

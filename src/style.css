@@ -277,6 +277,17 @@ nav button,
   padding: 0 11px;
   gap: 40px;
 }
+.dropdown.ruleMenu {
+  position: fixed;
+  width: min(240px, calc(100vw - 8px));
+}
+.ruleMenu button {
+  justify-content: flex-start;
+  gap: 9px;
+}
+.ruleMenu svg {
+  color: var(--accent);
+}
 .dropdown button:hover {
   background: var(--active);
   color: var(--accent);
@@ -1096,6 +1107,19 @@ kbd {
   padding: 3px 7px;
   border-radius: 4px;
   background: var(--raised);
+}
+.childRule {
+  overflow-wrap: anywhere;
+}
+.childRule .actions {
+  margin-top: 0;
+}
+.includePreview {
+  display: grid;
+  gap: 8px;
+}
+.includePreview pre {
+  padding: 10px 12px;
 }
 .dialog:has(.projectTransfer) {
   width: min(475px, 95vw);
