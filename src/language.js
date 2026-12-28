@@ -1,6 +1,7 @@
 import { types, index, match, triggers, keywords, split } from './catalog.js'
 import { listTypes, lookups, listError } from './lists.js'
 import { defaultConfigs, settingTypes, configId } from './configuration.js'
+import { linkIncludes } from './includes.js'
 
 const priority = {
   OR: 1,
@@ -414,6 +415,15 @@ function parse(src, lists, file, globals = [], configs = defaultConfigs) {
       }
       return { kind: 'END', target, t }
     }
+    if (eat('INCLUDE')) {
+      if (!at().v.startsWith('"')) fail('INCLUDE attend un nom de règle entre guillemets.')
+      const x = atom()
+      x.end = x.t.to
+      if (!x.value.trim()) report(x.t, 'Le nom de la règle enfant est vide.')
+      const node = { kind: 'INCLUDE', x, t, owner: routine }
+      invocations.push(node)
+      return node
+    }
     if (eat('CALL')) {
       const x = expression()
       check(t, x.type, 'STRING')
@@ -546,7 +556,6 @@ export function analyzeProject(files, file, lists = [], cache = new Map(), confi
     return result
   }
   const policy = Object.hasOwn(files, ROOT_POLICY) ? parsed(ROOT_POLICY) : undefined
-  if (file === ROOT_POLICY) return link(policy, [])
   // Une modification des déclarations invalide la portée de tous les fichiers dépendants.
   const programs = Object.keys(files)
     .filter((key) => key !== ROOT_POLICY)
@@ -591,7 +600,9 @@ function link(entry, programs) {
     ...(entry.policy?.issues || []).map((issue) => ({ ...issue, file: ROOT_POLICY })),
     ...entry.issues,
   ]
-  for (const { x, t } of entry.invocations) {
+  const includes = linkIncludes(entry, programs, routines, issues)
+  for (const { x, t, kind } of entry.invocations) {
+    if (kind !== 'CALL') continue
     if (x.kind !== 'literal' || x.type !== 'STRING') continue
     if (entry.symbols.some((s) => s.kind === 'routine' && s.name === x.value && s.t.from < t.from)) continue
     const { message, severity } = resolveRoutine(x.value, entry)
@@ -610,5 +621,12 @@ function link(entry, programs) {
     const { program, node } = resolveRoutine(name, entry)
     if (node) routineRefs.push({ name, file: program.file, line: program.line(node.t.from) })
   }
-  return { ...entry, issues, valid: !issues.some((i) => i.severity === 'error'), resolveRoutine, routineRefs }
+  return {
+    ...entry,
+    issues,
+    valid: !issues.some((i) => i.severity === 'error'),
+    resolveRoutine,
+    routineRefs,
+    includes,
+  }
 }

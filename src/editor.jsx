@@ -93,17 +93,19 @@ function complete(context) {
   const before = context.state.sliceDoc(0, context.pos)
   const tail = before.split('\n').pop()
   const lists = context.state.facet(resources)
-  const invocation = tail.match(/\bCALL(?:\s*\(\s*|\s+)("?)\s*(\w*)$/)
+  const invocation = tail.match(/\b(CALL|INCLUDE)(?:\s*\(\s*|\s+)(?:"([^"]*)|(\w*))$/)
   if (invocation && !/(?:#|\/\/)/.test(tail.slice(0, invocation.index))) {
-    const quoted = !!invocation[1]
+    const quoted = invocation[2] !== undefined
     const hasEnd = quoted && context.state.sliceDoc(context.pos, context.pos + 1) === '"'
-    const options = context.state.facet(project).current.routineRefs.map(({ name, file, line }) => ({
+    const p = context.state.facet(project).current
+    const refs = invocation[1] === 'INCLUDE' ? p.includes.refs : p.routineRefs
+    const options = refs.map(({ name, file, line }) => ({
       label: name,
       type: 'function',
       detail: file + ' · L. ' + line,
-      apply: (quoted ? '' : '"') + name + (hasEnd ? '' : '"'),
+      apply: (quoted ? '' : '"') + JSON.stringify(name).slice(1, -1) + (hasEnd ? '' : '"'),
     }))
-    if (options.length) return { from: context.pos - invocation[2].length, options }
+    if (options.length) return { from: context.pos - (invocation[2] ?? invocation[3]).length, options }
   }
   const argument = before.match(/\b(MWG\.\w+)\s*\(\s*("?)((?:[^"\\\n]|\\.)*)$/)
   const lookup = lookups.get(argument?.[1])
@@ -239,6 +241,20 @@ const info = hoverTooltip(
     const p = view.state.facet(project).current
     const invocation = p.invocations.find((a) => a.t.from <= pos && pos < a.x.end)
     if (invocation) {
+      if (invocation.kind === 'INCLUDE') {
+        const child = p.includes.targets.get(invocation)
+        if (child?.node)
+          return tooltip(
+            invocation.t.from,
+            'Règle enfant · ' +
+              child.node.name +
+              '\n' +
+              child.program.file +
+              ' · ligne ' +
+              child.program.line(child.node.t.from) +
+              '\nExécutée en fin de routine.',
+          )
+      }
       const ref = p.routineRefs.find((r) => r.name === invocation.x.value)
       if (ref)
         return tooltip(invocation.t.from, 'ROUTINE ' + ref.name + '\n' + ref.file + ' · ligne ' + ref.line)

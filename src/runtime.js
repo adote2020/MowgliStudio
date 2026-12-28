@@ -342,7 +342,8 @@ export function simulate(program, ctx) {
     decision = 'neutral',
     reason = 'Aucune décision explicite',
     visited = 0
-  const resolveRoutine = program.resolveRoutine
+  const { resolveRoutine, includes } = program
+  let pending = []
   const globalNames = new Set(program.globals.map((s) => s.name))
   let routines = new Map(),
     vars = new Map()
@@ -528,9 +529,20 @@ export function simulate(program, ctx) {
   function invoke(n) {
     const name = evaluate(n.x)
     current = program.line(n.t.from)
-    const target = routines.has(name) ? { program, node: routines.get(name) } : resolveRoutine(name, program)
+    const child = n.kind === 'INCLUDE'
+    const target = child
+      ? includes.targets.get(n)
+      : routines.has(name)
+        ? { program, node: routines.get(name) }
+        : resolveRoutine(name, program)
     if (target.message) throw Error(target.message)
-    const title = 'CALL "' + name + '"'
+    if (child && !target.program.valid) throw Error('Règle enfant invalide · ' + target.program.file)
+    const title = n.kind + ' "' + name + '"'
+    if (child && !matchesTrigger(target.node)) {
+      const skipped = title + ' · ignoré pour ' + ctx.trigger
+      trace(skipped, snapshot(skipped))
+      return
+    }
     trace(title, snapshot(title))
     const caller = { program, env, vars, routines, current }
     // Un appel explicite partage la transaction HTTP et le budget de simulation.
@@ -542,7 +554,7 @@ export function simulate(program, ctx) {
       program = target.program
       routines = new Map()
     }
-    // Les globales traversent chaque CALL. Les autres variables suivent la portée lexicale du fichier.
+    // CALL et INCLUDE partagent les globales et respectent la portée lexicale du fichier.
     for (const key of external ? globalNames : target.node.visible) {
       if (!caller.env.has(key)) continue
       env.set(key, caller.env.get(key))
@@ -559,6 +571,23 @@ export function simulate(program, ctx) {
       const back = 'Retour de ' + name
       trace(back, snapshot(back))
     }
+    return result
+  }
+  function matchesTrigger(n) {
+    return n.events.includes(ctx.trigger) || n.events.includes('ANY')
+  }
+  // Les blocs IF et LOOP partagent la file de leur routine. Chaque appel a sa propre file.
+  function runScope(body) {
+    const outer = pending
+    pending = []
+    let result = run(body)
+    if (!result) {
+      for (const n of pending) {
+        result = invoke(n)
+        if (result) break
+      }
+    }
+    pending = outer
     return result
   }
   function runRoutine(n) {
@@ -579,7 +608,7 @@ export function simulate(program, ctx) {
   function block(body, routine) {
     const parent = env
     env = new Map(parent)
-    const result = run(body)
+    const result = routine ? runScope(body) : run(body)
     if (routine) {
       if (!result) current = program.line(routine.close)
       const title = 'Fin de ' + routine.name
@@ -601,7 +630,10 @@ export function simulate(program, ctx) {
       switch (n.kind) {
         case 'routine':
           routines.set(n.name, n)
-          if (n.events.includes(ctx.trigger) || n.events.includes('ANY')) result = runRoutine(n)
+          if (!includes.localChildren.has(n) && matchesTrigger(n)) result = runRoutine(n)
+          break
+        case 'INCLUDE':
+          pending.push(n)
           break
         case 'CALL':
           result = invoke(n)
@@ -649,11 +681,14 @@ export function simulate(program, ctx) {
           evaluate(n.x)
           if (n.x.name !== 'DEBUG') snapshot(n.x.name)
           break
-        case 'END':
+        case 'END': {
           if (n.target === 0) break
           if (typeof n.target === 'string' && !frames.includes(n.target))
             throw Error('Routine parente inconnue.')
+          const title = 'END (' + n.target + ') · fin de ' + (frames.at(-1) || program.file || 'la règle')
+          trace(title, snapshot(title))
           return n
+        }
         case 'EXIT':
           stop('neutral', 'Déclencheur interrompu par EXIT')
           break
@@ -677,7 +712,7 @@ export function simulate(program, ctx) {
       program = entry
       current = 0
     }
-    run(program.roots)
+    runScope(program.roots)
     if (!visited && program.roots.length && program.roots.every((n) => n.kind === 'routine'))
       reason = 'Aucune routine pour ' + ctx.trigger
   } catch (e) {

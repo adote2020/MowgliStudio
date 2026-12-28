@@ -422,19 +422,38 @@ aside {
   color: #a397d5;
   fill: #9d89e125;
 }
-.tree .file {
-  padding-left: 30px;
-  gap: 10px;
+.ruleRow {
+  display: flex;
+  padding-left: 24px;
   position: relative;
+  min-width: 115px;
 }
-.tree .file:before {
+.ruleChildren {
+  margin-left: 13px;
+  padding-left: 5px;
+  border-left: 1px solid var(--border);
+}
+.ruleChildren > .ruleBranch > .ruleRow::before {
   content: '';
   position: absolute;
-  left: 13px;
-  top: 0;
-  bottom: 0;
-  background: var(--border);
-  width: 1px;
+  top: 16px;
+  left: -6px;
+  width: 10px;
+  border-top: 1px solid var(--border);
+}
+.tree .ruleToggle {
+  position: absolute;
+  left: 3px;
+  width: 21px;
+  justify-content: center;
+  color: var(--muted);
+}
+.tree .file {
+  padding: 0 6px;
+  gap: 8px;
+}
+.tree .file.error svg {
+  color: inherit;
 }
 .file svg,
 .tab svg {

@@ -1,0 +1,45 @@
+{
+  "format": "mowgli-studio-project",
+  "version": 1,
+  "rootPolicy": "NUMBER enfantsVisites = 0",
+  "files": [
+    {
+      "name": "Redirections.mwg",
+      "source": "ROUTINE Redirections ON (Web.Request) {\n    // Tester https://example.org/ pour interrompre la routine.\n    IF MWG.Host(MWG.Url()) == \"example.org\" THEN {\n        DEBUG(\"Arrêt avant les enfants\")\n        END (1)\n    }\n\n    DEBUG(\"Redirections\")\n    INCLUDE \"AI\"\n    INCLUDE \"Translator\"\n}"
+    },
+    {
+      "name": "AI.mwg",
+      "source": "ROUTINE AI ON ANY {\n    enfantsVisites = enfantsVisites + 1\n    DEBUG(\"AI\")\n}"
+    },
+    {
+      "name": "Translator.mwg",
+      "source": "ROUTINE Translator ON ANY {\n    enfantsVisites = enfantsVisites + 1\n    DEBUG(\"Translator\")\n    DEBUG(enfantsVisites)\n}"
+    }
+  ],
+  "lists": [],
+  "configurations": [],
+  "simulation": {
+    "trigger": "Web.Request",
+    "initial": "Web.Request",
+    "url": "https://example.net/",
+    "urlCategory": "",
+    "method": "GET",
+    "ip": "192.0.2.10",
+    "user": "test@example.net",
+    "groups": "",
+    "status": "200",
+    "headers": "",
+    "responseHeaders": ""
+  },
+  "editor": {
+    "activeFile": "Redirections.mwg",
+    "tabs": [
+      "Redirections.mwg"
+    ],
+    "settings": {
+      "theme": "Sombre",
+      "size": 14,
+      "wrap": false
+    }
+  }
+}

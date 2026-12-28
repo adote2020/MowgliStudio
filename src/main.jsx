@@ -94,6 +94,51 @@ function Logo() {
     </svg>
   )
 }
+function RuleBranch({ row, selected, select, nested = false }) {
+  const [expanded, setExpanded] = useState(true)
+  const { file, name, line, children, missing, reference } = row
+  const label = missing || row.showName ? name : file
+  const title = missing
+    ? 'Vérifier INCLUDE "' + name + '"'
+    : (nested ? 'Règle enfant · ' : '') + file + ' · ligne ' + line + (name ? ' · ' + name : '')
+  return (
+    <div className="ruleBranch">
+      <div className="ruleRow">
+        {children.length > 0 && (
+          <button
+            className="ruleToggle"
+            aria-expanded={expanded}
+            aria-label={(expanded ? 'Réduire ' : 'Développer ') + label}
+            onClick={() => setExpanded(!expanded)}
+          >
+            {expanded ? <ChevronDown /> : <ChevronRight />}
+          </button>
+        )}
+        <button
+          title={title}
+          className={'file ' + (!missing && selected(row) ? 'chosen ' : '') + (missing ? 'error' : '')}
+          onClick={() => select(row)}
+        >
+          {missing ? <TriangleAlert /> : reference ? <ArrowRight /> : <FileCode2 />}
+          <span>{label}</span>
+        </button>
+      </div>
+      {expanded && children.length > 0 && (
+        <div className="ruleChildren">
+          {children.map((child, i) => (
+            <RuleBranch
+              key={child.file + ':' + child.name + ':' + i}
+              row={child}
+              selected={selected}
+              select={select}
+              nested
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
 const openDefault = Object.keys(examples).slice(0, 2)
 const icons = {
   good: CircleCheck,
@@ -298,6 +343,10 @@ function Workspace({ existing, importedName, replace }) {
     setFile(name)
     setTabs((t) => (t.includes(name) ? t : [...t, name]))
     if (screenSmall()) showLeft(false)
+  }
+  function selectRule(row) {
+    activate(row.file)
+    if (row.line > 1 || row.showName || row.missing) showLocation(row.file, row.line)
   }
   function closeTab(name) {
     if (tabs.length === 1) {
@@ -555,7 +604,11 @@ function Workspace({ existing, importedName, replace }) {
         resize(Math.max(100, Math.min(window.innerHeight * 0.65, window.innerHeight - a.clientY - 26)))
     }
   }
-  const firstRoutine = program.symbols.find((s) => s.kind === 'routine')
+  const currentRoutine = program.symbols.find(
+    (s) => s.kind === 'routine' && program.line(s.t.from) <= cursor[0] && cursor[0] <= program.line(s.close),
+  )
+  const firstRoutine = currentRoutine || program.symbols.find((s) => s.kind === 'routine')
+  const selectedRule = (row) => row.file === file && (!row.multiple || row.name === currentRoutine?.name)
   return (
     <div
       className={'app ' + (settings.theme === 'Clair' ? 'light' : '')}
@@ -662,16 +715,13 @@ function Workspace({ existing, importedName, replace }) {
                 {open ? <FolderOpen /> : <FolderClosed />}Règles proxy
               </button>
               {open &&
-                rules.map((f) => (
-                  <button
-                    key={f}
-                    title={f}
-                    className={'file ' + (f === file ? 'chosen' : '')}
-                    onClick={() => activate(f)}
-                  >
-                    <FileCode2 />
-                    <span>{f}</span>
-                  </button>
+                program.includes.roots.map((row) => (
+                  <RuleBranch
+                    key={row.file + ':' + (row.showName ? row.name : '')}
+                    row={row}
+                    selected={selectedRule}
+                    select={selectRule}
+                  />
                 ))}
             </div>
             <section className="resourceSection">
@@ -1057,7 +1107,7 @@ function Workspace({ existing, importedName, replace }) {
                   ))}
               {dialog === 'À propos' && (
                 <>
-                  <b>Mowgli Studio · 0.8.1</b>
+                  <b>Mowgli Studio · 0.9</b>
                   <p>
                     IDE indépendant pour le langage de politique Skyhigh SSE. Les fichiers et les paramètres
                     sont enregistrés dans ce navigateur. Utilisez Fichier → Exporter le projet pour les
@@ -1065,9 +1115,9 @@ function Workspace({ existing, importedName, replace }) {
                   </p>
                   <p>
                     La simulation initialise les variables de Root Policy puis exécute le fichier actif pour
-                    un seul déclencheur. CALL peut exécuter les routines des autres fichiers du projet. Les
-                    services distants et réglages du tenant ne sont pas exécutés. Vérifiez vos règles dans un
-                    environnement de test Skyhigh avant déploiement.
+                    un seul déclencheur. CALL exécute une routine immédiatement. INCLUDE lance les règles
+                    enfants en fin de routine. Les services distants et réglages du tenant ne sont pas
+                    exécutés. Vérifiez vos règles dans un environnement de test Skyhigh avant déploiement.
                   </p>
                   <button className="secondary" onClick={ref}>
                     Consulter la référence

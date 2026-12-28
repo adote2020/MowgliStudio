@@ -190,11 +190,32 @@ Avec **Web.Request**, essayer `https://example.org/setup.exe` puis `https://exam
 - Un appel explicite ignore le filtre `ON` de la routine cible. Les autres instructions à la racine de son fichier ne s’exécutent pas. Les fichiers partagent la requête, la réponse, les listes SSE et les variables de **Root Policy**. Les variables locales de l’appelant restent dans sa portée.
 - La fin du bloc ou `END` rend la main. `EXIT` et `MWG.Exit("Motif")` interrompent le déclencheur. `MWG.Block("Motif")` et `MWG.Allow("Motif")` arrêtent également toute la simulation. La forme courte `MWG.Exit()` est acceptée localement. Utiliser la forme avec motif pour SSE.
 
-Le projet local tient lieu de catalogue de routines. Il ne reproduit pas l’ordre de chargement des instructions `INCLUDE` sur SSE. L’export du fichier appelant reste indépendant de celui des routines appelées.
+## Organiser les règles enfants avec INCLUDE
+
+Dans `Redirections.mwg`, ajoutez les deux règles enfants dans l’ordre souhaité.
+
+```mowgli
+ROUTINE Redirections ON (Web.Request) {
+    IF MWG.Host(MWG.Url()) == "example.org" THEN {
+        END (1)
+    }
+    INCLUDE "AI"
+    INCLUDE "Translator"
+}
+```
+
+Déclarez les routines `AI` et `Translator` dans le projet. Après `INCLUDE "`, la complétion propose les règles disponibles. Le nom technique est prioritaire. Studio accepte aussi un `displayName` unique ou le nom du fichier avec ou sans extension `.mwg` si celui-ci contient au plus une routine. Un fichier sans déclaration est traité comme une règle sur `ANY`.
+
+- Dans **Règles proxy**, dépliez le parent pour ouvrir ses enfants. L’arbre suit le code, y compris les conditions non exécutées. Les références partagées sont indiquées par une flèche. Un enfant manquant est signalé, une ambiguïté ou un cycle produit une erreur.
+- `CALL` s’exécute immédiatement. Le simulateur retient les `INCLUDE` rencontrés dans les branches exécutées et lance les enfants à la fin normale du parent, dans l’ordre, en respectant leur déclencheur `ON`. Un enfant termine ses propres descendants avant le suivant. Les globales de **Root Policy** restent partagées.
+- `END (1)` termine la routine courante sans lancer ses enfants restants. Dans un enfant, il rend la main au parent qui peut passer au suivant. Une décision terminale, `EXIT` ou une erreur arrête la simulation. La console et le débogueur indiquent le fichier et la ligne de chaque étape.
+- Le projet sert de catalogue local. Les contraintes de chargement propres au tenant SSE ne sont pas reproduites. Pour transférer l’arbre complet, choisissez **Exporter le projet**.
+
+**Essai** — Sauvegardez votre projet puis importez [regles-enfants.mowgli.json](exemples/regles-enfants.mowgli.json). Simulez `Redirections.mwg` avec `https://example.net/` pour voir `Redirections`, `AI`, `Translator` et le compteur à 2. Avec `https://example.org/`, seul le message d’arrêt apparaît dans la sortie DEBUG.
 
 ## Ce que couvre la simulation
 
-Chaque simulation démarre dans le fichier actif avec un contexte neuf pour un seul événement. Seul un appel explicite exécute une routine d’un autre fichier. Les fragments sans routine sont acceptés pour tester une expression ou une suite d’instructions.
+Chaque simulation démarre dans le fichier actif avec un contexte neuf pour un seul événement. Les autres fichiers interviennent via `CALL` et `INCLUDE`. Les fragments sans routine sont acceptés pour tester une expression ou une suite d’instructions.
 
 La validation locale couvre notamment les variables typées, les collections VECTOR et MAP, les opérateurs, les appels et surcharges, la notation pointée, IF/THEN/ELSE, FOR, LOOP, BREAK, CONTINUE, ROUTINE, CALL, END et EXIT. Les 861 signatures de fonctions et 149 signatures de procédures extraites des deux références Skyhigh sont complétées par des opérations génériques du guide du langage.
 

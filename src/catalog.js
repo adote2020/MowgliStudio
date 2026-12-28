@@ -9,7 +9,7 @@ export const references = {
 }
 export const triggers = ['Web.Request', 'Web.Response', 'EmbeddedObject', 'Error']
 export const keywords =
-  'ROUTINE ON ANY IF THEN ELSE LOOP FOR IN DO BREAK CONTINUE CALL EXIT END TRUE FALSE NOT OR AND SORTED'.split(
+  'ROUTINE ON ANY IF THEN ELSE LOOP FOR IN DO BREAK CONTINUE CALL INCLUDE EXIT END TRUE FALSE NOT OR AND SORTED'.split(
     ' ',
   )
 export const help = {
