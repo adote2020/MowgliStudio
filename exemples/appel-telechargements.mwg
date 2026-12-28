@@ -1,0 +1,9 @@
+// Utilise la routine de telechargements.mwg, même si son onglet est fermé.
+// Tester avec https://example.org/document.pdf puis https://example.org/setup.exe
+STRING domaine = MWG.Url.Host
+CALL "Telechargements"
+IF domaine == "interdit.example" THEN {
+    MWG.Block("Site interdit")
+} ELSE {
+    MWG.Allow("Site autorisé")
+}

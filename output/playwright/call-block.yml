@@ -1,0 +1,160 @@
+- generic [ref=e3]:
+  - banner [ref=e4]:
+    - generic [ref=e11]:
+      - text: Mowgli
+      - emphasis [ref=e12]: Studio
+    - navigation [ref=e13]:
+      - button "Fichier" [ref=e15] [cursor=pointer]
+      - button "Édition" [ref=e17] [cursor=pointer]
+      - button "Affichage" [ref=e19] [cursor=pointer]
+      - button "Aide" [ref=e21] [cursor=pointer]
+    - button "Enregistré" [ref=e22] [cursor=pointer]
+    - generic [ref=e26]:
+      - button "Générer" [ref=e27] [cursor=pointer]
+      - button "Valider" [ref=e32] [cursor=pointer]
+      - button "Simuler" [active] [ref=e37] [cursor=pointer]
+  - main [ref=e41]:
+    - generic [ref=e42]:
+      - button "Explorateur" [ref=e43] [cursor=pointer]
+      - button "Rechercher dans le fichier" [ref=e48] [cursor=pointer]
+      - button "Listes SSE" [ref=e52] [cursor=pointer]
+      - button "Référence MOWGLI" [ref=e57] [cursor=pointer]
+      - button "Simulateur" [ref=e60] [cursor=pointer]
+      - button "Raccourcis clavier" [ref=e63] [cursor=pointer]
+      - button "Paramètres" [ref=e66] [cursor=pointer]
+    - complementary [ref=e70]:
+      - generic [ref=e71]:
+        - text: Explorateur
+        - button "Nouveau fichier" [ref=e72] [cursor=pointer]
+        - button "Actions sur le fichier" [ref=e77] [cursor=pointer]
+      - generic [ref=e82]:
+        - button "Règles proxy" [ref=e83] [cursor=pointer]
+        - button "filtrage-web.mwg" [ref=e88] [cursor=pointer]
+        - button "controle-acces.mwg" [ref=e95] [cursor=pointer]
+        - button "en-tetes.mwg" [ref=e102] [cursor=pointer]
+        - button "telechargements.mwg" [ref=e109] [cursor=pointer]
+        - button "nouvelle-regle.mwg" [ref=e420] [cursor=pointer]
+      - generic [ref=e116]:
+        - generic [ref=e117]:
+          - button "Listes SSE 0" [ref=e118] [cursor=pointer]:
+            - text: Listes SSE
+            - generic [ref=e123]: "0"
+          - button "Créer une liste" [ref=e124] [cursor=pointer]
+        - button "Créer une liste…" [ref=e126] [cursor=pointer]
+      - button "Structure" [ref=e128] [cursor=pointer]
+      - button "Référence MOWGLI" [ref=e153] [cursor=pointer]
+    - generic [ref=e156]:
+      - generic [ref=e157]:
+        - generic [ref=e158]:
+          - generic [ref=e159]:
+            - button "filtrage-web.mwg" [ref=e160] [cursor=pointer]
+            - button "Fermer filtrage-web.mwg" [ref=e167] [cursor=pointer]
+          - generic [ref=e171]:
+            - button "controle-acces.mwg" [ref=e172] [cursor=pointer]
+            - button "Fermer controle-acces.mwg" [ref=e179] [cursor=pointer]
+          - generic [ref=e427]:
+            - button "nouvelle-regle.mwg" [ref=e428] [cursor=pointer]
+            - button "Fermer nouvelle-regle.mwg" [ref=e435] [cursor=pointer]
+          - generic [ref=e550]:
+            - button "telechargements.mwg" [ref=e551] [cursor=pointer]
+            - button "Fermer telechargements.mwg" [ref=e558] [cursor=pointer]
+        - button "Créer un fichier" [ref=e183] [cursor=pointer]
+        - button "Mode concentration" [ref=e185] [cursor=pointer]
+        - button "Afficher ou masquer le simulateur" [ref=e191] [cursor=pointer]
+      - generic [ref=e194]: Règles proxynouvelle-regle.mwg
+      - generic [ref=e627]:
+        - generic [ref=e629]: "1"
+        - textbox "Éditeur MOWGLI" [ref=e633]:
+          - generic [ref=e634]: CALL "Telechargements"
+      - generic [ref=e259]:
+        - generic [ref=e261]:
+          - button "Console" [ref=e262] [cursor=pointer]
+          - button "Problèmes 0" [ref=e469] [cursor=pointer]:
+            - text: Problèmes
+            - generic [ref=e266]: "0"
+          - button "Variables 2" [ref=e643] [cursor=pointer]:
+            - text: Variables
+            - generic [ref=e644]: "2"
+          - button "Débogage" [ref=e269] [cursor=pointer]
+          - button "Effacer la console" [ref=e645] [cursor=pointer]
+          - button "Réduire ou ouvrir la console" [ref=e283] [cursor=pointer]
+        - generic [ref=e649]:
+          - button "00:17:50 Validation réussie · nouvelle-regle.mwg" [ref=e650] [cursor=pointer]:
+            - time [ref=e651]: 00:17:50
+            - generic [ref=e655]: Validation réussie · nouvelle-regle.mwg
+          - button "00:17:50 Simulation · Web.Request" [ref=e656] [cursor=pointer]:
+            - time [ref=e657]: 00:17:50
+            - generic [ref=e660]: Simulation · Web.Request
+          - button "00:17:50 CALL \"Telechargements\" L. 1" [ref=e661] [cursor=pointer]:
+            - time [ref=e662]: 00:17:50
+            - generic [ref=e665]: CALL "Telechargements"
+            - generic [ref=e666]: L. 1
+          - button "00:17:50 Routine Telechargements telechargements.mwg · L. 2" [ref=e667] [cursor=pointer]:
+            - time [ref=e668]: 00:17:50
+            - generic [ref=e671]: Routine Telechargements
+            - generic [ref=e672]: telechargements.mwg · L. 2
+          - button "00:17:50 Condition vraie telechargements.mwg · L. 5" [ref=e673] [cursor=pointer]:
+            - time [ref=e674]: 00:17:50
+            - generic [ref=e677]: Condition vraie
+            - generic [ref=e678]: telechargements.mwg · L. 5
+          - button "00:17:50 Bloqué · Extension interdite telechargements.mwg · L. 6" [ref=e679] [cursor=pointer]:
+            - time [ref=e680]: 00:17:50
+            - generic [ref=e685]: Bloqué · Extension interdite
+            - generic [ref=e686]: telechargements.mwg · L. 6
+    - complementary [ref=e332]:
+      - generic [ref=e333]:
+        - text: Simulateur
+        - button "Réinitialiser le contexte" [ref=e336] [cursor=pointer]
+        - button "Masquer le simulateur" [ref=e340] [cursor=pointer]
+      - generic [ref=e344]:
+        - generic [ref=e345]:
+          - generic [ref=e346]:
+            - text: Déclencheur
+            - combobox "Déclencheur" [ref=e348]:
+              - option "Web.Request" [selected]
+              - option "Web.Response"
+              - option "EmbeddedObject"
+              - option "Error"
+          - generic [ref=e349]:
+            - text: URL cible
+            - textbox "URL cible" [ref=e351]: https://test.example.org/setup.EXE
+          - generic [ref=e352]:
+            - text: Méthode HTTP
+            - combobox "Méthode HTTP" [ref=e354]:
+              - option "GET" [selected]
+              - option "POST"
+              - option "PUT"
+              - option "PATCH"
+              - option "DELETE"
+              - option "HEAD"
+              - option "OPTIONS"
+              - option "CONNECT"
+              - option "CERTVERIFY"
+          - generic [ref=e355]:
+            - text: Adresse IP client
+            - textbox "Adresse IP client" [ref=e357]: 192.168.1.25
+          - generic [ref=e358]:
+            - text: Utilisateur
+            - textbox "Utilisateur" [ref=e360]: jean@entreprise.fr
+          - group [ref=e361]:
+            - generic "En-têtes HTTP 2" [ref=e362] [cursor=pointer]:
+              - text: En-têtes HTTP
+              - generic [ref=e365]: "2"
+          - group [ref=e366]:
+            - generic "Groupes et données SSE" [ref=e367] [cursor=pointer]
+        - generic [ref=e370]:
+          - generic [ref=e371]:
+            - text: Résultat
+            - generic [ref=e687]: 0,40 ms
+          - generic [ref=e696]:
+            - strong [ref=e697]: Bloqué
+            - paragraph [ref=e698]: Extension interdite
+            - button "telechargements.mwg · Ligne 6" [ref=e699] [cursor=pointer]
+  - contentinfo [ref=e387]:
+    - button "Aucune erreur" [ref=e529] [cursor=pointer]
+    - generic [ref=e392]: Local
+    - generic [ref=e395]: Ln 1, Col 1
+    - generic [ref=e396]: "Espaces : 4"
+    - generic [ref=e397]: UTF-8
+    - button "MOWGLI" [ref=e398] [cursor=pointer]
+    - button "Panneau inférieur" [ref=e403] [cursor=pointer]

@@ -1,0 +1,318 @@
+{
+  "format": "mowgli-studio-project",
+  "version": 1,
+  "rootPolicy": "BOOLEAN autorise = FALSE\nVECTOR<MWG.UrlCategory> categories = MWG.WebUrlCategoryListByName(\"Catégories autorisées\")",
+  "files": [
+    {
+      "name": "filtrage-web.mwg",
+      "source": "ROUTINE Filtrage ON (Web.Request) {\n    CALL \"Verifier\"\n    IF autorise THEN {\n        MWG.Allow(Get(Messages, \"ok\"))\n    } ELSE {\n        MWG.Block(Get(Messages, \"refus\"))\n    }\n}"
+    },
+    {
+      "name": "verification.mwg",
+      "source": "ROUTINE Verifier ON () {\n    VECTOR<MWG.UrlCategory> actives = MWG.UrlCategories(MWG.FiltreDemo)\n    autorise = Overlaps(categories, actives)\n}"
+    }
+  ],
+  "lists": [
+    {
+      "id": "Catégories_autorisées",
+      "name": "Catégories autorisées",
+      "kind": "Category",
+      "values": [
+        "News",
+        "Education"
+      ]
+    },
+    {
+      "id": "Messages",
+      "name": "Messages",
+      "kind": "MAP",
+      "values": [
+        [
+          "ok",
+          "Catégorie autorisée"
+        ],
+        [
+          "refus",
+          "Catégorie refusée"
+        ]
+      ]
+    }
+  ],
+  "configurations": [
+    {
+      "id": "MWG.InternalSetting",
+      "type": "MWG.InternalSetting",
+      "description": "Configuration interne générique"
+    },
+    {
+      "id": "MWG.UrlCategorizationSetting",
+      "type": "MWG.UrlCategorizationSetting",
+      "description": "Catégorisation et réputation des URL (GTI)"
+    },
+    {
+      "id": "MWG.AntimalwareSetting",
+      "type": "MWG.AntimalwareSetting",
+      "description": "Antivirus et détection de logiciels malveillants"
+    },
+    {
+      "id": "MWG.DLPClassificationSetting",
+      "type": "MWG.DLPClassificationSetting",
+      "description": "DLP · classification des données"
+    },
+    {
+      "id": "MWG.DLPDictionarySetting",
+      "type": "MWG.DLPDictionarySetting",
+      "description": "DLP · dictionnaire de termes"
+    },
+    {
+      "id": "MWG.EnableContentInspectionSetting",
+      "type": "MWG.EnableContentInspectionSetting",
+      "description": "Inspection du contenu et déchiffrement TLS"
+    },
+    {
+      "id": "MWG.ReplicateServerCertSetting",
+      "type": "MWG.ReplicateServerCertSetting",
+      "description": "Réplication du certificat serveur TLS"
+    },
+    {
+      "id": "MWG.CertificateVerificationSetting",
+      "type": "MWG.CertificateVerificationSetting",
+      "description": "Contrôle de la chaîne de certificats"
+    },
+    {
+      "id": "MWG.EnableCertificateVerificationSetting",
+      "type": "MWG.EnableCertificateVerificationSetting",
+      "description": "Activation de la vérification des certificats"
+    },
+    {
+      "id": "MWG.ClientContextFwdProxySetting",
+      "type": "MWG.ClientContextFwdProxySetting",
+      "description": "Contexte TLS client du proxy direct"
+    },
+    {
+      "id": "MWG.ClientContextRevProxySetting",
+      "type": "MWG.ClientContextRevProxySetting",
+      "description": "Contexte TLS client du proxy inverse"
+    },
+    {
+      "id": "MWG.BlockSetting",
+      "type": "MWG.BlockSetting",
+      "description": "Page de blocage"
+    },
+    {
+      "id": "MWG.AnonymizationSetting",
+      "type": "MWG.AnonymizationSetting",
+      "description": "Anonymisation des données"
+    },
+    {
+      "id": "MWG.AzureDirLookupSetting",
+      "type": "MWG.AzureDirLookupSetting",
+      "description": "Recherche dans l’annuaire Azure"
+    },
+    {
+      "id": "MWG.CloudStorageEncryptionSetting",
+      "type": "MWG.CloudStorageEncryptionSetting",
+      "description": "Chiffrement du stockage cloud"
+    },
+    {
+      "id": "MWG.CloudStorageEncryptionSupportSetting",
+      "type": "MWG.CloudStorageEncryptionSupportSetting",
+      "description": "Support du chiffrement du stockage cloud"
+    },
+    {
+      "id": "MWG.CompositeOpenerSetting",
+      "type": "MWG.CompositeOpenerSetting",
+      "description": "Ouverture de contenus composites"
+    },
+    {
+      "id": "MWG.DataTricklingSetting",
+      "type": "MWG.DataTricklingSetting",
+      "description": "Envoi progressif de données"
+    },
+    {
+      "id": "MWG.HTMLOpenerSetting",
+      "type": "MWG.HTMLOpenerSetting",
+      "description": "Analyse du contenu HTML"
+    },
+    {
+      "id": "MWG.ICAPClientSetting",
+      "type": "MWG.ICAPClientSetting",
+      "description": "Client ICAP"
+    },
+    {
+      "id": "MWG.IVXCloudSetting",
+      "type": "MWG.IVXCloudSetting",
+      "description": "Analyse IVX Cloud"
+    },
+    {
+      "id": "MWG.LogStorageRegionSetting",
+      "type": "MWG.LogStorageRegionSetting",
+      "description": "Région de stockage des journaux"
+    },
+    {
+      "id": "MWG.MATDSetting",
+      "type": "MWG.MATDSetting",
+      "description": "Analyse avancée des menaces (ATD)"
+    },
+    {
+      "id": "MWG.NextHopProxySetting",
+      "type": "MWG.NextHopProxySetting",
+      "description": "Proxy relais"
+    },
+    {
+      "id": "MWG.ProgressPageSetting",
+      "type": "MWG.ProgressPageSetting",
+      "description": "Page de progression"
+    },
+    {
+      "id": "MWG.ProxyControlSetting",
+      "type": "MWG.ProxyControlSetting",
+      "description": "Contrôle du proxy"
+    },
+    {
+      "id": "MWG.SAMLConfiguration",
+      "type": "MWG.SAMLConfiguration",
+      "description": "Configuration SAML"
+    },
+    {
+      "id": "MWG.SafeSearchEnforcerSetting",
+      "type": "MWG.SafeSearchEnforcerSetting",
+      "description": "Filtrage SafeSearch"
+    },
+    {
+      "id": "MWG.SamlAuthnRequestSetting",
+      "type": "MWG.SamlAuthnRequestSetting",
+      "description": "Requête d’authentification SAML"
+    },
+    {
+      "id": "MWG.SamlAuthnResponseSetting",
+      "type": "MWG.SamlAuthnResponseSetting",
+      "description": "Réponse d’authentification SAML"
+    },
+    {
+      "id": "MWG.TIEFileReputationSetting",
+      "type": "MWG.TIEFileReputationSetting",
+      "description": "Réputation de fichiers TIE"
+    },
+    {
+      "id": "MWG.MCPSetting",
+      "type": "MCP.Setting",
+      "description": "Authentification MCP"
+    },
+    {
+      "id": "MWG.DefaultCategorization",
+      "type": "MWG.UrlCategorizationSetting",
+      "description": "Catégorisation et réputation des URL (GTI)",
+      "resource": "DefaultCategorization"
+    },
+    {
+      "id": "MWG.default_categorization_setting",
+      "type": "MWG.UrlCategorizationSetting",
+      "description": "Catégorisation et réputation des URL (GTI)",
+      "resource": "default_categorization_setting"
+    },
+    {
+      "id": "MWG.ExampleInternalSetting",
+      "type": "MWG.InternalSetting",
+      "description": "Configuration interne générique",
+      "resource": "ExampleInternalSetting"
+    },
+    {
+      "id": "MWG.default_block_setting",
+      "type": "MWG.BlockSetting",
+      "description": "Page de blocage",
+      "resource": "default_block_setting"
+    },
+    {
+      "id": "MWG.MyDLPClassificationSetting",
+      "type": "MWG.DLPClassificationSetting",
+      "description": "DLP · classification des données",
+      "resource": "MyDLPClassificationSetting"
+    },
+    {
+      "id": "MWG.YourDLPClassificationSetting",
+      "type": "MWG.DLPClassificationSetting",
+      "description": "DLP · classification des données",
+      "resource": "YourDLPClassificationSetting"
+    },
+    {
+      "id": "MWG.DLP_Setting_Name",
+      "type": "MWG.DLPClassificationSetting",
+      "description": "DLP · classification des données",
+      "resource": "DLP_Setting_Name"
+    },
+    {
+      "id": "MWG.SensitiveDataDictionary",
+      "type": "MWG.DLPDictionarySetting",
+      "description": "DLP · dictionnaire de termes",
+      "resource": "SensitiveDataDictionary"
+    },
+    {
+      "id": "MWG.SensitiveTermsDictionary",
+      "type": "MWG.DLPDictionarySetting",
+      "description": "DLP · dictionnaire de termes",
+      "resource": "SensitiveTermsDictionary"
+    },
+    {
+      "id": "MWG.myDLPDictionary",
+      "type": "MWG.DLPDictionarySetting",
+      "description": "DLP · dictionnaire de termes",
+      "resource": "myDLPDictionary"
+    },
+    {
+      "id": "MWG.example_dictionary",
+      "type": "MWG.DLPDictionarySetting",
+      "description": "DLP · dictionnaire de termes",
+      "resource": "example_dictionary"
+    },
+    {
+      "id": "MWG.Default_IVX_Cloud_Settings",
+      "type": "MWG.IVXCloudSetting",
+      "description": "Analyse IVX Cloud",
+      "resource": "Default IVX Cloud Settings"
+    },
+    {
+      "id": "MWG.ivxCloud",
+      "type": "MWG.IVXCloudSetting",
+      "description": "Analyse IVX Cloud",
+      "resource": "ivxCloud"
+    },
+    {
+      "id": "MWG.Default_ATD_Settings",
+      "type": "MWG.MATDSetting",
+      "description": "Analyse avancée des menaces (ATD)",
+      "resource": "Default ATD Settings"
+    },
+    {
+      "id": "MWG.FiltreDemo",
+      "type": "MWG.UrlCategorizationSetting",
+      "description": "Catégorisation de démonstration"
+    }
+  ],
+  "simulation": {
+    "trigger": "Web.Request",
+    "initial": "Web.Request",
+    "url": "https://example.org/article",
+    "urlCategory": "News",
+    "method": "GET",
+    "ip": "192.168.1.25",
+    "user": "demo@example.org",
+    "groups": "Employés, IT",
+    "status": "200",
+    "headers": "X-Demo: Mowgli",
+    "responseHeaders": "Content-Type: text/html",
+    "fixtures": "{\"MWG.BodyInfected\":{\"MWG.AntimalwareSetting\":false}}"
+  },
+  "editor": {
+    "activeFile": "filtrage-web.mwg",
+    "tabs": [
+      "filtrage-web.mwg",
+      "Root Policy"
+    ],
+    "settings": {
+      "theme": "Clair",
+      "size": 15,
+      "wrap": true
+    }
+  }
+}

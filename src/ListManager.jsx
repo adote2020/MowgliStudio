@@ -1,0 +1,440 @@
+import React, { useState, useEffect, useRef } from 'react'
+import {
+  Database,
+  Plus,
+  Search,
+  Trash2,
+  ArrowDownToLine,
+  Check,
+  Save,
+  Braces,
+  List,
+  Upload,
+  Download,
+  ChevronLeft,
+  ChevronRight,
+} from 'lucide-react'
+import { CsvImport } from './CsvImport.jsx'
+import { exportCsv } from './listCsv.js'
+import { Icon, Select, Modal } from './panels.jsx'
+import { listTypes, usages, listID, makeList } from './lists.js'
+import { index } from './catalog.js'
+
+const emptyPair = () => ['', '']
+const pageSize = 50
+function draftFor(list) {
+  const map = list?.kind === 'MAP'
+  return {
+    name: list?.name || '',
+    kind: list?.kind || 'STRING',
+    content: !map && list ? list.values.join('\n') : '',
+    pairs: map && list.values.length ? list.values : [emptyPair()],
+  }
+}
+
+export function ListManager({ lists, initial, commit, insert, close }) {
+  const first = lists.find((l) => l.id === initial)
+  const [selected, select] = useState(first?.id)
+  const [draft, setDraft] = useState(() => draftFor(first))
+  const [filter, search] = useState('')
+  const [error, setError] = useState('')
+  const [deleting, confirmDelete] = useState(false)
+  const [saved, setSaved] = useState(false)
+  const [csvFile, setCsvFile] = useState(null)
+  const [imported, setImported] = useState(null)
+  const [page, setPage] = useState(0)
+  const picker = useRef(null)
+  const rowsRef = useRef(null)
+  const current = lists.find((l) => l.id === selected)
+  const dirty = JSON.stringify(draft) !== JSON.stringify(draftFor(current))
+  const { name, kind, pairs, content } = draft
+  const spec = listTypes.get(kind)
+  const lastPage = Math.floor((pairs.length - 1) / pageSize)
+  const activePage = Math.min(page, lastPage)
+  const offset = activePage * pageSize
+  useEffect(() => {
+    if (rowsRef.current) rowsRef.current.scrollTop = 0
+  }, [activePage])
+  const listId = listID(name)
+  const collides = lists.some((l) => l.id === listId && l.id !== selected)
+  const length =
+    kind === 'MAP'
+      ? pairs.filter(([k, v]) => k || v).length
+      : content.split('\n').filter((s) => s.trim()).length
+  const filtered = lists.filter((l) =>
+    [l.name, l.id, l.kind].some((s) => s.toLowerCase().includes(filter.toLowerCase())),
+  )
+  function change(data) {
+    setImported(null)
+    setDraft({ ...draft, ...data })
+    setSaved(false)
+    setError('')
+    confirmDelete(false)
+  }
+  function mayLeave() {
+    return !dirty || window.confirm('Abandonner les modifications non enregistrées de cette liste ?')
+  }
+  function open(list, force = false) {
+    if (!force && !mayLeave()) return
+    setPage(0)
+    setImported(null)
+    setCsvFile(null)
+    select(list?.id)
+    setDraft(draftFor(list))
+    setSaved(false)
+    setError('')
+    confirmDelete(false)
+  }
+  function updatePair(i, col, value) {
+    change({ pairs: pairs.map((pair, j) => (i === j ? pair.map((v, k) => (col === k ? value : v)) : pair)) })
+  }
+  function store() {
+    try {
+      const list = makeList(draft, lists, selected)
+      const next = current ? lists.map((l) => (l === current ? list : l)) : [...lists, list]
+      commit(next)
+      open(list, true)
+      search('')
+      setSaved(true)
+    } catch (e) {
+      setError(e.message)
+    }
+  }
+  function remove() {
+    try {
+      const next = lists.filter((l) => l !== current)
+      commit(next)
+      open(next[0], true)
+    } catch (e) {
+      setError(e.message)
+    }
+  }
+  function chooseCsv(event) {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+    setCsvFile(file)
+    setError('')
+    confirmDelete(false)
+  }
+  function applyCsv(data, count) {
+    setPage(0)
+    change(data)
+    setCsvFile(null)
+    setImported(count)
+  }
+  function downloadCsv() {
+    try {
+      const list = makeList(draft, lists, selected)
+      const csv = exportCsv(list)
+      const link = document.createElement('a')
+      const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
+      link.href = url
+      link.download = list.id + '.csv'
+      link.click()
+      setTimeout(() => URL.revokeObjectURL(url), 1000)
+      setError('')
+    } catch (e) {
+      setError(e.message)
+    }
+  }
+  function leave() {
+    if (csvFile) {
+      setCsvFile(null)
+      return
+    }
+    if (mayLeave()) close()
+  }
+  useEffect(() => {
+    function escape(event) {
+      if (event.key === 'Escape') leave()
+    }
+    window.addEventListener('keydown', escape)
+    return () => window.removeEventListener('keydown', escape)
+  })
+  return (
+    <Modal title="Listes SSE" wide close={leave}>
+      <div className="listManager">
+        <div className="listNav">
+          <button className="secondary full" onClick={() => open()}>
+            <Plus />
+            Nouvelle liste
+          </button>
+          <span className="input">
+            <Search size={14} />
+            <input
+              aria-label="Rechercher une liste"
+              placeholder="Rechercher…"
+              value={filter}
+              onChange={(e) => search(e.target.value)}
+            />
+          </span>
+          <div className="resourceList">
+            {filtered.map((l) => (
+              <button
+                key={l.id}
+                className={selected === l.id ? 'active' : ''}
+                onClick={() => open(l)}
+                title={l.id}
+              >
+                {l.kind === 'MAP' ? <Braces size={16} /> : <List size={16} />}
+                <span>
+                  {l.name}
+                  <small>
+                    {l.kind} · {l.values.length}
+                  </small>
+                </span>
+              </button>
+            ))}
+            {!filtered.length && (
+              <p>
+                {lists.length
+                  ? 'Aucun résultat'
+                  : 'Les listes enregistrées ici seront disponibles dans tous les fichiers de ce navigateur.'}
+              </p>
+            )}
+          </div>
+        </div>
+        <input
+          hidden
+          ref={picker}
+          aria-label="Fichier CSV"
+          type="file"
+          accept=".csv,text/csv"
+          onChange={chooseCsv}
+        />
+        {csvFile ? (
+          <CsvImport
+            file={csvFile}
+            draft={draft}
+            canChooseType={!current && !length}
+            apply={applyCsv}
+            cancel={() => setCsvFile(null)}
+          />
+        ) : (
+          <div className="listForm">
+            <div className="row">
+              <Database size={16} className="accent" />
+              <b>{current ? 'Modifier la liste' : 'Créer une liste'}</b>
+              <div className="spacer" />
+              {saved && (
+                <span className="good savedList">
+                  <Check size={14} />
+                  Enregistrée
+                </span>
+              )}
+              {current && (
+                <Icon icon={Trash2} title="Supprimer la liste" onClick={() => confirmDelete(true)} />
+              )}
+            </div>
+            {deleting && (
+              <div className="removeList">
+                <p>Supprimer « {current.name} » ? Les références dans le code resteront inchangées.</p>
+                <button className="secondary" onClick={() => confirmDelete(false)}>
+                  Annuler
+                </button>
+                <button className="secondary error" onClick={remove}>
+                  Supprimer
+                </button>
+              </div>
+            )}
+            <div className="listMeta">
+              <label>
+                Nom de la liste
+                <input
+                  autoFocus
+                  spellCheck={false}
+                  placeholder="Ex. Domaines bloqués"
+                  value={name}
+                  onChange={(e) => change({ name: e.target.value })}
+                />
+              </label>
+              <label>
+                Type
+                <Select value={kind} options={[...listTypes.keys()]} onChange={(kind) => change({ kind })} />
+              </label>
+            </div>
+            <div className="listID">
+              <span>ID</span>
+              <code>{listId || '—'}</code>
+              <code>{spec.type}</code>
+            </div>
+            {collides && (
+              <span role="alert" className="error">
+                L’ID « {listId} » est déjà utilisé.
+              </span>
+            )}
+            {current && listId !== current.id && (
+              <small className="warn">Le nouvel ID devra être reporté dans les règles existantes.</small>
+            )}
+            <div className="csvTools">
+              <button type="button" className="secondary" onClick={() => picker.current.click()}>
+                <Upload />
+                Importer CSV
+              </button>
+              <button
+                type="button"
+                className="secondary"
+                disabled={!name.trim() || collides}
+                title="Télécharger les valeurs affichées au format CSV"
+                onClick={downloadCsv}
+              >
+                <Download />
+                Exporter CSV
+              </button>
+            </div>
+            {imported !== null && (
+              <small role="status" className="good">
+                {imported} {imported === 1 ? 'entrée importée' : 'entrées importées'}.{' '}
+                {dirty ? 'Enregistrez pour conserver les modifications.' : 'Contenu inchangé.'}
+              </small>
+            )}
+            {kind === 'MAP' ? (
+              <div className="pairEditor">
+                <div className="row">
+                  <b>Dictionnaire</b>
+                  <span className="count">{length}</span>
+                  <div className="spacer" />
+                  <button
+                    className="textBtn"
+                    onClick={() => {
+                      change({ pairs: [...pairs, emptyPair()] })
+                      setPage(Math.floor(pairs.length / pageSize))
+                      requestAnimationFrame(() => {
+                        const el = rowsRef.current
+                        if (el) el.scrollTop = el.scrollHeight
+                      })
+                    }}
+                  >
+                    <Plus />
+                    Ajouter une entrée
+                  </button>
+                </div>
+                <div className="mapRows" ref={rowsRef}>
+                  {pairs.slice(offset, offset + pageSize).map(([k, v], j) => {
+                    const i = offset + j
+                    return (
+                      <div className="row" key={i}>
+                        <textarea
+                          rows={1}
+                          aria-label={'Clé ' + (i + 1)}
+                          placeholder="Clé unique"
+                          value={k}
+                          onChange={(e) => updatePair(i, 0, e.target.value)}
+                        />
+                        <textarea
+                          rows={1}
+                          aria-label={'Valeur ' + (i + 1)}
+                          placeholder="Valeur"
+                          value={v}
+                          onChange={(e) => updatePair(i, 1, e.target.value)}
+                        />
+                        <Icon
+                          icon={Trash2}
+                          title={'Retirer la ligne ' + (i + 1)}
+                          onClick={() =>
+                            change({
+                              pairs: pairs.length === 1 ? [emptyPair()] : pairs.filter((_, j) => i !== j),
+                            })
+                          }
+                        />
+                      </div>
+                    )
+                  })}
+                </div>
+                {lastPage > 0 && (
+                  <div className="row csvPages">
+                    <Icon
+                      icon={ChevronLeft}
+                      title="Page précédente"
+                      disabled={!activePage}
+                      onClick={() => setPage(activePage - 1)}
+                    />
+                    <small>
+                      Page {activePage + 1} / {lastPage + 1}
+                    </small>
+                    <Icon
+                      icon={ChevronRight}
+                      title="Page suivante"
+                      disabled={activePage === lastPage}
+                      onClick={() => setPage(activePage + 1)}
+                    />
+                  </div>
+                )}
+              </div>
+            ) : (
+              <label>
+                <span className="row">
+                  Valeurs <span className="count">{length}</span>
+                  <div className="spacer" />
+                  <small>Une valeur par ligne</small>
+                </span>
+                <textarea
+                  spellCheck={false}
+                  aria-label="Valeurs de la liste"
+                  placeholder={spec.placeholder}
+                  value={content}
+                  onChange={(e) => change({ content: e.target.value })}
+                />
+              </label>
+            )}
+            {kind === 'IPRANGE' && (
+              <small>IPv4 ou IPv6 au format CIDR, adresse seule ou plage début-fin.</small>
+            )}
+            {kind === 'REGEX' && (
+              <small>La simulation utilise la syntaxe RE2 et compare la chaîne entière.</small>
+            )}
+            {kind === 'SMARTMATCH' && (
+              <small>Simulation locale sur l’hôte, le chemin ou l’URL. Utilisez * comme joker.</small>
+            )}
+            {error && (
+              <span role="alert" className="error">
+                {error}
+              </span>
+            )}
+            <div className="actions">
+              {dirty && (
+                <button className="secondary" onClick={() => open(current, true)}>
+                  Annuler
+                </button>
+              )}
+              <button
+                className="primary"
+                onClick={store}
+                disabled={collides || !name.trim() || (!!current && !dirty)}
+              >
+                <Save />
+                Enregistrer
+              </button>
+            </div>
+            {current && !dirty && (
+              <div className="usages">
+                <div className="sectionTitle">Insérer dans le code</div>
+                {usages(current).map(([label, expr]) => {
+                  const local = expr.includes('(') && index.get(expr.split('(')[0])?.[0]?.builtin
+                  return (
+                    <button
+                      key={label}
+                      title={'Insérer · ' + expr}
+                      onClick={() => insert(expr, label === 'Déclaration')}
+                    >
+                      <span>
+                        {label}
+                        {local && <small>Studio</small>}
+                      </span>
+                      <code>{expr}</code>
+                      <ArrowDownToLine size={15} />
+                    </button>
+                  )
+                })}
+                {(kind === 'MAP' || kind === 'SMARTMATCH') && (
+                  <small>Les appels marqués Studio sont des extensions locales.</small>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </Modal>
+  )
+}

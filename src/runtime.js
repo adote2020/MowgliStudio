@@ -1,0 +1,720 @@
+import { address, inRange, regexMatches, smartMatch, lookups, resolveList, listValue } from './lists.js'
+
+// Ces procédures enregistrent l’activation demandée sans effectuer de traitement distant.
+const activations = new Set([
+  'MWG.Enable',
+  'MWG.EnableCertificateVerification',
+  'MWG.EnableContentInspection',
+  'MWG.EnableDataTrickling',
+  'MWG.EnableHTMLOpener',
+  'MWG.EnableOpener',
+  'MWG.EnablePreserveServerCert',
+  'MWG.EnableProgressPage',
+  'MWG.EnableSafeSearchEnforcer',
+  'MWG.SetInternalGTISettings',
+  'MWG.AntimalwareEnableStreamScanner',
+  'MWG.SetSSLClientContextFwdProxy',
+  'MWG.SetSSLClientContextRevProxy',
+])
+class Setting {
+  constructor(id) {
+    this.id = id
+  }
+}
+const display = (v) =>
+  v instanceof Setting
+    ? v.id
+    : v instanceof Map
+      ? JSON.stringify([...v])
+      : typeof v === 'object' && !(v instanceof URL)
+        ? JSON.stringify(v)
+        : typeof v === 'boolean'
+          ? String(v).toUpperCase()
+          : String(v)
+const blank = (t) =>
+  t === 'STRING'
+    ? ''
+    : t === 'BOOLEAN'
+      ? false
+      : t === 'NUMBER'
+        ? 0
+        : t.startsWith('VECTOR')
+          ? []
+          : t.startsWith('MAP')
+            ? new Map()
+            : undefined
+const lower = (s) => s.toLowerCase()
+const sorted = new WeakSet()
+function sortVector(a, sort) {
+  if (sort) {
+    a.sort((x, y) => (x === y ? 0 : x < y ? -1 : 1))
+    sorted.add(a)
+  }
+  return a
+}
+function headers(input) {
+  const values = new Map()
+  for (const s of input.split('\n')) {
+    if (!s.trim()) continue
+    const i = s.indexOf(':')
+    if (i <= 0) throw Error('En-tête incorrect. Format attendu : Nom: valeur')
+    const key = lower(s.slice(0, i).trim())
+    values.set(key, [...(values.get(key) || []), s.slice(i + 1).trim()])
+  }
+  return values
+}
+function readFixtures(text, trace) {
+  let fixtures
+  try {
+    fixtures = JSON.parse(text?.trim() || '{}')
+  } catch {
+    throw Error('Données SSE simulées au format JSON invalide.')
+  }
+  if (!fixtures || Array.isArray(fixtures) || typeof fixtures !== 'object')
+    throw Error('Objet JSON attendu pour les données SSE.')
+  function compatible(v, t) {
+    if (t.startsWith('VECTOR<'))
+      return Array.isArray(v) && v.every((item) => compatible(item, t.slice(7, -1)))
+    if (t === 'MWG.UrlCategory') return typeof v === 'string'
+    return ['BOOLEAN', 'NUMBER', 'STRING'].includes(t) && typeof v === lower(t)
+  }
+  return ({ name, type }, args, fallback) => {
+    // Une réponse par identifiant évite de confondre deux moteurs du même type.
+    if (args[0] instanceof Setting) {
+      const id = args[0].id
+      const values = fixtures[name]
+      if (!values || typeof values !== 'object' || !Object.hasOwn(values, id)) {
+        if (fallback) return fallback()
+        throw Error(
+          name + ' · indiquez une valeur de test JSON pour « ' + id + ' » dans Groupes et données SSE.',
+        )
+      }
+      args = [id]
+    }
+    const unsupported = () => {
+      throw Error(name + ' · appel non simulé localement.')
+    }
+    if (!Object.hasOwn(fixtures, name) || type === 'VOID' || args.length > 1) unsupported()
+    let value = fixtures[name]
+    if (args.length) {
+      if (
+        typeof args[0] !== 'string' ||
+        value == null ||
+        typeof value !== 'object' ||
+        !Object.hasOwn(value, args[0])
+      )
+        unsupported()
+      value = value[args[0]]
+    }
+    if (!compatible(value, type)) throw Error(name + ' · donnée SSE simulée de type ' + type + ' attendue.')
+    trace('Donnée SSE fournie · ' + name)
+    return value
+  }
+}
+function localAPI(c, stop, trace) {
+  let url
+  try {
+    url = new URL(c.url)
+  } catch {
+    throw Error('URL invalide. Indiquez une URL complète.')
+  }
+  if (!['http:', 'https:'].includes(url.protocol)) throw Error('Protocole HTTP ou HTTPS attendu.')
+  const basic = ['CONNECT', 'CERTVERIFY'].includes(c.method)
+  const request = { headers: headers(c.headers), status: 0 }
+  const response = { headers: headers(c.responseHeaders), status: Number(c.status) }
+  if (!request.headers.has('host')) request.headers.set('host', [url.host])
+  const initial = c.trigger === 'EmbeddedObject' ? c.initial : c.trigger
+  const full = (x) => {
+    if (basic) throw Error('Contexte HTTP incomplet pour ' + c.method + '.')
+    return x
+  }
+  const getResponse = () => {
+    if (initial !== 'Web.Response') throw Error('Réponse indisponible pour ce déclencheur.')
+    return response
+  }
+  const vec = (a, v) => sortVector(v, sorted.has(a))
+  const json = (s) => {
+    try {
+      return JSON.parse(s)
+    } catch {
+      return undefined
+    }
+  }
+  return {
+    Trigger: () => c.trigger,
+    InitialTrigger: () => initial,
+    'MWG.Request': () => request,
+    'MWG.Response': getResponse,
+    'MWG.CommandName': () => c.method,
+    'MWG.Url': () => url,
+    'MWG.UrlCategories': (_, target) => {
+      if (target !== undefined && new URL(target).href !== url.href)
+        throw Error('Catégories indisponibles pour une autre URL que l’URL cible.')
+      const category = c.urlCategory?.trim()
+      if (!category) throw Error('Renseignez « Catégorie URL simulée » dans le simulateur.')
+      return [category]
+    },
+    'MWG.Category': (u) => {
+      if (u !== url) throw Error('Catégorie indisponible pour une autre URL que l’URL cible.')
+      const category = c.urlCategory?.trim()
+      if (!category) throw Error('Renseignez « Catégorie URL simulée » dans le simulateur.')
+      return category
+    },
+    'MWG.Host': (u) => u.hostname,
+    'MWG.Protocol': (u) => u.protocol.slice(0, -1),
+    'MWG.Port': (u) => Number(u.port || (u.protocol === 'https:' ? 443 : 80)),
+    'MWG.Path': (u) => full(u.pathname),
+    'MWG.Raw': (u) => full(u.href),
+    'MWG.ToString': (u) => full(u.href),
+    'MWG.FileName': (u) => full(u.pathname.split('/').pop()),
+    'MWG.FileExtension': (u) => full(u.pathname.match(/\.([^./]+)$/)?.[1] || ''),
+    'MWG.Parameter': (u, k) => full(u.searchParams.get(k) || ''),
+    'MWG.HasParameter': (u, k) => full(u.searchParams.has(k)),
+    'MWG.ParameterString': (u) => full(u.search.slice(1)),
+    'MWG.HostIsSubdomainOfAny': (u, v) => v.some((d) => u.hostname.endsWith('.' + lower(d))),
+    'MWG.Username': () => c.user,
+    'MWG.IsAuthenticated': () => !!c.user,
+    'MWG.UserGroups': () =>
+      c.groups
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean),
+    'MWG.ClientIP': () => address(c.ip).toString(),
+    'Net.ToIP': (a) => address(a).toString(),
+    'Net.ToIPAddress': (a) => address(a).toString(),
+    'Net.ToIPRange': (a) => a,
+    'Net.ToIPAddressRange': (a) => a,
+    'Net.IsInRange': inRange,
+    'Net.IsInRangeList': (a, v) => v.some((r) => inRange(a, r)),
+    'RegExJSi.Matches': regexMatches,
+    'MWG.SmartMatch': smartMatch,
+    ToMediaType: (a) => a,
+    'Net.ToString': String,
+    'Net.IsEqual': (a, b) => a === b,
+    'MWG.Headers': (r) => full(r.headers),
+    'MWG.Get': (h, k) => h.get(lower(k))?.[0] ?? '',
+    'MWG.GetAll': (h, k) => h.get(lower(k)) || [],
+    'MWG.HasHeader': (h, k) => h.has(lower(k)),
+    'MWG.StatusCode': (r) => r.status,
+    'MWG.SetHTTPStatusCode': (n) => {
+      getResponse().status = n
+      trace('Statut HTTP → ' + n)
+    },
+    'MediaType.FromHeader': () =>
+      full(
+        (initial === 'Web.Response' ? response : request).headers.get('content-type')?.[0]?.split(';')[0] ||
+          '',
+      ),
+    'MWG.Add': (h, k, v) => {
+      if (!(h instanceof Map)) throw Error('Surcharge MWG.Add non simulée.')
+      h.set(lower(k), [...(h.get(lower(k)) || [])].concat(v))
+      trace('En-tête ajouté · ' + k)
+    },
+    'MWG.Remove': (h, k) => {
+      h.delete(lower(k))
+      trace('En-tête retiré · ' + k)
+    },
+    'MWG.Block': (reason, rule) => stop('blocked', rule ?? reason),
+    'MWG.Exit': (reason) => stop('neutral', reason || 'Déclencheur interrompu par MWG.Exit'),
+    'MWG.Allow': (reason) => stop('allowed', reason),
+    'Math.Pi': () => Math.PI,
+    'Math.E': () => Math.E,
+    'Math.Random': (a, b) => a + Math.random() * (b - a),
+    'Math.Abs': Math.abs,
+    'Math.Max': Math.max,
+    'Math.Min': Math.min,
+    'Math.Sqrt': Math.sqrt,
+    'Math.Pow': Math.pow,
+    'Math.Round': Math.round,
+    'Math.Ceil': Math.ceil,
+    'Math.Floor': Math.floor,
+    'Math.Modulus': (a, b) => a % b,
+    ToString: (a, sep) => (Array.isArray(a) && sep !== undefined ? a.join(sep) : display(a)),
+    ToNumber: Number,
+    ToLower: lower,
+    ToUpper: (a) => a.toUpperCase(),
+    Trim: (a) => a.trim(),
+    Length: (a) => a.length,
+    StartsWith: (a, b) => a.startsWith(b),
+    EndsWith: (a, b) => a.endsWith(b),
+    StartsWithCaseInsensitive: (a, b) => lower(a).startsWith(lower(b)),
+    EndsWithCaseInsensitive: (a, b) => lower(a).endsWith(lower(b)),
+    EqualsCaseInsensitive: (a, b) => lower(a) === lower(b),
+    Append: (a, b) => a + b,
+    At: (a, n) => a[n] ?? '',
+    Split: (a, b) => a.split(b),
+    Erase: (a, i, n) => a.slice(0, i) + (n === undefined ? '' : a.slice(i + n)),
+    Contains: (a, b) => a.includes(b),
+    Overlaps: (a, b) => {
+      const values = new Set(a)
+      return b.some((value) => values.has(value))
+    },
+    ContainsCaseInsensitive: (a, b) => a.map(lower).includes(lower(b)),
+    Find: (a, b, d) => (d === undefined ? a.indexOf(b) : a.indexOf(d, b)),
+    FindCaseInsensitive: (a, b, d) =>
+      Array.isArray(a)
+        ? a.map(lower).indexOf(lower(b))
+        : d === undefined
+          ? lower(a).indexOf(lower(b))
+          : lower(a).indexOf(lower(d), b),
+    Add: (a, b) => vec(a, [...a, b]),
+    Size: (a) => a.size ?? a.length,
+    IsEmpty: (a) => (a.size ?? a.length) === 0,
+    HasKey: (a, b) => a.has(b),
+    GetKeys: (a) => [...a.keys()],
+    RemoveLast: (a) => vec(a, a.slice(0, -1)),
+    SetSorted: (a, b) => sortVector([...a], b),
+    IsSorted: (a) => sorted.has(a),
+    Remove: (a, k) => {
+      if (a instanceof Map) {
+        const m = new Map(a)
+        m.delete(k)
+        return m
+      }
+      return vec(
+        a,
+        a.filter((_, i) => i !== k),
+      )
+    },
+    Set: (a, k, v) =>
+      a instanceof Map
+        ? new Map(a).set(k, v)
+        : vec(
+            a,
+            a.map((item, i) => (i === k ? v : item)),
+          ),
+    Valid: (a) => a !== undefined && !Number.isNaN(a),
+    'JSON.FromString': json,
+    'JSON.IsValid': (s) => json(s) !== undefined,
+    'JSON.CreateEmptyArray': () => [],
+    'JSON.CreateEmptyObject': () => ({}),
+    'JSON.Size': (a) => Object.keys(a).length,
+    'JSON.Keys': Object.keys,
+    'JSON.ArrayAppend': (a, b) => [...a, b],
+    'JSON.Set': (a, b, d) => ({ ...a, [b]: d }),
+    'JSON.Get': (a, b) => (Object.hasOwn(a, b) ? a[b] : undefined),
+    'JSON.HasMember': (a, k) => Object.hasOwn(a, k),
+    'JSON.IsArray': Array.isArray,
+  }
+}
+
+function shorten(text, max = 2000) {
+  return text.length > max ? text.slice(0, max) + '…' : text
+}
+const quoted = (v) => shorten(typeof v === 'string' ? JSON.stringify(v) : display(v), 300)
+
+// Utiliser uniquement les résultats déjà évalués, y compris pour Math.Random et les appels SSE.
+function explain(program, root, values) {
+  const tests = []
+  const source = (n) => shorten(program.source.slice(n.start, n.end), 500)
+  function visit(n) {
+    if (!values.has(n)) {
+      tests.push({ expression: source(n), text: 'Non évalué', skipped: true })
+      return
+    }
+    const value = values.get(n)
+    if (n.op === 'AND' || n.op === 'OR') {
+      visit(n.a)
+      visit(n.b)
+    } else if (n.op === 'NOT') {
+      visit(n.x)
+      tests.push({ expression: source(n), text: 'NOT ' + quoted(values.get(n.x)), value })
+    } else {
+      const text =
+        n.kind === 'binary'
+          ? quoted(values.get(n.a)) + ' ' + n.op + ' ' + quoted(values.get(n.b))
+          : n.kind === 'call' && n.args.length
+            ? n.name + '(' + n.args.map((a) => quoted(values.get(a))).join(', ') + ')'
+            : source(n)
+      tests.push({ expression: source(n), text, value })
+    }
+  }
+  visit(root)
+  return tests
+}
+
+// L’interpréteur ne lance jamais le texte de la politique comme du JavaScript.
+export function simulate(program, ctx) {
+  let env = new Map(),
+    current = 0,
+    steps = 0,
+    api,
+    decision = 'neutral',
+    reason = 'Aucune décision explicite',
+    visited = 0
+  const resolveRoutine = program.resolveRoutine
+  const globalNames = new Set(program.globals.map((s) => s.name))
+  let routines = new Map(),
+    vars = new Map()
+  const frames = [],
+    logs = [],
+    done = Symbol()
+  let fixture,
+    lastSetting,
+    evaluating,
+    cells = 0,
+    omitted = 0,
+    droppedLogs = 0,
+    lastRoutine
+  const history = []
+  // Capturer les valeurs avant toute sortie de portée. Les objets MWG peuvent être mutables.
+  function snapshot(title, extra = {}, terminal = false) {
+    if (!terminal && (history.length >= 1000 || cells + env.size > 40000)) {
+      omitted++
+      return
+    }
+    const values = []
+    for (const [name, value] of env) {
+      const info = vars.get(name)
+      const item = typeof value === 'object' ? { ...info, value: shorten(display(value)) } : info
+      values.push(item)
+      vars.set(name, item)
+    }
+    cells += values.length
+    return (
+      history.push({
+        title,
+        file: program.file,
+        line: current,
+        routine: frames.join(' → '),
+        vars: values,
+        ...extra,
+      }) - 1
+    )
+  }
+  const limits = { Trim: 1, Split: 2, Remove: 2, 'JSON.Set': 3 }
+  const restricted = new Set(['Contains', 'Find', 'Remove', 'Get', 'Size', 'Add', 'Set', 'IsEmpty'])
+  function trace(message, step, type = 'step') {
+    if (logs.length < 500) logs.push({ file: program.file, line: current, message, step, type })
+    else droppedLogs++
+  }
+  function stop(state, message) {
+    decision = state
+    reason = message
+    throw done
+  }
+  function tick(node) {
+    current = program.line(node.t.from)
+    if (++steps > 25000) throw Error('Limite de 25 000 opérations atteinte.')
+  }
+  function evaluate(node) {
+    const v = compute(node)
+    evaluating?.set(node, v)
+    return v
+  }
+  function compute(node) {
+    tick(node)
+    const { kind, op, name, args } = node
+    if (kind === 'literal') return node.value
+    if (kind === 'setting') return new Setting(node.config.id)
+    if (kind === 'var') {
+      if (!env.has(name)) throw Error('Variable « ' + name + ' » non initialisée dans cette routine.')
+      return env.get(name)
+    }
+    if (kind === 'list') return listValue(node.list)
+    if (kind === 'vector') return node.items.map(evaluate)
+    if (kind === 'map') return new Map(node.pairs.map((p) => p.map(evaluate)))
+    if (kind === 'external') throw Error('Ressource SSE externe indisponible.')
+    if (kind === 'unary') return op === 'NOT' ? !evaluate(node.x) : -evaluate(node.x)
+    if (kind === 'binary') {
+      const a = evaluate(node.a)
+      if (op === 'AND') return a && evaluate(node.b)
+      if (op === 'OR') return a || evaluate(node.b)
+      const b = evaluate(node.b)
+      current = program.line(node.t.from)
+      switch (op) {
+        case '+':
+          return a + b
+        case '-':
+          return a - b
+        case '*':
+          return a * b
+        case '/':
+          if (b === 0) throw Error('Division par zéro.')
+          return a / b
+        case '<':
+          return a < b
+        case '>':
+          return a > b
+        case '<=':
+          return a <= b
+        case '>=':
+          return a >= b
+        default: {
+          const eq = typeof a === 'object' ? display(a) === display(b) : a === b
+          return op === '==' ? eq : !eq
+        }
+      }
+    }
+    const params = args.map(evaluate)
+    current = program.line(node.t.from)
+    if (name === 'DEBUG') {
+      const text = api.ToString(params[0])
+      const title = 'DEBUG · ' + (text === '' ? '""' : text)
+      trace(title, snapshot(title), 'debug')
+      return
+    }
+    if (name === 'MWG.LAST_USED_config') {
+      if (!lastSetting) throw Error('Aucun objet de configuration utilisé dans cette simulation.')
+      return lastSetting
+    }
+    const config = params[0]
+    if (config instanceof Setting) {
+      if (name === 'MWG.ToMWGSetting') return config
+      lastSetting = config
+      if (name === 'MWG.UrlCategories') return fixture(node, params, () => api[name](...params))
+      if (activations.has(name)) {
+        const title = 'Simulation locale · ' + name + ' · ' + config.id
+        trace(title, snapshot(title))
+        return
+      }
+    }
+    const lookup = lookups.get(name)
+    if (lookup) {
+      const value = resolveList(program.lists, lookup, params[0])
+      if (value !== undefined) return value
+      if (lookup.kind === 'MAP') return new Map()
+      if (lookup.kind === 'CA') return []
+      // Les données de test JSON de la version précédente restent utilisables.
+      if (ctx.fixtures?.trim()) return fixture(node, params)
+      throw Error(
+        'Liste ' +
+          lookup.kind +
+          ' introuvable par ' +
+          (lookup.field === 'id' ? 'ID' : 'nom') +
+          ' · « ' +
+          params[0] +
+          ' ».',
+      )
+    }
+    if (
+      name === 'Overlaps' &&
+      !/^VECTOR<(MWG\.UrlCategory|STRING|NUMBER|Net\.IP|MediaType)>$/.test(args[0].type)
+    )
+      return fixture(node, params)
+    if (!Object.hasOwn(api, name) && name !== 'Get') return fixture(node, params)
+    if (
+      (restricted.has(name) &&
+        !/^(VECTOR<|MAP<|STRING$|RegExJSi\.List$|MWG\.CertificateAuthorityList$)/.test(args[0].type)) ||
+      limits[name] < params.length ||
+      (name === 'ToString' && params.length === 2 && !Array.isArray(params[0])) ||
+      (name === 'Remove' && Array.isArray(params[1])) ||
+      (name === 'Contains' && Array.isArray(params[1]))
+    )
+      throw Error(name + ' · surcharge non simulée localement.')
+    if (name === 'Get') {
+      const [a, k] = params
+      return (a instanceof Map ? a.get(k) : a[k]) ?? blank(node.type)
+    }
+    const v = api[name](...params)
+    if (
+      ((typeof v === 'string' || Array.isArray(v)) && v.length > 100000) ||
+      (node.type === 'JSON' && display(v)?.length > 100000)
+    )
+      throw Error('Valeur trop volumineuse.')
+    return v
+  }
+  function save(n, value) {
+    if (n.sorted && Array.isArray(value)) value = sortVector([...value], true)
+    const str = display(value) ?? 'invalide'
+    if (str.length > 100000) throw Error('Valeur trop volumineuse.')
+    env.set(n.name, value)
+    const info = { name: n.name, type: n.type, value: shorten(str) }
+    if (globalNames.has(n.name)) info.global = true
+    vars.set(n.name, info)
+    current = program.line(n.t.from)
+    snapshot(n.name + ' = ' + quoted(value), { changed: n.name })
+  }
+  function invoke(n) {
+    const name = evaluate(n.x)
+    current = program.line(n.t.from)
+    const target = routines.has(name) ? { program, node: routines.get(name) } : resolveRoutine(name, program)
+    if (target.message) throw Error(target.message)
+    const title = 'CALL "' + name + '"'
+    trace(title, snapshot(title))
+    const caller = { program, env, vars, routines, current }
+    // Un appel explicite partage la transaction HTTP et le budget de simulation.
+    // Les variables d'un autre fichier et ses déclarations restent locales.
+    env = new Map()
+    vars = new Map()
+    const external = target.program.file !== program.file
+    if (external) {
+      program = target.program
+      routines = new Map()
+    }
+    // Les globales traversent chaque CALL. Les autres variables suivent la portée lexicale du fichier.
+    for (const key of external ? globalNames : target.node.visible) {
+      if (!caller.env.has(key)) continue
+      env.set(key, caller.env.get(key))
+      vars.set(key, caller.vars.get(key))
+    }
+    const result = runRoutine(target.node)
+    for (const [key, value] of env) {
+      caller.env.set(key, value)
+      caller.vars.set(key, vars.get(key))
+    }
+    // En cas de blocage, de sortie ou d’erreur, garder la pile et la ligne de l’arrêt.
+    ;({ program, env, vars, routines, current } = caller)
+    if (!result) {
+      const back = 'Retour de ' + name
+      trace(back, snapshot(back))
+    }
+    return result
+  }
+  function runRoutine(n) {
+    current = program.line(n.t.from)
+    if (frames.length >= 40) throw Error('Trop d’appels imbriqués.')
+    frames.push(n.name)
+    visited++
+    const title = 'Routine ' + n.name
+    trace(title, snapshot(title))
+    const result = block(n.body, n)
+    frames.pop()
+    if (result?.kind === 'END') {
+      if (result.target === n.name || result.target === 1) return
+      if (typeof result.target === 'number') return { ...result, target: result.target - 1 }
+    }
+    return result
+  }
+  function block(body, routine) {
+    const parent = env
+    env = new Map(parent)
+    const result = run(body)
+    if (routine) {
+      if (!result) current = program.line(routine.close)
+      const title = 'Fin de ' + routine.name
+      lastRoutine = { title, file: program.file, line: current }
+      if (snapshot(title) === undefined && frames.length === 1) {
+        // Conserver la fin de la dernière routine, même si les boucles ont saturé la trace.
+        lastRoutine.vars = [...env.keys()].map((name) => vars.get(name))
+      }
+    }
+    // Une exception ou une décision terminale conserve le contexte exact de l’arrêt.
+    for (const k of parent.keys()) parent.set(k, env.get(k))
+    env = parent
+    return result
+  }
+  function run(body) {
+    for (const n of body) {
+      tick(n)
+      let result
+      switch (n.kind) {
+        case 'routine':
+          routines.set(n.name, n)
+          if (n.events.includes(ctx.trigger) || n.events.includes('ANY')) result = runRoutine(n)
+          break
+        case 'CALL':
+          result = invoke(n)
+          break
+        case 'if': {
+          const values = new Map()
+          evaluating = values
+          const ok = evaluate(n.cond)
+          evaluating = undefined
+          current = program.line(n.t.from)
+          const tests = explain(program, n.cond, values)
+          const branch = ok ? 'THEN' : n.no.length ? 'ELSE' : 'Bloc ignoré'
+          const title = 'Condition ' + (ok ? 'vraie' : 'fausse')
+          const step = snapshot(title, {
+            tests,
+            branch,
+            ok,
+            condition: shorten(program.source.slice(n.cond.start, n.cond.end)),
+          })
+          const failed = tests.findLast((t) => t.value === false)
+          const why = failed ? failed.text + (failed.expression === failed.text ? ' → FALSE' : '') : ''
+          trace(title + (ok ? '' : ' · ' + shorten(why, 90)), step, ok ? 'step' : 'condition')
+          result = block(ok ? n.yes : n.no)
+          break
+        }
+        case 'loop': {
+          const val = evaluate(n.x),
+            count = n.name ? val.length : val
+          if (!Number.isSafeInteger(count) || count < 0) throw Error('Nombre d’itérations invalide.')
+          snapshot((n.name ? 'FOR' : 'LOOP') + ' · ' + count + ' itération(s)')
+          for (let j = 0; j < count; j++) {
+            tick(n)
+            if (n.name) save({ ...n, type: n.x.type.slice(7, -1) }, val[j])
+            const step = block(n.body)
+            if (step?.kind === 'BREAK') break
+            if (step && step.kind !== 'CONTINUE') return step
+          }
+          break
+        }
+        case 'declare':
+        case 'assign':
+          save(n, n.x ? evaluate(n.x) : blank(n.type))
+          break
+        case 'exec':
+          evaluate(n.x)
+          if (n.x.name !== 'DEBUG') snapshot(n.x.name)
+          break
+        case 'END':
+          if (n.target === 0) break
+          if (typeof n.target === 'string' && !frames.includes(n.target))
+            throw Error('Routine parente inconnue.')
+          return n
+        case 'EXIT':
+          stop('neutral', 'Déclencheur interrompu par EXIT')
+          break
+        default:
+          return n
+      }
+      if (result) return result
+    }
+  }
+  try {
+    if (!program.valid) throw Error('Corrigez les erreurs avant la simulation.')
+    api = localAPI(ctx, stop, trace)
+    fixture = readFixtures(ctx.fixtures, trace)
+    if (program.policy?.roots.length) {
+      const entry = program
+      program = entry.policy
+      current = program.line(program.roots[0].t.from)
+      const title = 'Root Policy · Initialisation des variables globales'
+      trace(title, snapshot(title))
+      run(program.roots)
+      program = entry
+      current = 0
+    }
+    run(program.roots)
+    if (!visited && program.roots.length && program.roots.every((n) => n.kind === 'routine'))
+      reason = 'Aucune routine pour ' + ctx.trigger
+  } catch (e) {
+    if (e !== done) {
+      decision = 'unknown'
+      reason = e.message
+    }
+  }
+  // Ne pas masquer les variables locales du dernier instantané de routine par les seules globales.
+  const atRoutineEnd =
+    lastRoutine &&
+    program.file === lastRoutine.file &&
+    current === lastRoutine.line &&
+    env.size === globalNames.size
+  if (decision === 'neutral' && atRoutineEnd && lastRoutine.vars) {
+    history.push(lastRoutine)
+    omitted--
+  } else if (
+    decision !== 'neutral' ||
+    reason !== 'Aucune décision explicite' ||
+    !history.length ||
+    omitted ||
+    (env.size && !atRoutineEnd)
+  ) {
+    snapshot(reason, { terminal: true }, true)
+  }
+  if (droppedLogs)
+    logs.push({ message: droppedLogs + ' messages supplémentaires non affichés.', type: 'warn' })
+  return {
+    decision,
+    reason,
+    logs,
+    vars: [...vars.values()],
+    file: program.file,
+    line: current,
+    steps,
+    history,
+    omitted,
+  }
+}

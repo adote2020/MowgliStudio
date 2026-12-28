@@ -1,0 +1,110 @@
+import { index, keywords, types, signatures } from './catalog.js'
+
+export const internal = 'MWG.InternalSetting'
+export const settingTypes = [
+  internal,
+  ...[...types]
+    .filter((t) => t !== internal && (t.endsWith('Setting') || t === 'MWG.SAMLConfiguration'))
+    .sort(),
+]
+
+// Les noms des types viennent des signatures Skyhigh. Les alias sont locaux au projet.
+const descriptions = {
+  InternalSetting: 'Configuration interne générique',
+  UrlCategorizationSetting: 'Catégorisation et réputation des URL (GTI)',
+  AntimalwareSetting: 'Antivirus et détection de logiciels malveillants',
+  DLPClassificationSetting: 'DLP · classification des données',
+  DLPDictionarySetting: 'DLP · dictionnaire de termes',
+  EnableContentInspectionSetting: 'Inspection du contenu et déchiffrement TLS',
+  ReplicateServerCertSetting: 'Réplication du certificat serveur TLS',
+  CertificateVerificationSetting: 'Contrôle de la chaîne de certificats',
+  EnableCertificateVerificationSetting: 'Activation de la vérification des certificats',
+  ClientContextFwdProxySetting: 'Contexte TLS client du proxy direct',
+  ClientContextRevProxySetting: 'Contexte TLS client du proxy inverse',
+  BlockSetting: 'Page de blocage',
+  AnonymizationSetting: 'Anonymisation des données',
+  AzureDirLookupSetting: 'Recherche dans l’annuaire Azure',
+  CloudStorageEncryptionSetting: 'Chiffrement du stockage cloud',
+  CloudStorageEncryptionSupportSetting: 'Support du chiffrement du stockage cloud',
+  CompositeOpenerSetting: 'Ouverture de contenus composites',
+  DataTricklingSetting: 'Envoi progressif de données',
+  HTMLOpenerSetting: 'Analyse du contenu HTML',
+  ICAPClientSetting: 'Client ICAP',
+  IVXCloudSetting: 'Analyse IVX Cloud',
+  LogStorageRegionSetting: 'Région de stockage des journaux',
+  MATDSetting: 'Analyse avancée des menaces (ATD)',
+  NextHopProxySetting: 'Proxy relais',
+  ProgressPageSetting: 'Page de progression',
+  ProxyControlSetting: 'Contrôle du proxy',
+  SAMLConfiguration: 'Configuration SAML',
+  SafeSearchEnforcerSetting: 'Filtrage SafeSearch',
+  SamlAuthnRequestSetting: 'Requête d’authentification SAML',
+  SamlAuthnResponseSetting: 'Réponse d’authentification SAML',
+  TIEFileReputationSetting: 'Réputation de fichiers TIE',
+  MCPSetting: 'Authentification MCP',
+}
+
+// Noms employés entre crochets dans les exemples des références de fonctions et de procédures.
+const examples = {
+  UrlCategorizationSetting: ['DefaultCategorization', 'default_categorization_setting'],
+  InternalSetting: ['ExampleInternalSetting'],
+  BlockSetting: ['default_block_setting'],
+  DLPClassificationSetting: [
+    'MyDLPClassificationSetting',
+    'YourDLPClassificationSetting',
+    'DLP_Setting_Name',
+  ],
+  DLPDictionarySetting: [
+    'SensitiveDataDictionary',
+    'SensitiveTermsDictionary',
+    'myDLPDictionary',
+    'example_dictionary',
+  ],
+  IVXCloudSetting: ['Default IVX Cloud Settings', 'ivxCloud'],
+  MATDSetting: ['Default ATD Settings'],
+}
+const template = (name) => ({
+  id: 'MWG.' + name,
+  type: name === 'MCPSetting' ? 'MCP.Setting' : 'MWG.' + name,
+  description: descriptions[name],
+})
+export const defaultConfigs = [
+  ...Object.keys(descriptions).map(template),
+  ...Object.entries(examples).flatMap(([key, names]) =>
+    names.map((name) => ({
+      ...template(key),
+      id: 'MWG.' + name.replaceAll(' ', '_'),
+      resource: name,
+    })),
+  ),
+]
+
+export function configId(input) {
+  return (
+    'MWG.' +
+    input
+      .trim()
+      .replace(/^MWG\./, '')
+      .replace(/\s+/g, '_')
+  )
+}
+export function makeConfig(draft, all, original) {
+  const id = configId(draft.id)
+  if (!/^MWG\.[A-Za-z_]\w*$/.test(id) || keywords.includes(id.slice(4)))
+    throw Error('Identifiant attendu · MWG.NomObjet, avec des lettres, chiffres et underscores.')
+  if (!settingTypes.includes(draft.type)) throw Error('Type de configuration inconnu.')
+  if (index.has(id) || (types.has(id) && id !== draft.type)) throw Error('Ce nom est réservé par MOWGLI.')
+  if (all.some((c) => c.id === id && c.id !== original)) throw Error('Cet identifiant existe déjà.')
+  const existing = all.find((c) => c.id === original)
+  const resource = existing?.id === id && existing.type === draft.type ? existing.resource : undefined
+  return { id, type: draft.type, description: draft.description.trim(), ...(resource ? { resource } : {}) }
+}
+export function configUses(config) {
+  const uses = signatures.filter((s) => s.args[0] === config.type)
+  return uses
+    .map((s) => ({
+      ...s,
+      code: s.name + '(' + [config.id, ...s.args.slice(1).map((_, i) => 'arg' + (i + 2))].join(', ') + ')',
+    }))
+    .sort((a, b) => a.args.length - b.args.length)
+}

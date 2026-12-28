@@ -1,2 +1,253 @@
-# MowgliStudio
-IDE for mowgli code, vibe coded with ChatGPT
+# Mowgli Studio
+
+Éditeur Web indépendant, en français, pour le langage de politique MOWGLI de Skyhigh SSE. Aucun compte, serveur ou appel au proxy n’est nécessaire.
+
+## Ouvrir et tester
+
+Ouvrir [dist/index.html](dist/index.html) dans Chrome ou Edge. Le fichier contient l’application, les polices et les références de signatures. Pour le déplacer sur un autre ordinateur, seul ce fichier est nécessaire.
+
+1. Le fichier **filtrage-web.mwg** contient une règle de démonstration. Avec les valeurs initiales, la branche du domaine de confiance appelle `MWG.Allow`.
+2. Dans **Simulateur**, saisir `https://example.org/doc`, puis **Simuler** ou **Ctrl+Entrée**. La règle appelle `MWG.Block`. Cliquer sur une ligne de la console pour retrouver l’instruction. **Variables** affiche les dernières valeurs observées.
+3. Essayer `https://example.net/`. La règle ne prend aucune décision. Aucun accès réseau n’est effectué vers les URL saisies.
+4. Essayer **telechargements.mwg** avec le déclencheur **Web.Response** et `https://example.net/outils.exe`.
+5. **Générer** assemble des conditions et une action à partir d’un formulaire. Vérifier l’aperçu puis créer un fichier ou ajouter la routine à la fin du fichier actif. C’est un générateur déterministe fonctionnant hors ligne.
+
+L’espace de travail est enregistré dans le stockage local du navigateur. Un changement de profil, d’adresse ou d’emplacement du fichier HTML peut rendre ce stockage inaccessible. Avant un transfert, exporter le projet complet.
+
+## Sauvegarder et partager un projet
+
+1. Dans **Fichier → Exporter le projet…**, vérifier le contenu, choisir un nom et cliquer sur **Exporter**. Le navigateur télécharge un seul fichier `.mowgli.json` au format JSON UTF-8 version 1.
+2. Sur l’autre poste, ouvrir Mowgli Studio 0.8 ou une version compatible. Choisir **Fichier → Importer un projet…** et sélectionner ce fichier. Consulter le résumé, puis déplier **Voir les fichiers et les listes** pour consulter les noms.
+3. **L’import remplace le projet local en entier.** Pour conserver le projet actuel, cliquer sur **Exporter le projet actuel avant de continuer**. Choisir ensuite **Remplacer le projet**, ou **Annuler** pour ne rien changer.
+4. Le projet restauré est enregistré dans le navigateur. Cliquer sur **Simuler** pour lancer le code. L’import ne lance aucune routine.
+
+La sauvegarde comprend tous les fichiers de règles, même fermés ou inachevés, la Root Policy, les listes SSE avec leurs types et valeurs (y compris les paires clé/valeur des MAP), les objets de configuration, le contexte de simulation complet et les valeurs de test JSON. Les onglets ouverts, le fichier actif, le thème, la taille et le retour à la ligne sont aussi restaurés. Les traces de simulation et l’historique d’annulation restent propres à la session.
+
+**Le fichier est en clair.** Avant partage, contrôler le code, les listes, les en-têtes HTTP, les identifiants et les données de test. L’application et les données sont séparées. Pour un destinataire qui n’a pas encore Studio, fournir également `dist/index.html`.
+
+Le format, la version, les identifiants et les types sont contrôlés avant le remplacement. Une erreur de lecture, un projet incompatible ou un échec d’enregistrement laisse le projet actuel intact. Les erreurs de syntaxe MOWGLI restent visibles dans l’éditeur pour permettre la reprise des brouillons.
+
+**Essai rapide.** Importer [filtrage-demo.mowgli.json](exemples/filtrage-demo.mowgli.json) après avoir sauvegardé son projet. Le fichier actif appelle une routine dans un onglet fermé. La simulation autorise `News` et bloque `Games`. Le projet contient une liste Category, une MAP, une configuration GTI locale et les déclarations de Root Policy.
+
+Pour échanger uniquement une règle, utiliser **Fichier → Exporter le fichier** et **Fichier → Importer un fichier…**. Cette dernière commande ajoute une copie indépendante du fichier `.mwg` au projet existant.
+
+## Éditer
+
+- **Ctrl+Espace** ouvre les suggestions de symboles et de membres. Essayer après `MWG.Url.` ou `MWG.Request.Headers.`. **Tab** accepte une suggestion. Survoler un appel pour découvrir les signatures.
+- **F8** valide le fichier actif. Chaque diagnostic indique sa ligne et sa colonne. Cliquer pour y aller.
+- **Ctrl+F** recherche dans le fichier. **Ctrl+S** enregistre localement. **Alt+N** crée un fichier.
+- Le livre ouvre la référence locale. Les noms `arg1`, `arg2` insérés par la bibliothèque sont à remplacer par vos arguments.
+- Dans **Paramètres**, choisir le thème, la taille et le retour à la ligne. Le séparateur de la console est déplaçable.
+
+## Listes SSE
+
+Dans l’explorateur, utiliser **Listes SSE → +**. Le bouton de la barre latérale et le menu **Affichage → Listes SSE** ouvrent le même gestionnaire. Saisir un nom, choisir un type et entrer une valeur par ligne. Pour une MAP, ajouter des paires clé-valeur. Les clés doivent être uniques et non vides. Cliquer sur **Enregistrer**.
+
+Chaque espace du nom devient un underscore dans l’ID, sans modifier la casse ni les accents. Deux listes ne peuvent pas partager un ID, même si leurs types diffèrent. Par exemple, « Sites autorisés » et « Sites_autorisés » donnent le même ID. Éviter les mots réservés et les noms de variables identiques aux ID. Renommer ou supprimer une liste ne réécrit pas le code.
+
+Après enregistrement, cliquer sur un exemple du panneau **Insérer dans le code** ou utiliser **Ctrl+Espace** dans l’éditeur. Pour essayer les trois modes d’accès, créer une liste STRING appelée « Sites autorisés », avec `www.skyhighsecurity.com` comme première valeur.
+
+```text
+ROUTINE ExempleListes ON (Web.Request) {
+    VECTOR<STRING> sites = Sites_autorisés
+    IF MWG.StringListByNameExists("Sites autorisés") THEN {
+        VECTOR<STRING> copie = MWG.StringListByName("Sites autorisés")
+        DEBUG(Contains(copie, MWG.Url.Host))
+    }
+}
+```
+
+Le nom exact sert aux recherches par nom. Le test d’existence renvoie FALSE pour un nom absent ou une liste de type différent. La lecture avec un type incompatible produit un diagnostic pour les noms littéraux ou une erreur pendant la simulation pour les noms calculés. Les listes locales ont priorité sur les valeurs JSON de test. Une MAP se lit avec `MWG.GetMapByName("Rôles proxy")`, puis `Get(dico, "IT")` ou `HasKey(dico, "IT")`.
+
+| Type de liste | Type du code | Lecture par nom |
+|---|---|---|
+| STRING | `VECTOR<STRING>` | `MWG.StringListByName` |
+| NUMBER | `VECTOR<NUMBER>` | `MWG.NumberListByName` |
+| IP | `VECTOR<Net.IP>` | `MWG.IPListByName` |
+| IPRANGE | `VECTOR<Net.IPRange>` | `MWG.IPRangeListByName` |
+| MAP | `MAP<STRING,STRING>` | `MWG.GetMapByName` |
+| REGEX | `RegExJSi.List` | `MWG.RegexListByName` |
+| SMARTMATCH | `MWG.SmartMatchList` | `MWG.SmartMatchListByName` (Studio) |
+| Category | `VECTOR<MWG.UrlCategory>` | `MWG.WebUrlCategoryListByName` |
+| MediaType | `VECTOR<MediaType>` | `MWG.MediaTypeListByName` |
+| CA | `MWG.CertificateAuthorityList` | `MWG.CAListByName` |
+| HostAndCertificate | `VECTOR<MWG.HostAndCertificate>` | `MWG.HostAndCertificateListByName` |
+
+Ajouter `Exists` à ces fonctions pour tester l’existence. Les appels `MWG.GetMapByNameExists`, `MWG.SmartMatchListByName` et `MWG.SmartMatchListByNameExists` sont des extensions locales. L’ID direct fonctionne pour toutes les listes. Les fonctions `ByID` documentées pour STRING, IP, IPRANGE et REGEX sont également disponibles.
+
+La simulation utilise IP et CIDR IPv4/IPv6, les intervalles début-fin, la comparaison REGEX sur chaîne entière via RE2JS et une approximation SMARTMATCH avec le joker `*`. Les certificats, catégories et types de média sont des valeurs de test textuelles. Studio ne vérifie pas les certificats et ne consulte pas le catalogue GTI. Les listes sont partagées entre les fichiers et stockées dans le navigateur. Elles ne sont ni synchronisées avec le tenant ni incluses dans l’export du fichier de code.
+
+### Importer et exporter un CSV
+
+Chaque CSV contient les données d’une liste. Les exemples [Domaines.csv](exemples/Domaines.csv) et [Services.csv](exemples/Services.csv) illustrent les deux formats.
+
+1. Dans **Listes SSE**, ouvrir la liste cible ou choisir **Nouvelle liste**. Cliquer sur **Importer CSV** et sélectionner un fichier UTF-8.
+2. Vérifier l’aperçu, le séparateur et la case des en-têtes. Sur une nouvelle liste, le nom du fichier est proposé si le nom est vide. Choisir le type voulu. Une ligne d’en-tête `Clé;Valeur` ou `Key,Value` permet de reconnaître une MAP.
+3. Pour une liste déjà remplie, choisir **Ajouter les lignes** ou **Remplacer le contenu**. Une clé MAP vide ou en double bloque l’opération et le message indique la ligne concernée. Les lignes vides sont ignorées.
+4. Cliquer sur **Appliquer au brouillon**, vérifier le résultat puis **Enregistrer**. Avant cet enregistrement, **Annuler** restaure le contenu initial.
+
+**Exporter CSV** télécharge les valeurs affichées sous le nom `ID_de_la_liste.csv`, y compris les modifications valides du brouillon. Le fichier est encodé en UTF-8 avec BOM et utilise le point-virgule. Les listes simples comportent une colonne `Valeur` et les MAP deux colonnes `Clé` et `Valeur`. Le type MOWGLI et le nom de la liste ne sont pas inclus dans les colonnes.
+
+À l’import, le point-virgule, la virgule et la tabulation sont acceptés, avec ou sans en-tête. Les champs qui contiennent le séparateur ou un guillemet sont entourés de guillemets doubles. Un guillemet dans une cellule se note `""`. Une valeur de MAP peut être vide ou contenir des retours à la ligne. Les listes simples conservent une entrée par ligne.
+
+## Configuration des moteurs Skyhigh
+
+Ouvrir **Configuration** dans l’explorateur ou dans **Affichage**. Studio fournit 32 modèles typés et 14 objets issus de noms de ressources cités dans les [fonctions](https://success.skyhighsecurity.com/docs/clone-function-references-v2) et [procédures Skyhigh](https://success.skyhighsecurity.com/docs/procedures-reference). Ces exemples ne constituent pas un inventaire de votre tenant. Les modèles reprennent les types du catalogue sous forme d’alias locaux. Par exemple, le type générique `MWG.InternalSetting` dispose d’un objet homonyme dans Studio.
+
+1. Choisir **Nouvel objet**, saisir un identifiant comme `MWG.MonGTI`, sélectionner `MWG.UrlCategorizationSetting` et enregistrer. Studio ajoute le préfixe `MWG.` si nécessaire et remplace les espaces par des underscores.
+2. Cliquer sur **Objet** ou **Appel** pour insérer du code à la position du curseur. Les signatures compatibles indiquent les appels dont le premier argument accepte le type choisi. Remplacer les arguments supplémentaires `arg2`, `arg3`, etc. par les valeurs voulues.
+3. Réutiliser l’objet directement dans les règles et Root Policy. Les objets sont en lecture seule dans le code. Leur type est vérifié lors de la validation. Le renommage et la suppression ne réécrivent pas les fichiers. Le bouton de restauration rétablit uniquement les modèles absents.
+
+```mowgli
+VECTOR<MWG.UrlCategory> autorisees = MWG.WebUrlCategoryListByName("Category Whitelist")
+VECTOR<MWG.UrlCategory> actuelles = MWG.UrlCategories(MWG.MonGTI)
+IF Overlaps(autorisees, actuelles) THEN MWG.Allow("Catégorie autorisée")
+```
+
+[Exemple importable](exemples/categories-configuration.mwg) avec le modèle générique déjà disponible. Créer une liste **Category Whitelist** de type **Category** avec `News` puis saisir `News` dans **Catégorie URL simulée**. Une seule catégorie commune suffit pour que `Overlaps` renvoie TRUE. Un objet typé peut aussi être référencé à l’initialisation par son nom entre crochets, par exemple `MWG.UrlCategorizationSetting gti = ["DefaultCategorization"]`.
+
+### Résultats de test par objet
+
+Dans **Simulateur → Groupes et données SSE → Valeurs de test (JSON)**, indiquer les résultats par fonction et par identifiant. Une réponse de test pour `MWG.UrlCategories` est prioritaire sur le champ de catégorie et peut contenir plusieurs valeurs. Le résultat fourni s’applique à tous les appels de cette fonction avec cet objet durant la simulation.
+
+```json
+{
+  "MWG.UrlCategories": { "MWG.InternalSetting": ["News", "Education"] },
+  "MWG.BodyInfected": { "MWG.AntimalwareSetting": false },
+  "MWG.DLPDictionaryMatches": { "MWG.SensitiveDataDictionary": true }
+}
+```
+
+Les activations prises en charge, comme `MWG.EnableContentInspection(MWG.EnableContentInspectionSetting)`, sont consignées dans la trace. Studio ne déchiffre aucun trafic et n’exécute ni antivirus, ni DLP, ni interrogation GTI. Une analyse sans résultat de test disponible reste indéterminée. La simulation de `MWG.LAST_USED_config` reprend le dernier objet utilisé au cours de cette exécution.
+
+Les déclarations de configuration sont conservées dans le navigateur. Les exports de code contiennent leurs références uniquement. Vérifier les noms et la disponibilité des objets sur SSE avant tout déploiement. Ne pas enregistrer de secrets ni de clés privées dans Studio.
+
+## Débogage et sortie console
+
+Après **Simuler**, cliquer sur une condition dans la console ou ouvrir **Débogage**. La ligne concernée est surlignée dans l’éditeur. Les flèches et le curseur permettent de parcourir les états enregistrés, sans relancer les appels. Une condition fausse fait passer au bloc ELSE s’il existe. La mention « Non évalué » indique qu’un AND ou un OR avait déjà son résultat. En cas d’erreur d’exécution, la dernière étape conserve les variables disponibles au point d’arrêt.
+
+La procédure locale `DEBUG(valeur)` accepte une variable ou une expression et affiche le résultat avec la conversion du simulateur `ToString`. Elle ne renvoie aucune valeur. Les chaînes vides sont représentées par `""`. Le code suivant affiche successivement le domaine et un booléen.
+
+```text
+ROUTINE Diagnostic ON (Web.Request) {
+    STRING host = MWG.Url.Host
+    DEBUG(host)
+    DEBUG(host == "example.org")
+}
+```
+
+**Retirer DEBUG avant déploiement.** Cette extension de Studio reste dans le fichier exporté. Les sorties de débogage peuvent contenir des données sensibles. Utiliser des données fictives.
+
+Le débogueur relit une simulation terminée. Les traces longues sont bornées à 1 000 étapes ou 40 000 valeurs, avec conservation du dernier état. La console signale les messages omis au-delà de 500 entrées. L’inspecteur abrège les valeurs dépassant 2 000 caractères.
+
+## Root Policy
+
+Ouvrir **Root Policy** en haut de l’explorateur ou dans **Affichage**. Cet onglet contient les déclarations partagées par tous les fichiers. Il peut rester vide. Les déclarations sont enregistrées automatiquement dans le projet du navigateur, même si on ferme l’onglet. **Fichier → Exporter le fichier** permet de les sauvegarder séparément dans `Root Policy.mwg`.
+
+Pour essayer le partage entre deux fichiers, copier le contenu de [declarations.mwg](exemples/root-policy/declarations.mwg) dans **Root Policy**.
+
+```mowgli
+NUMBER compteur = 0
+VECTOR<STRING> sites
+```
+
+Importer [audit.mwg](exemples/root-policy/audit.mwg) puis [test.mwg](exemples/root-policy/test.mwg) avec **Fichier → Importer un fichier…**. Simuler **test.mwg**. La routine Audit incrémente le compteur et ajoute le domaine à chaque appel. Après les deux appels, la console affiche `2` et le vecteur contenant deux fois le domaine. Relancer la simulation pour vérifier que le compteur repart de zéro.
+
+- Les déclarations sont évaluées dans l’ordre, une seule fois par simulation, avant le code du fichier actif. Elles peuvent utiliser le contexte HTTP, les listes SSE et les variables déclarées plus haut. **Simuler** dans l’onglet Root Policy permet de vérifier uniquement l’initialisation.
+- Une règle lit et modifie une globale directement par son nom. La redéclaration et une affectation de type incompatible produisent une erreur. Les actions, les conditions et les routines se placent dans les fichiers de règles.
+- Pour partir d’une liste existante, choisir **Insérer une liste** puis **Déclaration**. Par exemple, `VECTOR<STRING> sites = Domaine_Blacklist` initialise une copie de la liste. Une routine peut ensuite écrire `sites = Add(sites, MWG.Url.Host)`. Pour une MAP, utiliser par exemple `MAP<STRING,STRING> roles = MWG.GetMapByName("Rôles proxy")` puis `roles = Set(roles, "IT", "autorisé")`. Les changements de la simulation ne modifient pas les listes SSE enregistrées.
+- La complétion signale les variables de Root Policy. Les panneaux **Variables** et **Débogage** les identifient par la mention **Globale**. Un clic sur une erreur d’initialisation ouvre la ligne concernée dans Root Policy.
+
+## Appeler une routine du projet
+
+Importer `exemples/appel-telechargements.mwg` ou écrire ce fragment dans un nouveau fichier du projet contenant `telechargements.mwg`.
+
+```mowgli
+CALL "Telechargements"
+MWG.Allow("Site autorisé")
+```
+
+Avec **Web.Request**, essayer `https://example.org/setup.exe` puis `https://example.org/document.pdf`. Le premier essai s’arrête dans la routine avec « Extension interdite ». Dans le second, la console affiche « Retour de Telechargements » et la ligne suivante autorise le site. Cliquer sur une étape pour ouvrir le fichier correspondant dans le débogueur.
+
+- Après `CALL "`, la complétion propose le nom exact des routines déclarées à la racine des fichiers du projet, même si leurs onglets sont fermés. Le nom du fichier peut être différent. Une variable STRING peut aussi fournir le nom à l’exécution.
+- Studio donne priorité à la déclaration du fichier courant. Si plusieurs autres fichiers déclarent le même nom, l’appel est ambigu. Une cible absente produit un avertissement et interrompt la simulation si l’appel est atteint.
+- Un appel explicite ignore le filtre `ON` de la routine cible. Les autres instructions à la racine de son fichier ne s’exécutent pas. Les fichiers partagent la requête, la réponse, les listes SSE et les variables de **Root Policy**. Les variables locales de l’appelant restent dans sa portée.
+- La fin du bloc ou `END` rend la main. `EXIT` et `MWG.Exit("Motif")` interrompent le déclencheur. `MWG.Block("Motif")` et `MWG.Allow("Motif")` arrêtent également toute la simulation. La forme courte `MWG.Exit()` est acceptée localement. Utiliser la forme avec motif pour SSE.
+
+Le projet local tient lieu de catalogue de routines. Il ne reproduit pas l’ordre de chargement des instructions `INCLUDE` sur SSE. L’export du fichier appelant reste indépendant de celui des routines appelées.
+
+## Ce que couvre la simulation
+
+Chaque simulation démarre dans le fichier actif avec un contexte neuf pour un seul événement. Seul un appel explicite exécute une routine d’un autre fichier. Les fragments sans routine sont acceptés pour tester une expression ou une suite d’instructions.
+
+La validation locale couvre notamment les variables typées, les collections VECTOR et MAP, les opérateurs, les appels et surcharges, la notation pointée, IF/THEN/ELSE, FOR, LOOP, BREAK, CONTINUE, ROUTINE, CALL, END et EXIT. Les 861 signatures de fonctions et 149 signatures de procédures extraites des deux références Skyhigh sont complétées par des opérations génériques du guide du langage.
+
+L’exécution est partielle. Elle couvre notamment l’hôte, le chemin, les paramètres, la méthode, les en-têtes, le statut HTTP, l’identité, les groupes, des transformations de chaînes, des fonctions mathématiques et JSON, les collections, le contrôle de flux et les décisions simples de blocage et d’autorisation. Le moteur limite chaque exécution à 25 000 opérations et borne la profondeur des appels. La durée affichée mesure uniquement l’interpréteur local.
+
+### Tester la catégorie de l’URL
+
+La [référence Skyhigh des fonctions](https://success.skyhighsecurity.com/docs/clone-function-references-v2) montre `MWG.Url().Category()` dans l’exemple de `Contains`, et `currentUrl.Category()` dans celui de `ToString`. Studio reconnaît cette méthode sur un objet `MWG.URL` et lui donne le type `MWG.UrlCategory`. Elle est distincte de `MWG.UrlCategories(...)`, dont le résultat est un vecteur.
+
+1. Créer la liste **Category Whitelist** de type **Category** avec une entrée `News`.
+2. Importer [Category_Filtering.mwg](exemples/Category_Filtering.mwg). Dans le simulateur, renseigner **Catégorie URL simulée**. Le champ propose les libellés des listes Category du projet et accepte aussi une saisie libre.
+3. Simuler avec `News` pour autoriser la requête, puis avec `Shopping` pour tester une catégorie absente. La règle fournie ne contient pas de branche ELSE, donc une condition fausse laisse la requête **Sans décision**.
+
+Le simulateur utilise le libellé saisi pour l’URL cible, sans requête GTI. La comparaison respecte la casse. Quand la catégorie est vide et que la méthode est exécutée, le résultat est **Indéterminé**. Pour les tests sans liste enregistrée, le validateur accepte aussi le vecteur de plusieurs libellés entre crochets de l’exemple Skyhigh. Un seul libellé entre crochets conserve le sens de référence à une ressource externe.
+
+### Simuler une donnée externe
+
+Dans **Groupes et données SSE**, utiliser par exemple le JSON suivant.
+
+```json
+{
+  "MWG.ApplicationCategory": "Web",
+  "MWG.StringListByName": {
+    "Sites": ["example.org", "example.net"]
+  }
+}
+```
+
+Puis tester cette règle avec `https://example.org/`.
+
+```text
+ROUTINE FiltrerListe ON (Web.Request) {
+    VECTOR<STRING> sites = MWG.StringListByName("Sites")
+    IF Contains(sites, MWG.Url.Host) THEN {
+        MWG.Block("Site présent dans la liste de test")
+    }
+}
+```
+
+Les valeurs de test complètent les fonctions connues du catalogue sans implémentation locale, avec zéro argument ou un seul argument texte. Les types de retour pris en charge sont STRING, BOOLEAN, NUMBER et leurs vecteurs. La trace signale le recours aux valeurs de test. Un appel nécessaire et indisponible interrompt la simulation avec un résultat indéterminé.
+
+### Limites
+
+- Aucun moteur Skyhigh n’est embarqué. Aucun déploiement, service GTI, inspection TLS, analyse antivirus, DLP, authentification ou téléchargement réel de listes ou de réglages du tenant.
+- La structure de politique gérée par Skyhigh, les inclusions externes, les gestionnaires d’erreurs, la portée des routines et l’enchaînement réel des déclencheurs ne sont pas entièrement reproduits. Les expressions régulières propriétaires et certains types ou surcharges restent indisponibles.
+- Les conversions, valeurs par défaut, comparaisons, URL, encodages et états HTTP sont des approximations locales. La validation peut manquer une erreur ou rejeter une construction propriétaire. **Sans décision** signifie qu’aucune décision terminale n’a été observée dans le fichier actif.
+- Les exemples servent aux essais. Une autorisation explicite peut empêcher le traitement des déclencheurs suivants. Vérifier toute règle dans un environnement de test Skyhigh avant de la déployer.
+
+## Développement
+
+Version testée avec Node.js 22.23.5. Depuis ce répertoire, exécuter `npm ci`, puis `npm run dev` pour développer, `npm test` pour lancer les tests et `npm run build` pour régénérer le HTML autonome. Les tests de catalogue vérifient la cohérence interne de la résolution des appels. Ils ne constituent pas une certification Skyhigh.
+
+| Source | Rôle |
+| --- | --- |
+| `src/signatures.js` et `src/catalog.js` | Signatures, surcharges, aide et types génériques |
+| `src/language.js` | Analyse lexicale, syntaxique et typage |
+| `src/runtime.js` | Interprétation et contexte de test local |
+| `src/lists.js` et `src/ListManager.jsx` | Listes typées, accès par nom et gestion des entrées |
+| `src/listCsv.js` et `src/CsvImport.jsx` | Lecture, validation, aperçu et export des CSV |
+| `src/project.js` et `src/ProjectTransfer.jsx` | Format versionné, validation et transfert du projet complet |
+| `src/Debugger.jsx` | Navigation dans les états enregistrés et inspection des conditions |
+| `src/editor.jsx` | Intégration de CodeMirror, coloration et assistance |
+| `src/samples.js` | Exemples et génération |
+| `src/main.jsx` et `src/panels.jsx` | Interface et sauvegarde locale |
+
+## Références Skyhigh
+
+- [Mowgli Language SSE](https://success.skyhighsecurity.com/docs/mowgli-language-sse)
+- [Référence des fonctions](https://success.skyhighsecurity.com/docs/clone-function-references-v2)
+- [Référence des procédures](https://success.skyhighsecurity.com/docs/procedures-reference)
+- [Skyhigh Policy Code Essentials](https://success.skyhighsecurity.com/docs/skyhigh-policy-code-essentials)
+- [Policy Code Triggers](https://success.skyhighsecurity.com/docs/policy-code-triggers-r2)

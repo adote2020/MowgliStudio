@@ -1,0 +1,119 @@
+export const httpMethods = [
+  'GET',
+  'POST',
+  'PUT',
+  'PATCH',
+  'DELETE',
+  'HEAD',
+  'OPTIONS',
+  'CONNECT',
+  'CERTVERIFY',
+]
+export const defaults = {
+  trigger: 'Web.Request',
+  initial: 'Web.Request',
+  url: 'https://www.skyhighsecurity.com/',
+  urlCategory: '',
+  method: 'GET',
+  ip: '192.168.1.25',
+  user: 'jean@entreprise.fr',
+  groups: 'Employés, IT',
+  status: '200',
+  headers: 'User-Agent: Mozilla/5.0\nAccept: text/html',
+  responseHeaders: 'Content-Type: text/html',
+}
+export const examples = {
+  'filtrage-web.mwg': `// Politique de filtrage web
+ROUTINE FiltrageWeb ON (Web.Request) {
+
+    // Propriétés de la requête
+    STRING host = MWG.Url.Host
+    STRING method = MWG.CommandName
+    STRING user = MWG.Username
+
+    // Bloquer les domaines non autorisés
+    IF host == "example.org" THEN {
+        MWG.Block("Domaine interdit")
+    }
+
+    // Autoriser la navigation de confiance
+    IF method == "GET" AND user != "" THEN {
+        IF host == "www.skyhighsecurity.com" THEN {
+            MWG.Allow("Domaine de confiance")
+        }
+    }
+}`,
+  'controle-acces.mwg': `// Bloquer les envois anonymes
+ROUTINE ControleAcces ON (Web.Request) {
+    STRING method = MWG.CommandName
+    BOOLEAN anonymous = MWG.Username == ""
+
+    IF anonymous AND method == "POST" THEN {
+        MWG.Block("Authentification requise")
+    }
+}`,
+  'en-tetes.mwg': `// Exemple de modification locale des en-têtes
+ROUTINE Entetes ON (Web.Request) {
+    MWG.HeaderMap headers = MWG.Request.Headers
+    IF headers.HasHeader("X-Debug") THEN {
+        headers.Remove("X-Debug")
+    }
+    headers.Add("X-Proxy", "Mowgli")
+    STRING proxy = headers.Get("X-Proxy")
+}`,
+  'telechargements.mwg': `// Sélectionner le déclencheur Web.Response
+ROUTINE Telechargements ON (Web.Response) {
+    STRING extension = MWG.Url.FileExtension
+    VECTOR<STRING> blocked = "exe", "bat", "cmd"
+    IF Contains(blocked, ToLower(extension)) THEN {
+        MWG.Block("Extension interdite")
+    }
+}`,
+}
+export const fields = {
+  Domaine: 'MWG.Url.Host',
+  Chemin: 'MWG.Url.Path',
+  Extension: 'MWG.Url.FileExtension',
+  'Méthode HTTP': 'MWG.CommandName',
+  Utilisateur: 'MWG.Username',
+  'Adresse IP': 'MWG.ClientIP.ToString',
+  'En-tête': 'MWG.Request.Headers.Get',
+}
+export const operations = {
+  'est égal à': '==',
+  'est différent de': '!=',
+  'commence par': 'StartsWith',
+  'se termine par': 'EndsWith',
+  contient: 'Find',
+}
+export const template = {
+  name: 'NouvelleRegle',
+  trigger: 'Web.Request',
+  action: 'Block',
+  reason: 'Domaine interdit',
+  join: 'AND',
+  conditions: [{ field: 'Domaine', op: 'est égal à', value: 'example.org', header: 'User-Agent' }],
+}
+export function generate(rule) {
+  const tests = rule.conditions.map((c) => {
+    const a = fields[c.field] + (c.field === 'En-tête' ? '(' + JSON.stringify(c.header) + ')' : ''),
+      b = JSON.stringify(c.value),
+      op = operations[c.op]
+    return ['==', '!='].includes(op)
+      ? a + ' ' + op + ' ' + b
+      : op + '(' + a + ', ' + b + ')' + (op === 'Find' ? ' >= 0' : '')
+  })
+  return (
+    'ROUTINE ' +
+    rule.name +
+    ' ON ' +
+    (rule.trigger === 'ANY' ? 'ANY' : '(' + rule.trigger + ')') +
+    ' {\n    IF ' +
+    tests.join(' ' + rule.join + '\n        ') +
+    ' THEN {\n        MWG.' +
+    rule.action +
+    '(' +
+    JSON.stringify(rule.reason) +
+    ')\n    }\n}'
+  )
+}

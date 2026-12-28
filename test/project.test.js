@@ -1,0 +1,144 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { exportProject, importProject, installProject } from '../src/project.js'
+import { defaults, examples } from '../src/samples.js'
+import { defaultConfigs, makeConfig } from '../src/configuration.js'
+import { listTypes, makeList } from '../src/lists.js'
+import { analyzeProject, ROOT_POLICY } from '../src/language.js'
+import { simulate } from '../src/runtime.js'
+
+function workspace() {
+  const file = 'Contrôle accès.mwg'
+  const files = {
+    [ROOT_POLICY]: 'NUMBER compteur = 0\r\nMWG.InternalSetting filtre = MWG.MonFiltre',
+    [file]: 'CALL "Test" IF compteur == 1 THEN MWG.Allow(Get(Test_MAP, "clé"))',
+    'onglet-fermé.mwg':
+      'ROUTINE Test ON () { IF Overlaps(Test_Category,MWG.UrlCategories(filtre)) THEN compteur = compteur + 1 }',
+    'brouillon.mwg': 'IF FALSE THEN {',
+  }
+  const lists = [...listTypes].map(([kind, t]) =>
+    makeList(
+      {
+        name: 'Test ' + kind,
+        kind,
+        content: kind === 'Category' ? 'News' : t.placeholder,
+        pairs: [
+          ['clé', 'accès validé'],
+          ['a,\n"b"', 'a\nb'],
+          ['vide', ''],
+        ],
+      },
+      [],
+    ),
+  )
+  const configs = [
+    ...defaultConfigs.slice(1),
+    makeConfig({ id: 'MonFiltre', type: 'MWG.InternalSetting', description: 'GTI local' }, defaultConfigs),
+  ]
+  return {
+    files,
+    file,
+    tabs: [ROOT_POLICY, file],
+    lists,
+    configs,
+    settings: { size: '16', theme: 'Clair', wrap: true },
+    ctx: {
+      ...defaults,
+      trigger: 'EmbeddedObject',
+      initial: 'Web.Response',
+      method: 'POST',
+      url: 'https://example.test/a',
+      urlCategory: 'Autre',
+      headers: 'X-Exemple: valeur\nAccept: */*',
+      responseHeaders: 'Content-Type: text/plain',
+      fixtures: '{"MWG.UrlCategories":{"MWG.MonFiltre":["News"]}}',
+    },
+  }
+}
+
+test('Transfert intégral de tous les types et exécution après restauration', () => {
+  const project = workspace()
+  const restored = importProject('\uFEFF' + exportProject(project))
+  assert.deepEqual(restored, project)
+  assert.equal(restored.lists.length, 11)
+  let written
+  installProject(restored, (json) => {
+    written = JSON.parse(json)
+  })
+  assert.deepEqual(written, project)
+  const p = analyzeProject(written.files, written.file, written.lists, new Map(), written.configs)
+  assert.deepEqual(p.issues, [])
+  const r = simulate(p, written.ctx)
+  assert.equal(r.decision, 'allowed')
+  assert.equal(r.reason, 'accès validé')
+})
+test('Espace initial et projets sans listes ni configurations, avec Root Policy active', () => {
+  const p = {
+    ...workspace(),
+    file: ROOT_POLICY,
+    tabs: [ROOT_POLICY],
+    files: { [ROOT_POLICY]: '', ...examples },
+    configs: [],
+    lists: [],
+    ctx: { ...defaults, fixtures: '{brouillon' },
+    settings: { theme: 'Sombre', size: 14, wrap: false },
+  }
+  assert.deepEqual(importProject(exportProject(p)), p)
+  delete p.ctx.urlCategory
+  assert.equal(importProject(exportProject(p)).ctx.urlCategory, '')
+})
+test('Une source en cours de rédaction peut être restaurée sans être exécutée', () => {
+  const p = workspace()
+  p.files[p.file] = 'MWG.Block("stop") IF'
+  p.files[ROOT_POLICY] = 'NUMBER n=1/0'
+  const json = exportProject(p)
+  let calls = 0
+  installProject(importProject(json), (text) => {
+    calls++
+    assert.deepEqual(JSON.parse(text), p)
+  })
+  assert.equal(calls, 1)
+})
+test('Rejet des versions inconnues, doublons, références cassées et contenus invalides', () => {
+  const raw = exportProject(workspace())
+  assert.throws(() => importProject('pas un JSON'), /JSON/)
+  assert.throws(() => importProject('{}'), /projet/)
+  for (const change of [
+    (d) => d.version++,
+    (d) => delete d.rootPolicy,
+    (d) => (d.files = []),
+    (d) => d.files.push(d.files[0]),
+    (d) => (d.files[0].name = ROOT_POLICY),
+    (d) => (d.files[0].source = null),
+    (d) => (d.files[0].name = '../f.mwg'),
+    (d) => (d.editor.activeFile = 'introuvable'),
+    (d) => d.editor.tabs.push('introuvable'),
+    (d) => (d.editor.settings.size = 999),
+    (d) => d.lists.push(d.lists[0]),
+    (d) => (d.lists[0].id = 'autre'),
+    (d) => d.lists.find((l) => l.kind === 'MAP').values.push(['clé', 'nouvelle valeur']),
+    (d) => d.lists.find((l) => l.kind === 'IP').values.push('999.1.1.1'),
+    (d) => d.configurations.push(d.configurations[0]),
+    (d) => (d.configurations[0].type = 'inconnu'),
+    (d) => (d.configurations[0].id = 'MWG.Url'),
+    (d) => (d.simulation.trigger = 'absent'),
+    (d) => (d.simulation.headers = null),
+    (d) => (d.simulation.fixtures = []),
+  ]) {
+    const data = JSON.parse(raw)
+    change(data)
+    assert.throws(() => importProject(JSON.stringify(data)), Error, String(change))
+  }
+})
+test('Une erreur de stockage ne provoque aucune suppression ni seconde écriture', () => {
+  let attempts = 0
+  assert.throws(
+    () =>
+      installProject(workspace(), () => {
+        attempts++
+        throw Error('quota')
+      }),
+    /stockage/,
+  )
+  assert.equal(attempts, 1)
+})

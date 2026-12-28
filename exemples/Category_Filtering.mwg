@@ -1,0 +1,11 @@
+// Créer la liste SSE de type Category « Category Whitelist ».
+// Choisir une catégorie dans le simulateur, par exemple News.
+ROUTINE Category_Filtering ON ANY {
+    VECTOR<MWG.UrlCategory> allowedCategory = MWG.WebUrlCategoryListByName("Category Whitelist")
+    STRING currentURL = MWG.Host(MWG.Url())
+    MWG.UrlCategory currentCategory = MWG.Url().Category()
+
+    IF Contains(allowedCategory, currentCategory) THEN {
+        MWG.Allow("URL autorisé !")
+    }
+}

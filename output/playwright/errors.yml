@@ -1,0 +1,126 @@
+- generic [ref=f2e3]:
+  - banner [ref=f2e4]:
+    - generic [ref=f2e11]:
+      - text: Mowgli
+      - emphasis [ref=f2e12]: Studio
+    - navigation [ref=f2e13]:
+      - button "Fichier" [ref=f2e15] [cursor=pointer]
+      - button "Édition" [ref=f2e17] [cursor=pointer]
+      - button "Affichage" [ref=f2e19] [cursor=pointer]
+      - button "Aide" [ref=f2e21] [cursor=pointer]
+    - button "Enregistré" [ref=f2e22] [cursor=pointer]
+    - generic [ref=f2e26]:
+      - button "Générer" [ref=f2e27] [cursor=pointer]
+      - button "Valider" [ref=f2e32] [cursor=pointer]
+      - button "Simuler" [ref=f2e37] [cursor=pointer]
+  - main [ref=f2e41]:
+    - generic [ref=f2e42]:
+      - button "Explorateur" [ref=f2e43] [cursor=pointer]
+      - button "Rechercher dans le fichier" [ref=f2e48] [cursor=pointer]
+      - button "Référence MOWGLI" [ref=f2e52] [cursor=pointer]
+      - button "Simulateur" [ref=f2e55] [cursor=pointer]
+      - button "Raccourcis clavier" [ref=f2e58] [cursor=pointer]
+      - button "Paramètres" [ref=f2e61] [cursor=pointer]
+    - complementary [ref=f2e65]:
+      - generic [ref=f2e66]:
+        - text: Explorateur
+        - button "Nouveau fichier" [ref=f2e67] [cursor=pointer]
+        - button "Actions sur le fichier" [ref=f2e72] [cursor=pointer]
+      - generic [ref=f2e77]:
+        - button "Règles proxy" [ref=f2e78] [cursor=pointer]
+        - button "filtrage-web.mwg" [ref=f2e83] [cursor=pointer]
+        - button "controle-acces.mwg" [ref=f2e90] [cursor=pointer]
+        - button "en-tetes.mwg" [ref=f2e97] [cursor=pointer]
+        - button "telechargements.mwg" [ref=f2e104] [cursor=pointer]
+        - button "NouvelleRegle.mwg" [ref=f2e111] [cursor=pointer]
+      - generic [ref=f2e118]:
+        - button "Structure" [ref=f2e119] [cursor=pointer]
+        - button "host" [ref=f2e301] [cursor=pointer]
+        - button "n" [ref=f2e311] [cursor=pointer]
+      - button "Référence MOWGLI" [ref=f2e129] [cursor=pointer]
+    - generic [ref=f2e132]:
+      - generic [ref=f2e133]:
+        - generic [ref=f2e134]:
+          - generic [ref=f2e135]:
+            - button "filtrage-web.mwg" [ref=f2e136] [cursor=pointer]
+            - button "Fermer filtrage-web.mwg" [ref=f2e143] [cursor=pointer]
+          - generic [ref=f2e147]:
+            - button "controle-acces.mwg" [ref=f2e148] [cursor=pointer]
+            - button "Fermer controle-acces.mwg" [ref=f2e155] [cursor=pointer]
+          - generic [ref=f2e159]:
+            - button "NouvelleRegle.mwg" [ref=f2e160] [cursor=pointer]
+            - button "Fermer NouvelleRegle.mwg" [ref=f2e167] [cursor=pointer]
+        - button "Créer un fichier" [ref=f2e171] [cursor=pointer]
+        - button "Mode concentration" [ref=f2e173] [cursor=pointer]
+        - button "Afficher ou masquer le simulateur" [ref=f2e179] [cursor=pointer]
+      - generic [ref=f2e182]: Règles proxyNouvelleRegle.mwg
+      - generic [ref=f2e197]:
+        - generic [ref=f2e199]:
+          - generic [ref=f2e200]: "1"
+          - generic [ref=f2e306]: "2"
+        - textbox "Éditeur MOWGLI" [active] [ref=f2e208]:
+          - generic [ref=f2e209]: STRING host = MWG.Url.Host
+          - generic [ref=f2e307]: NUMBER n = host
+      - generic [ref=f2e214]:
+        - generic [ref=f2e216]:
+          - button "Console" [ref=f2e217] [cursor=pointer]
+          - button "Problèmes 1" [ref=f2e316] [cursor=pointer]:
+            - text: Problèmes
+            - generic [ref=f2e221]: "1"
+          - button "Variables" [ref=f2e222] [cursor=pointer]
+          - button "Réduire ou ouvrir la console" [ref=f2e227] [cursor=pointer]
+        - button "Type NUMBER attendu, STRING reçu. L. 2 · Col. 12" [ref=f2e318] [cursor=pointer]:
+          - generic [ref=f2e323]: Type NUMBER attendu, STRING reçu.
+          - generic [ref=f2e324]: L. 2 · Col. 12
+    - complementary [ref=f2e236]:
+      - generic [ref=f2e237]:
+        - text: Simulateur
+        - button "Réinitialiser le contexte" [ref=f2e240] [cursor=pointer]
+        - button "Masquer le simulateur" [ref=f2e244] [cursor=pointer]
+      - generic [ref=f2e248]:
+        - generic [ref=f2e249]:
+          - generic [ref=f2e250]:
+            - text: Déclencheur
+            - combobox "Déclencheur" [ref=f2e252]:
+              - option "Web.Request" [selected]
+              - option "Web.Response"
+              - option "EmbeddedObject"
+              - option "Error"
+          - generic [ref=f2e253]:
+            - text: URL cible
+            - textbox "URL cible" [ref=f2e255]: https://example.org/doc
+          - generic [ref=f2e256]:
+            - text: Méthode HTTP
+            - combobox "Méthode HTTP" [ref=f2e258]:
+              - option "GET" [selected]
+              - option "POST"
+              - option "PUT"
+              - option "PATCH"
+              - option "DELETE"
+              - option "HEAD"
+              - option "OPTIONS"
+              - option "CONNECT"
+              - option "CERTVERIFY"
+          - generic [ref=f2e259]:
+            - text: Adresse IP client
+            - textbox "Adresse IP client" [ref=f2e261]: 192.168.1.25
+          - generic [ref=f2e262]:
+            - text: Utilisateur
+            - textbox "Utilisateur" [ref=f2e264]: jean@entreprise.fr
+          - group [ref=f2e265]:
+            - generic "En-têtes HTTP 2" [ref=f2e266] [cursor=pointer]:
+              - text: En-têtes HTTP
+              - generic [ref=f2e269]: "2"
+          - group [ref=f2e270]:
+            - generic "Groupes utilisateur" [ref=f2e271] [cursor=pointer]
+        - generic [ref=f2e274]:
+          - generic [ref=f2e275]: Résultat
+          - button "Lancer la simulation" [ref=f2e276] [cursor=pointer]
+  - contentinfo [ref=f2e279]:
+    - button "1 erreur(s)" [ref=f2e325] [cursor=pointer]
+    - generic [ref=f2e284]: Local
+    - generic [ref=f2e287]: Ln 2, Col 12
+    - generic [ref=f2e288]: "Espaces : 4"
+    - generic [ref=f2e289]: UTF-8
+    - button "MOWGLI" [ref=f2e290] [cursor=pointer]
+    - button "Panneau inférieur" [ref=f2e295] [cursor=pointer]

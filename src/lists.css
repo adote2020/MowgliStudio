@@ -1,0 +1,380 @@
+.resourceSection {
+  border-top: 1px solid var(--border);
+  padding: 9px 11px 12px;
+  min-height: 55px;
+  overflow: auto;
+  max-height: 30%;
+}
+.resourceSection .sectionTitle {
+  padding: 6px;
+  gap: 8px;
+  border-radius: 4px;
+}
+.resourceSection .sectionTitle svg,
+.listNav .active svg {
+  color: var(--accent);
+}
+.resources button,
+.startList {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  padding: 7px 6px 7px 28px;
+  color: var(--mid);
+  font-size: 12px;
+  border-radius: 5px;
+}
+.startList {
+  color: var(--muted);
+}
+.resources span,
+.resourceList span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.resources small {
+  font-size: 10px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 45%;
+  flex-shrink: 0;
+}
+.dialog:has(.listManager) {
+  width: min(870px, 95vw);
+}
+.listManager {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  height: min(665px, calc(92dvh - 65px));
+}
+.listNav {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  gap: 13px;
+  border-right: 1px solid var(--border);
+  background: var(--rail);
+  padding: 18px 13px;
+}
+.listNav .full {
+  margin: 0;
+  flex: none;
+  color: var(--accent);
+}
+.listNav p {
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--muted);
+  padding: 0 6px;
+}
+.resourceList {
+  overflow: auto;
+}
+.resourceList button {
+  width: 100%;
+  gap: 10px;
+  padding: 10px;
+  justify-content: flex-start;
+  text-align: left;
+  border-radius: 6px;
+  color: var(--mid);
+}
+.resourceList .active {
+  color: var(--accent);
+  background: var(--active);
+}
+.resourceList small,
+.usages small {
+  display: block;
+  font-size: 11px;
+  margin-top: 3px;
+}
+.listForm {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px 23px;
+  overflow: auto;
+}
+.listForm > * {
+  flex: none;
+}
+.listForm .row {
+  min-height: 20px;
+}
+.listForm .row b {
+  font-weight: 550;
+}
+.listForm > .row {
+  font-size: 14px;
+}
+.listForm [role='alert'] {
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+.listForm textarea {
+  height: clamp(115px, 16vh, 174px);
+  line-height: 1.7;
+  min-height: 90px;
+}
+.listMeta {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: 1.3fr 1fr;
+}
+.listMeta label {
+  min-width: 0;
+}
+.listID {
+  background: var(--field);
+  border-radius: 6px;
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 10px 12px;
+  font-size: 11.5px;
+  flex-wrap: wrap;
+  color: var(--muted);
+}
+.listID code {
+  color: var(--accent);
+  overflow-wrap: anywhere;
+}
+.listID code:last-child {
+  margin-left: auto;
+  color: var(--type);
+}
+.savedList {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  font-size: 12px;
+}
+.pairEditor {
+  display: grid;
+  gap: 6px;
+}
+.mapRows {
+  max-height: 210px;
+  overflow: auto;
+  padding: 2px;
+}
+.mapRows .row + .row {
+  margin-top: 7px;
+}
+.removeList {
+  padding: 10px;
+  border: 1px solid var(--red);
+  border-radius: 6px;
+}
+.removeList p {
+  margin: 0 0 12px;
+  overflow-wrap: anywhere;
+}
+.removeList button + button {
+  margin-left: 8px;
+}
+.usages {
+  border-top: 1px solid var(--border);
+  padding-top: 15px;
+}
+.usages .sectionTitle {
+  margin: 0 0 8px;
+}
+.usages button {
+  padding: 8px;
+  width: 100%;
+  justify-content: flex-start;
+  gap: 9px;
+  border-radius: 6px;
+  color: var(--mid);
+  text-align: left;
+}
+.usages button span {
+  width: 90px;
+  flex: none;
+  font-size: 12px;
+}
+.usages button code {
+  color: var(--call);
+  font-size: 12px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.usages button svg {
+  margin-left: auto;
+  color: var(--accent);
+}
+.usages button small {
+  color: var(--gold);
+}
+@media (max-width: 720px) {
+  .listManager {
+    display: flex;
+    flex-direction: column;
+    height: auto;
+  }
+  .listNav {
+    padding: 12px;
+    gap: 8px;
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .resourceList {
+    display: flex;
+    max-height: 95px;
+    flex: none;
+  }
+  .resourceList button {
+    min-width: 118px;
+    width: auto;
+    max-width: 200px;
+    flex: none;
+  }
+  .listNav p {
+    margin: 0;
+  }
+  .listForm {
+    padding: 15px;
+    overflow: visible;
+  }
+  .listMeta {
+    grid-template-columns: 1fr;
+  }
+  .usages button span {
+    width: 70px;
+  }
+}
+@media (max-height: 785px) {
+  .listForm {
+    gap: 10px;
+    padding: 13px 15px;
+  }
+  .usages button {
+    padding: 6px;
+  }
+  .listForm textarea {
+    height: 106px;
+  }
+  .usages {
+    padding-top: 10px;
+  }
+}
+.editor {
+  isolation: isolate;
+}
+.csvTools,
+.csvOptions,
+.csvCheck,
+.csvPages {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.csvTools {
+  flex-wrap: wrap;
+}
+.csvTools .secondary {
+  height: 30px;
+  font-size: 12px;
+  padding: 0 10px;
+}
+.csvTools svg {
+  color: var(--accent);
+  height: 14px;
+  width: 14px;
+}
+.csvOptions label {
+  flex: 1;
+  min-width: 0;
+}
+.csvCheck {
+  flex-direction: row;
+  cursor: pointer;
+  align-self: flex-start;
+}
+.csvCheck input {
+  margin: 0;
+  accent-color: var(--accent);
+}
+.csvPages {
+  justify-content: center;
+}
+.listForm .mapRows textarea {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  min-height: 36px;
+  max-height: 160px;
+  padding: 8px 10px;
+  font: inherit;
+  line-height: 18px;
+  white-space: pre;
+  resize: vertical;
+}
+.csvFile {
+  padding: 13px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  display: grid;
+  gap: 5px;
+  overflow-wrap: anywhere;
+  background: var(--field);
+}
+.csvFile b {
+  font-weight: 550;
+  color: var(--accent);
+}
+.csvPreview {
+  overflow: auto;
+  max-height: 245px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+}
+.csvPreview table {
+  table-layout: fixed;
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  text-align: left;
+}
+.csvPreview th,
+.csvPreview td {
+  padding: 9px 12px;
+}
+.csvPreview th {
+  background: var(--raised);
+  font-weight: 550;
+}
+.csvPreview td {
+  font-family: Jet, Consolas, monospace;
+  border-top: 1px solid var(--border);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.csvPreview tr > * + * {
+  border-left: 1px solid var(--border);
+}
+.csvProblem {
+  background: color-mix(in srgb, var(--red) 7%, transparent);
+  padding: 12px;
+  border-radius: 6px;
+}
+.importView small {
+  line-height: 1.55;
+}
+.importView .actions {
+  margin-top: auto;
+}
+@media (max-width: 720px) {
+  .csvOptions {
+    display: grid;
+  }
+  .csvOptions label {
+    width: 100%;
+  }
+  .importView .actions {
+    flex-wrap: wrap;
+  }
+}

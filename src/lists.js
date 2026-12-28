@@ -1,0 +1,163 @@
+import { index, keywords, types } from './catalog.js'
+import { RE2JS } from 're2js'
+import ip from 'ipaddr.js'
+
+// Les types de retour proviennent du même catalogue que la validation d’appels.
+const definitions = [
+  ['STRING', 'StringList', 'example.org\nintranet.example.org'],
+  ['IP', 'IPList', '192.168.1.25\n2001:db8::1'],
+  ['IPRANGE', 'IPRangeList', '192.168.1.0/24\n10.0.0.1-10.0.0.25'],
+  ['MAP', 'GetMap', ''],
+  ['REGEX', 'RegexList', '^.*\\.example\\.org$'],
+  ['SMARTMATCH', 'SmartMatchList', '*.example.org\nexample.net/partage/*'],
+  ['Category', 'WebUrlCategoryList', 'Social Media\nShopping'],
+  ['MediaType', 'MediaTypeList', 'application/pdf\nimage/png'],
+  ['CA', 'CAList', 'Autorité de démonstration'],
+  ['NUMBER', 'NumberList', '80\n443'],
+  ['HostAndCertificate', 'HostAndCertificateList', 'intranet.example.org'],
+]
+export const lookups = new Map()
+export const listTypes = new Map()
+for (const [kind, stem, placeholder] of definitions) {
+  const getter = 'MWG.' + stem + 'ByName'
+  const exists = getter + 'Exists'
+  const byID = 'MWG.' + stem + 'ByID'
+  const type = index.get(getter)[0].result
+  listTypes.set(kind, { kind, type, getter, exists, placeholder })
+  lookups.set(getter, { kind, field: 'name' })
+  lookups.set(exists, { kind, field: 'name', exists: true })
+  if (index.has(byID)) lookups.set(byID, { kind, field: 'id' })
+}
+export const listID = (name) => name.replaceAll(' ', '_')
+export function listError(list, lookup) {
+  return (
+    'La liste « ' +
+    list.name +
+    ' » est de type ' +
+    list.kind +
+    '. Type attendu : ' +
+    lookup.kind +
+    '. Utilisez ' +
+    listTypes.get(list.kind).getter +
+    '.'
+  )
+}
+export function address(value) {
+  if (
+    typeof value !== 'string' ||
+    value.includes('%') ||
+    !(ip.IPv4.isValidFourPartDecimal(value) || ip.IPv6.isValid(value))
+  )
+    throw Error('Adresse IPv4 ou IPv6 invalide.')
+  return ip.parse(value)
+}
+function asNumber(a) {
+  return a.toByteArray().reduce((n, b) => 256n * n + BigInt(b), 0n)
+}
+function range(text) {
+  const parts = text.split('-').map((x) => x.trim())
+  if (parts.length === 2) {
+    const first = address(parts[0]),
+      last = address(parts[1])
+    if (first.kind() !== last.kind() || asNumber(first) > asNumber(last))
+      throw Error('Bornes de plage incompatibles ou inversées.')
+    return (a) => a.kind() === first.kind() && asNumber(first) <= asNumber(a) && asNumber(a) <= asNumber(last)
+  }
+  const [base, len] = text.split('/')
+  const start = address(base)
+  const bits = start.kind() === 'ipv4' ? 32 : 128
+  if (text.split('/').length > 2 || (len !== undefined && (!/^\d+$/.test(len) || Number(len) > bits)))
+    throw Error('Préfixe CIDR invalide.')
+  return (a) => a.kind() === start.kind() && a.match(start, Number(len ?? bits))
+}
+export function inRange(value, text) {
+  return range(text)(address(value))
+}
+export function regexMatches(patterns, text) {
+  return [patterns].flat().some((p) => RE2JS.compile(p).matches(text))
+}
+export function smartMatch(url, patterns) {
+  return [patterns].flat().some((p) => {
+    const target = p.includes('://')
+      ? url.href
+      : p.includes('/')
+        ? url.host + url.pathname + url.search
+        : url.hostname
+    const expression = p
+      .split('*')
+      .map((part) => part.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&'))
+      .join('.*')
+    return RE2JS.compile(expression).matches(target)
+  })
+}
+export function parseValue(kind, raw) {
+  if (kind === 'NUMBER') {
+    if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(raw) || !Number.isFinite(Number(raw)))
+      throw Error('Nombre invalide.')
+    return Number(raw)
+  }
+  if (kind === 'IP') return address(raw).toString()
+  if (kind === 'IPRANGE') range(raw)
+  if (kind === 'REGEX') RE2JS.compile(raw)
+  return raw
+}
+export function makeList({ name, kind, content = '', pairs = [] }, lists, originalID = null) {
+  const id = listID(name)
+  if (!name.trim()) throw Error('Donnez un nom à la liste.')
+  if (!/^[\p{L}\p{N}_][\p{L}\p{M}\p{N}_.-]*$/u.test(id) || /^\d+(?:\.\d+)?$/.test(id))
+    throw Error(
+      'Utilisez des lettres, chiffres, espaces, points, tirets ou underscores. L’ID doit être un identifiant utilisable dans le code.',
+    )
+  if (
+    keywords.includes(id) ||
+    types.has(id) ||
+    index.has(id) ||
+    index.has(id.split('.')[0]) ||
+    [...index.keys()].some((n) => n.startsWith(id + '.'))
+  )
+    throw Error('« ' + id + ' » est réservé par le langage. Choisissez un autre nom.')
+  if (lists.some((l) => l.id === id && l.id !== originalID))
+    throw Error('L’ID « ' + id + ' » est déjà utilisé. Choisissez un autre nom.')
+  if (!listTypes.has(kind)) throw Error('Type de liste inconnu.')
+  const values = []
+  if (kind === 'MAP') {
+    const seen = new Set()
+    for (const [i, [key, value]] of pairs.entries()) {
+      if (!key && !value) continue
+      if (!key.trim()) throw Error('Clé manquante à la ligne ' + (i + 1) + '.')
+      if (seen.has(key)) throw Error('Clé en double à la ligne ' + (i + 1) + ' · « ' + key + ' ».')
+      seen.add(key)
+      values.push([key, value])
+    }
+  } else {
+    for (const [i, line] of content.split(/\r?\n/).entries()) {
+      if (!line.trim()) continue
+      try {
+        values.push(parseValue(kind, kind === 'STRING' ? line : line.trim()))
+      } catch (e) {
+        throw Error('Ligne ' + (i + 1) + ' · ' + e.message)
+      }
+    }
+  }
+  return { id, name, kind, values }
+}
+export function listValue(list) {
+  return list.kind === 'MAP' ? new Map(list.values) : [...list.values]
+}
+export function resolveList(lists, lookup, key) {
+  const list = lists.find((l) => l[lookup.field] === key)
+  if (lookup.exists) return list?.kind === lookup.kind
+  if (!list) return undefined
+  if (list.kind !== lookup.kind) throw Error(listError(list, lookup))
+  return listValue(list)
+}
+export function usages(list) {
+  const { getter, exists, type } = listTypes.get(list.kind)
+  const arg = '(' + JSON.stringify(list.name) + ')'
+  return [
+    ['Par ID', list.id],
+    ['Par nom', getter + arg],
+    ['Existence', exists + arg],
+    ['Déclaration', type + ' ' + (list.id === 'maListe' ? 'mesValeurs' : 'maListe') + ' = ' + list.id],
+  ]
+}

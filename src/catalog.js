@@ -1,0 +1,126 @@
+import raw from './signatures.js'
+
+export const references = {
+  'Langage MOWGLI': 'mowgli-language-sse',
+  Fonctions: 'clone-function-references-v2',
+  Procédures: 'procedures-reference',
+  'Structure des politiques': 'skyhigh-policy-code-essentials',
+  Déclencheurs: 'policy-code-triggers-r2',
+}
+export const triggers = ['Web.Request', 'Web.Response', 'EmbeddedObject', 'Error']
+export const keywords =
+  'ROUTINE ON ANY IF THEN ELSE LOOP FOR IN DO BREAK CONTINUE CALL EXIT END TRUE FALSE NOT OR AND SORTED'.split(
+    ' ',
+  )
+export const help = {
+  'MWG.GetMapByNameExists': 'Extension locale de Studio. Vérifie la présence d’une MAP par son nom.',
+  'MWG.SmartMatchListByName': 'Extension locale de Studio. Lit une liste SMARTMATCH par son nom.',
+  'MWG.SmartMatchListByNameExists': 'Extension locale de Studio. Vérifie la présence d’une liste SMARTMATCH.',
+  DEBUG:
+    'Extension locale de Mowgli Studio. Affiche une valeur dans la console avec ToString. À retirer avant déploiement.',
+  'MWG.Url': 'URL de la transaction en cours.',
+  'MWG.Category':
+    'Catégorie de l’URL. Méthode montrée dans les exemples Skyhigh de Contains et ToString. En simulation, renseignez « Catégorie URL simulée ».',
+  'MWG.Host': 'Nom d’hôte de l’URL, sans le port.',
+  'MWG.CommandName': 'Commande de la requête, par exemple GET ou CONNECT.',
+  'MWG.Username': 'Identifiant de l’utilisateur courant.',
+  'MWG.ClientIP': 'Adresse IP du client.',
+  'MWG.Request': 'Accès à la requête HTTP.',
+  'MWG.Response': 'Accès à la réponse HTTP.',
+  'MWG.Headers': 'En-têtes de la requête ou de la réponse.',
+  'MWG.Get': 'Lit un en-tête par son nom.',
+  'MWG.Block': 'Bloque la transaction avec le motif indiqué.',
+  'MWG.Exit': 'Interrompt le déclencheur et les appels en cours. La forme sans argument est locale à Studio.',
+  'MWG.Allow': 'Autorise la transaction et arrête le traitement des déclencheurs suivants.',
+  'MWG.Path': 'Chemin de l’URL.',
+  Trigger: 'Nom du déclencheur courant.',
+  InitialTrigger: 'Déclencheur à l’origine du traitement.',
+  Contains: 'Teste la présence d’un élément dans une liste.',
+  EndsWith: 'Vérifie le suffixe de la chaîne.',
+  StartsWith: 'Vérifie le préfixe de la chaîne.',
+  ToString: 'Convertit la valeur en chaîne de caractères.',
+  ToLower: 'Convertit en minuscules.',
+  Find: 'Renvoie la position de la première occurrence ou −1.',
+  Add: 'Renvoie une copie du vecteur avec un élément supplémentaire.',
+  Size: 'Nombre d’éléments de la collection.',
+  Get: 'Lit la valeur à un indice ou une clé.',
+  Set: 'Renvoie une copie avec la valeur modifiée.',
+}
+// Types génériques du chapitre « Basic Syntax ».
+const builtins = `Math.Pi  NUMBER
+Math.E  NUMBER
+Math.Random NUMBER,NUMBER NUMBER
+Valid T BOOLEAN
+ToString VECTOR<T> STRING
+ToString MAP<K,T> STRING
+Add VECTOR<T>,T VECTOR<T>
+Get VECTOR<T>,NUMBER T
+Get MAP<K,T>,K T
+Set VECTOR<T>,NUMBER,T VECTOR<T>
+Set MAP<K,T>,K,T MAP<K,T>
+HasKey MAP<K,T>,K BOOLEAN
+GetKeys MAP<K,T> VECTOR<K>
+Remove MAP<K,T>,K MAP<K,T>
+Remove VECTOR<T>,NUMBER VECTOR<T>
+RemoveLast VECTOR<T> VECTOR<T>
+Size VECTOR<T> NUMBER
+Size MAP<K,T> NUMBER
+Find VECTOR<T>,T NUMBER
+FindCaseInsensitive VECTOR<STRING>,STRING NUMBER
+IsSorted VECTOR<T> BOOLEAN
+SetSorted VECTOR<T>,BOOLEAN VECTOR<T>
+IsEmpty VECTOR<T> BOOLEAN
+IsEmpty MAP<K,T> BOOLEAN`
+
+export const types = new Set(['STRING', 'BOOLEAN', 'NUMBER', 'DATAREF', 'VECTOR', 'MAP', 'JSON'])
+export const index = new Map()
+export const split = (s) => (s ? s.split(/,(?![^<>]*>)/) : [])
+const studio = `DEBUG T VOID
+MWG.Exit  VOID
+MWG.Category MWG.URL MWG.UrlCategory
+MWG.GetMapByNameExists STRING BOOLEAN
+MWG.SmartMatchListByName STRING MWG.SmartMatchList
+MWG.SmartMatchListByNameExists STRING BOOLEAN`
+export const signatures = [raw, builtins, studio]
+  .join('\n')
+  .split(/\r?\n/)
+  .map((line, i) => {
+    const [name, params, result] = line.split(' ')
+    const args = split(params)
+    if (i < 1010)
+      for (const t of [...args, result])
+        for (const part of t.split(/[,<>]/)) if (part && part !== 'VOID') types.add(part)
+    // Les exemples Skyhigh documentent Category uniquement sur un objet MWG.URL.
+    const memberExample = name === 'MWG.Category' ? 'MWG.Url().Category()' : undefined
+    const sig = {
+      name,
+      args,
+      result,
+      memberExample,
+      label:
+        (memberExample || name + '(' + args.join(', ') + ')') + (result === 'VOID' ? '' : ' → ' + result),
+      builtin: i >= 1010,
+    }
+    if (!index.has(name)) index.set(name, [])
+    index.get(name).push(sig)
+    return sig
+  })
+export function match(sig, actual) {
+  if (actual.length !== sig.args.length) return
+  const bindings = {}
+  for (let i = 0; i < actual.length; i++) {
+    if (actual[i] === '?') continue
+    const a = actual[i].split(/[<>,]/),
+      b = sig.args[i].split(/[<>,]/)
+    if (b.length !== a.length && sig.args[i] !== 'T') return
+    for (let j = 0; j < b.length; j++) {
+      const expected = b[j],
+        got = sig.args[i] === 'T' ? actual[i] : a[j]
+      if (expected === 'K' || expected === 'T') {
+        if (bindings[expected] && bindings[expected] !== got) return
+        bindings[expected] = got
+      } else if (expected !== got) return
+    }
+  }
+  return sig.result.replace(/\b[KT]\b/g, (x) => bindings[x] || '?')
+}

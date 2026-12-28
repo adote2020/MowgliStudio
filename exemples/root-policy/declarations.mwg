@@ -1,0 +1,3 @@
+// À copier dans Root Policy
+NUMBER compteur = 0
+VECTOR<STRING> sites

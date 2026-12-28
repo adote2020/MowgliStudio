@@ -1,0 +1,4 @@
+ROUTINE Audit ON () {
+    compteur = compteur + 1
+    sites = Add(sites, MWG.Url.Host)
+}

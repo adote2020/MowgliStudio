@@ -1,0 +1,583 @@
+import { types, index, match, triggers, keywords, split } from './catalog.js'
+import { listTypes, lookups, listError } from './lists.js'
+import { defaultConfigs, settingTypes, configId } from './configuration.js'
+
+const priority = {
+  OR: 1,
+  AND: 2,
+  '==': 3,
+  '!=': 3,
+  '<': 3,
+  '>': 3,
+  '<=': 3,
+  '>=': 3,
+  '+': 4,
+  '-': 4,
+  '*': 5,
+  '/': 5,
+}
+const tokenPattern = /\/\/[^\n]*|#[^\n]*|"(?:\\[^\n]|[^"\\\n])*"?|[A-Za-z_]\w*|\d+(?:\.\d+)?|==|!=|>=|<=|\S/g
+export function lex(src, lists = []) {
+  const out = []
+  // Traiter comme un jeton les ID connus, y compris les noms accentués ou avec tiret.
+  const special = lists
+    .map((l) => l.id)
+    .filter((id) => !/^[A-Za-z_]\w*$/.test(id))
+    .sort((a, b) => b.length - a.length)
+  const pattern = special.length
+    ? new RegExp(
+        '(?:' +
+          special.map((id) => id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') +
+          ')(?![\\p{L}\\p{M}\\p{N}_])|' +
+          tokenPattern.source,
+        'gu',
+      )
+    : tokenPattern
+  for (const m of src.matchAll(pattern)) {
+    if (m[0].startsWith('#') || m[0].startsWith('//')) continue
+    out.push({ v: m[0], from: m.index, to: m.index + m[0].length })
+  }
+  out.push({ v: '', from: src.length, to: src.length })
+  return out
+}
+export const ROOT_POLICY = 'Root Policy'
+
+function parse(src, lists, file, globals = [], configs = defaultConfigs) {
+  const objects = new Map(configs.map((c) => [c.id, c]))
+  const settings = []
+  function setting(t, config) {
+    const node = { kind: 'setting', config, type: config.type, t, from: t.from, to: at(-1).to }
+    settings.push(node)
+    return node
+  }
+  const inherited = new Map(globals.map((s) => [s.name, s.type]))
+  const ids = new Map(lists.map((l) => [l.id, l]))
+  const ts = lex(src, lists),
+    issues = [],
+    symbols = [],
+    calls = [],
+    invocations = [],
+    roots = []
+  let i = 0,
+    scope = new Map(inherited),
+    routine = '',
+    loop = 0
+  const at = (d = 0) => ts[i + d] || ts.at(-1),
+    is = (s) => at().v === s
+  const next = () => ts[i++],
+    eat = (s) => is(s) && next()
+  function report(t, message, severity = 'error') {
+    if (issues.length < 80) issues.push({ from: t.from, to: t.to, message, severity })
+  }
+  const fail = (m, t = at()) => {
+    report(t, m)
+    throw 'syntax'
+  }
+  function need(s) {
+    return eat(s) || fail('« ' + s + ' » attendu.')
+  }
+  function id() {
+    if (!/^[A-Za-z_]/.test(at().v) || keywords.includes(at().v)) fail('Identifiant attendu.')
+    return next()
+  }
+  function qualified() {
+    let s = id().v
+    while (eat('.')) s += '.' + id().v
+    return s
+  }
+  function check(t, got, want) {
+    if (got !== '?' && want !== '?' && got !== want) report(t, 'Type ' + want + ' attendu, ' + got + ' reçu.')
+  }
+  function type() {
+    const t = at(),
+      name = qualified()
+    if (!types.has(name)) report(t, 'Type inconnu « ' + name + ' ».')
+    if (name !== 'MAP' && name !== 'VECTOR') return name
+    need('<')
+    let item = type(),
+      sorted = false
+    if (name === 'MAP') {
+      if (!['STRING', 'NUMBER'].includes(item)) report(t, 'Clé de MAP attendue en STRING ou NUMBER.')
+      need(',')
+      item += ',' + type()
+    } else if (eat(',')) {
+      need('SORTED')
+      sorted = true
+    }
+    need('>')
+    t.sorted = sorted
+    return name + '<' + item + '>'
+  }
+  function call(t, name, subject) {
+    const args = subject ? [subject] : []
+    const open = eat('(')
+    if (open) {
+      if (!is(')'))
+        do {
+          args.push(expression())
+        } while (eat(','))
+      need(')')
+    }
+    let choices = [name]
+    if (name === 'DEBUG' && subject) report(t, 'Utilisez DEBUG(valeur) comme instruction autonome.')
+    if (subject) {
+      const ns = subject.type.split('.')[0]
+      choices = [ns + '.' + name, name].filter((n) => index.has(n))
+    }
+    const candidates = choices
+      .flatMap((n) => index.get(n) || [])
+      .filter((sig) => subject || !sig.memberExample)
+    const actual = args.map((a) => a.type)
+    if (actual.includes('VOID')) report(t, 'Une procédure ne renvoie aucune valeur.')
+    let result = '?'
+    for (const sig of candidates) {
+      const r = match(sig, actual)
+      if (r) {
+        name = sig.name
+        result = r
+        break
+      }
+    }
+    if (!candidates.length) report(t, 'Identifiant inconnu « ' + name + ' ».')
+    else if (result === '?' && !actual.includes('?')) {
+      report(
+        t,
+        'Appel incompatible (' +
+          actual.join(', ') +
+          '). Attendu : ' +
+          candidates
+            .slice(0, 3)
+            .map((s) => s.label)
+            .join(' ou ') +
+          '.',
+      )
+    }
+    const node = { kind: 'call', name, args, type: result, t, from: t.from, to: at(-1).to, open: open?.from }
+    const lookup = lookups.get(name)
+    if (lookup && !lookup.exists && args[0]?.kind === 'literal' && args[0].type === 'STRING') {
+      const list = lists.find((l) => l[lookup.field] === args[0].value)
+      if (list && list.kind !== lookup.kind) report(args[0].t, listError(list, lookup))
+    }
+    calls.push(node)
+    return node
+  }
+  function atom() {
+    const t = at(),
+      s = t.v
+    if (eat('(')) {
+      const x = expression()
+      need(')')
+      return x
+    }
+    if (eat('NOT') || eat('-')) {
+      const x = expression(6),
+        type = s === '-' ? 'NUMBER' : 'BOOLEAN'
+      check(t, x.type, type)
+      return { kind: 'unary', op: s, x, type, t }
+    }
+    if (s.startsWith('"')) {
+      next()
+      if (!/^"(?:\\.|[^"\\])*"$/.test(s)) report(t, 'Chaîne non terminée.')
+      const value = s.slice(1, -1).replace(/\\(x[\da-fA-F]{2}|.)/g, (_, a) => {
+        if (a.length === 3) return String.fromCharCode(parseInt(a.slice(1), 16))
+        if (!'nrt"\\'.includes(a)) report(t, 'Séquence d’échappement invalide.')
+        return { n: '\n', r: '\r', t: '\t' }[a] ?? a
+      })
+      return { kind: 'literal', value, type: 'STRING', t }
+    }
+    if (ids.has(s) && !scope.has(s)) {
+      const list = ids.get(s)
+      next()
+      return { kind: 'list', name: s, type: listTypes.get(list.kind).type, t, list }
+    }
+    if (/^\d/.test(s)) {
+      next()
+      return { kind: 'literal', value: Number(s), type: 'NUMBER', t }
+    }
+    if (eat('TRUE') || eat('FALSE')) return { kind: 'literal', value: s === 'TRUE', type: 'BOOLEAN', t }
+    id()
+    if (scope.has(s)) return { kind: 'var', name: s, type: scope.get(s), t }
+    let name = s
+    if (is('.') && !index.has(name)) {
+      next()
+      name += '.' + id().v
+    }
+    const config = objects.get(name)
+    if (config) {
+      if (eat('(')) need(')')
+      return setting(t, config)
+    }
+    if (name === 'MWG.InteralSetting' && objects.has('MWG.InternalSetting')) {
+      issues.push({
+        from: t.from,
+        to: at(-1).to,
+        severity: 'error',
+        message: '« MWG.InteralSetting » est mal orthographié. Utilisez MWG.InternalSetting.',
+        replacement: 'MWG.InternalSetting',
+      })
+      return { kind: 'external', type: '?', t }
+    }
+    return call(t, name)
+  }
+  function expression(min = 1) {
+    const start = at().from
+    let a = atom()
+    while (eat('.')) {
+      const t = id()
+      a = call(t, t.v, a)
+    }
+    a.start = start
+    a.end = at(-1).to
+    while (Object.hasOwn(priority, at().v) && priority[at().v] >= min) {
+      const t = next(),
+        op = t.v,
+        p = priority[op],
+        b = expression(p + 1)
+      check(t, b.type, a.type)
+      if (p < 3) check(t, a.type, 'BOOLEAN')
+      if (p > 3 && !(op === '+' && a.type === 'STRING')) check(t, a.type, 'NUMBER')
+      if (p === 3 && !['==', '!='].includes(op) && !['NUMBER', 'BOOLEAN', 'STRING', '?'].includes(a.type))
+        report(t, 'Comparaison incompatible.')
+      a = { kind: 'binary', op, a, b, type: p <= 3 ? 'BOOLEAN' : a.type, t, start, end: at(-1).to }
+    }
+    return a
+  }
+  function init(typeName) {
+    const t = at(),
+      vec = typeName.startsWith('VECTOR<'),
+      map = typeName.startsWith('MAP<')
+    if (eat('[')) {
+      const ref = expression()
+      // Une référence SSE entre crochets contient une seule expression.
+      // L’exemple de Contains emploie plusieurs libellés de catégories entre crochets.
+      if (typeName === 'VECTOR<MWG.UrlCategory>' && is(',')) {
+        const items = [ref]
+        while (eat(',')) items.push(expression())
+        need(']')
+        for (const item of items) {
+          if (item.kind !== 'literal' || item.type !== 'STRING')
+            report(item.t, 'Libellé de catégorie entre guillemets attendu.')
+        }
+        return { kind: 'vector', items, type: typeName, t }
+      }
+      need(']')
+      check(t, ref.type, 'STRING')
+      if (settingTypes.includes(typeName) && ref.kind === 'literal' && ref.type === 'STRING') {
+        const config = objects.get(configId(ref.value))
+        if (config) {
+          check(t, config.type, typeName)
+          return setting(t, config)
+        }
+      }
+      report(t, 'Ressource SSE externe, indisponible en simulation.', 'warning')
+      return { kind: 'external', type: typeName, t }
+    }
+    if (map && is('(')) {
+      const [key, val] = split(typeName.slice(4, -1)),
+        pairs = []
+      do {
+        need('(')
+        const k = expression()
+        need(',')
+        const v = expression()
+        need(')')
+        check(k.t, k.type, key)
+        check(v.t, v.type, val)
+        pairs.push([k, v])
+      } while (eat(','))
+      return { kind: 'map', pairs, type: typeName, t }
+    }
+    const first = expression()
+    if (vec && first.type !== typeName) {
+      const items = [first]
+      while (eat(',')) items.push(expression())
+      for (const a of items) check(a.t, a.type, typeName.slice(7, -1))
+      return { kind: 'vector', items, type: typeName, t }
+    }
+    check(t, first.type, typeName)
+    return first
+  }
+  function block(required = false) {
+    const braced = !!eat('{')
+    if (!braced && required) fail('« { » attendu.')
+    const parent = scope
+    scope = new Map(parent)
+    try {
+      if (!braced) return [statement()]
+      const body = sequence(true)
+      need('}')
+      return body
+    } finally {
+      scope = parent
+    }
+  }
+  function statement() {
+    const t = at(),
+      s = t.v
+    if (eat('ROUTINE')) {
+      if (loop) report(t, 'Déclaration de routine dans une boucle non prise en charge.')
+      const n = id(),
+        name = n.v
+      if (!/^[A-Za-z]/.test(name)) report(n, 'Le nom doit commencer par une lettre.')
+      if (symbols.some((a) => a.kind === 'routine' && a.name === name)) report(n, 'Routine déjà déclarée.')
+      need('ON')
+      const events = []
+      if (eat('ANY')) events.push('ANY')
+      else {
+        need('(')
+        if (!is(')'))
+          do {
+            const start = at(),
+              event = qualified()
+            if (!triggers.includes(event)) report(start, 'Déclencheur inconnu « ' + event + ' ».')
+            events.push(event)
+          } while (eat(','))
+        need(')')
+      }
+      const node = { kind: 'routine', name, t, events, visible: [...scope.keys()] }
+      symbols.push(node)
+      const old = routine
+      routine = name
+      try {
+        node.body = block(true)
+        node.close = at(-1).from
+      } finally {
+        routine = old
+      }
+      return node
+    }
+    if (eat('IF')) {
+      const cond = expression()
+      check(cond.t, cond.type, 'BOOLEAN')
+      need('THEN')
+      return { kind: 'if', t, cond, yes: block(), no: eat('ELSE') ? block() : [] }
+    }
+    if (eat('LOOP') || eat('FOR')) {
+      let name
+      if (s === 'FOR') {
+        name = id().v
+        need('IN')
+      }
+      const x = expression()
+      if (name) {
+        need('DO')
+        if (!scope.has(name)) report(t, 'Variable de boucle inconnue.')
+        else check(x.t, x.type, 'VECTOR<' + scope.get(name) + '>')
+      } else check(x.t, x.type, 'NUMBER')
+      loop++
+      try {
+        return { kind: 'loop', name, x, body: block(), t }
+      } finally {
+        loop--
+      }
+    }
+    if (eat('CONTINUE') || eat('BREAK') || eat('EXIT')) {
+      if (s !== 'EXIT' && !loop) report(t, s + ' exige une boucle.')
+      return { kind: s, t }
+    }
+    if (eat('END')) {
+      let target = 1
+      if (eat('(')) {
+        if (/^\d+$/.test(at().v)) target = Number(next().v)
+        else target = id().v
+        need(')')
+      }
+      return { kind: 'END', target, t }
+    }
+    if (eat('CALL')) {
+      const x = expression()
+      check(t, x.type, 'STRING')
+      const node = { kind: 'CALL', x, t }
+      invocations.push(node)
+      return node
+    }
+    if (at(1).v === '=') {
+      next()
+      next()
+      if (!scope.has(s))
+        report(
+          t,
+          ids.has(s)
+            ? 'La liste « ' + s + ' » est en lecture seule. Modifiez-la dans Listes SSE.'
+            : 'Variable non déclarée « ' + s + ' ».',
+        )
+      const tp = scope.get(s) || '?'
+      return { kind: 'assign', name: s, type: tp, x: init(tp), t }
+    }
+    let n = 1
+    while (at(n).v === '.') n += 2
+    const prefix = ts
+      .slice(i, i + n)
+      .map((t) => t.v)
+      .join('')
+    if (
+      types.has(prefix) &&
+      (['VECTOR', 'MAP'].includes(prefix) || (/^[A-Za-z_]/.test(at(n).v) && !keywords.includes(at(n).v)))
+    ) {
+      const tp = type(),
+        nt = id(),
+        name = nt.v
+      if (inherited.has(name)) report(nt, 'Variable globale « ' + name + ' » déjà déclarée dans Root Policy.')
+      else if (scope.has(name)) report(nt, 'Variable déjà déclarée « ' + name + ' ».')
+      const x = eat('=') ? init(tp) : null
+      scope.set(name, tp)
+      const node = { kind: 'declare', name, type: tp, t, x, sorted: t.sorted, routine }
+      symbols.push(node)
+      return node
+    }
+    const x = expression()
+    if (x.type !== 'VOID' && x.type !== '?') report(t, 'La valeur de retour doit être utilisée.')
+    return { kind: 'exec', x, t }
+  }
+  function sequence(nested) {
+    const body = []
+    while (at().v && !(nested && is('}')) && issues.length < 80) {
+      const start = i
+      try {
+        body.push(statement())
+      } catch (err) {
+        if (err !== 'syntax') throw err
+        if (i === start) i++
+        while (at().v && !is('}') && !src.slice(at(-1).to, at().from).includes('\n')) i++
+      }
+    }
+    return body
+  }
+  try {
+    roots.push(...sequence(false))
+  } catch (e) {
+    if (!(e instanceof RangeError)) throw e
+    report(at(), 'Imbrication trop profonde.')
+  }
+  if (file === ROOT_POLICY) {
+    for (const n of roots) {
+      if (n.kind !== 'declare')
+        report(n.t, 'Root Policy accepte uniquement les déclarations de variables et de listes globales.')
+    }
+  } else if (!roots.length && !issues.length) report(at(), 'Aucune instruction à valider.')
+  const lines = [0]
+  for (let j = 0; j < src.length; j++) if (src[j] === '\n') lines.push(j + 1)
+  const line = (p) => {
+    let l = 0,
+      h = lines.length
+    while (l < h) {
+      const mid = (l + h) >> 1
+      if (lines[mid] <= p) l = mid + 1
+      else h = mid
+    }
+    return l
+  }
+  for (const a of issues) {
+    a.line = line(a.from)
+    a.column = a.from - lines[a.line - 1] + 1
+  }
+  return {
+    file,
+    globals: file === ROOT_POLICY ? roots.filter((n) => n.kind === 'declare') : globals,
+    roots,
+    issues,
+    symbols,
+    calls,
+    invocations,
+    line,
+    lists,
+    configs,
+    settings,
+    source: src,
+    valid: !issues.some((a) => a.severity === 'error'),
+  }
+}
+
+export function analyze(src, lists = [], globals = [], configs = defaultConfigs) {
+  const entry = parse(src, lists, undefined, globals, configs)
+  return link(entry, [entry])
+}
+
+// Les onglets ouverts ne déterminent pas les routines disponibles.
+// Conserver uniquement les arbres de syntaxe, jamais les résultats de la résolution.
+export function analyzeProject(files, file, lists = [], cache = new Map(), configs = defaultConfigs) {
+  for (const key of cache.keys()) if (!Object.hasOwn(files, key)) cache.delete(key)
+  function parsed(key, policy) {
+    const prev = cache.get(key)
+    const raw = files[key]
+    if (
+      prev &&
+      prev.raw === raw &&
+      prev.lists === lists &&
+      prev.policy === policy &&
+      prev.configs === configs
+    )
+      return prev
+    // CodeMirror compte une seule position par fin de ligne, y compris pour les fichiers Windows.
+    const tree = parse(raw.replace(/\r\n?/g, '\n'), lists, key, policy?.globals, configs)
+    const result = { ...tree, raw, policy }
+    cache.set(key, result)
+    return result
+  }
+  const policy = Object.hasOwn(files, ROOT_POLICY) ? parsed(ROOT_POLICY) : undefined
+  if (file === ROOT_POLICY) return link(policy, [])
+  // Une modification des déclarations invalide la portée de tous les fichiers dépendants.
+  const programs = Object.keys(files)
+    .filter((key) => key !== ROOT_POLICY)
+    .map((key) => parsed(key, policy))
+  return link(cache.get(file), programs)
+}
+
+function link(entry, programs) {
+  const routines = new Map()
+  function register(program, node) {
+    if (node.kind !== 'routine') return
+    if (!routines.has(node.name)) routines.set(node.name, [])
+    routines.get(node.name).push({ program, node })
+  }
+  for (const p of programs) {
+    for (const node of p.roots) register(p, node)
+  }
+
+  function resolveRoutine(name, caller) {
+    const matches = routines.get(name)
+    if (!matches)
+      return { message: 'Routine « ' + name + ' » introuvable dans le projet.', severity: 'warning' }
+    const local = matches.find((m) => m.program.file === caller.file)
+    if (!local && matches.length > 1)
+      return {
+        message:
+          'Routine « ' + name + ' » ambiguë dans ' + matches.map((m) => m.program.file).join(', ') + '.',
+        severity: 'error',
+      }
+    const target = local || matches[0]
+    if (!local && !target.program.valid) {
+      const problem = target.program.issues.find((i) => i.severity === 'error')
+      return {
+        message: target.program.file + ' · ligne ' + problem.line + ' · ' + problem.message,
+        severity: 'error',
+      }
+    }
+    return target
+  }
+
+  const issues = [
+    ...(entry.policy?.issues || []).map((issue) => ({ ...issue, file: ROOT_POLICY })),
+    ...entry.issues,
+  ]
+  for (const { x, t } of entry.invocations) {
+    if (x.kind !== 'literal' || x.type !== 'STRING') continue
+    if (entry.symbols.some((s) => s.kind === 'routine' && s.name === x.value && s.t.from < t.from)) continue
+    const { message, severity } = resolveRoutine(x.value, entry)
+    if (message)
+      issues.push({
+        from: t.from,
+        to: t.to,
+        message,
+        severity,
+        line: entry.line(t.from),
+        column: t.from - entry.source.lastIndexOf('\n', t.from - 1),
+      })
+  }
+  const routineRefs = []
+  for (const name of routines.keys()) {
+    const { program, node } = resolveRoutine(name, entry)
+    if (node) routineRefs.push({ name, file: program.file, line: program.line(node.t.from) })
+  }
+  return { ...entry, issues, valid: !issues.some((i) => i.severity === 'error'), resolveRoutine, routineRefs }
+}

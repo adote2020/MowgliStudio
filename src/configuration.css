@@ -1,0 +1,39 @@
+.dialog:has(.listManager.configManager) {
+  width: min(940px, 95vw);
+}
+@media (min-width: 721px) {
+  .listManager.configManager {
+    grid-template-columns: minmax(230px, 32%) minmax(0, 1fr);
+  }
+}
+.configManager .resourceList {
+  flex: 1;
+}
+.configManager .resourceList button {
+  font-size: 12.5px;
+}
+.configManager .resourceList small {
+  text-overflow: ellipsis;
+  overflow: hidden;
+  color: var(--muted);
+}
+.configManager small {
+  line-height: 1.5;
+}
+.configManager .configForm .actions {
+  margin: 0;
+}
+.configForm .usages summary {
+  font-size: 12px;
+  color: var(--muted);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 10px 0;
+}
+@media (max-width: 720px) {
+  .configManager .resourceList {
+    flex: auto;
+  }
+}

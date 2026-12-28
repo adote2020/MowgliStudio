@@ -1,0 +1,11 @@
+// Liste SSE de type Category : Category Whitelist
+// Catégorie URL simulée : News
+ROUTINE Category_Filtering ON ANY {
+    VECTOR<MWG.UrlCategory> allowedCategory = MWG.WebUrlCategoryListByName("Category Whitelist")
+    STRING currentURL = MWG.Host(MWG.Url())
+    VECTOR<MWG.UrlCategory> currentCategories = MWG.UrlCategories(MWG.InternalSetting)
+
+    IF Overlaps(allowedCategory, currentCategories) THEN {
+        MWG.Allow("URL autorisée !")
+    }
+}

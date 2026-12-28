@@ -1,0 +1,195 @@
+- generic [ref=f1e3]:
+  - banner [ref=f1e4]:
+    - generic [ref=f1e11]:
+      - text: Mowgli
+      - emphasis [ref=f1e12]: Studio
+    - navigation [ref=f1e13]:
+      - button "Fichier" [ref=f1e15] [cursor=pointer]
+      - button "Édition" [ref=f1e17] [cursor=pointer]
+      - button "Affichage" [ref=f1e19] [cursor=pointer]
+      - button "Aide" [ref=f1e21] [cursor=pointer]
+    - button "Enregistré" [ref=f1e22] [cursor=pointer]
+    - generic [ref=f1e26]:
+      - button "Générer" [ref=f1e27] [cursor=pointer]
+      - button "Valider" [ref=f1e32] [cursor=pointer]
+      - button "Simuler" [active] [ref=f1e37] [cursor=pointer]
+  - main [ref=f1e41]:
+    - generic [ref=f1e42]:
+      - button "Explorateur" [ref=f1e43] [cursor=pointer]
+      - button "Rechercher dans le fichier" [ref=f1e48] [cursor=pointer]
+      - button "Listes SSE" [ref=f1e52] [cursor=pointer]
+      - button "Configuration" [ref=f1e57] [cursor=pointer]
+      - button "Référence MOWGLI" [ref=f1e59] [cursor=pointer]
+      - button "Simulateur" [ref=f1e62] [cursor=pointer]
+      - button "Raccourcis clavier" [ref=f1e65] [cursor=pointer]
+      - button "Paramètres" [ref=f1e68] [cursor=pointer]
+    - complementary [ref=f1e72]:
+      - generic [ref=f1e73]:
+        - text: Explorateur
+        - button "Nouveau fichier" [ref=f1e74] [cursor=pointer]
+        - button "Actions sur le fichier" [ref=f1e79] [cursor=pointer]
+      - generic [ref=f1e84]:
+        - button "Root Policy" [ref=f1e85] [cursor=pointer]:
+          - text: Root Policy
+          - generic [ref=f1e91]: "0"
+        - button "Configuration 47" [ref=f1e92] [cursor=pointer]:
+          - text: Configuration
+          - generic [ref=f1e94]: "47"
+        - button "Règles proxy" [ref=f1e95] [cursor=pointer]
+        - button "filtrage-web.mwg" [ref=f1e100] [cursor=pointer]
+        - button "controle-acces.mwg" [ref=f1e107] [cursor=pointer]
+        - button "en-tetes.mwg" [ref=f1e114] [cursor=pointer]
+        - button "telechargements.mwg" [ref=f1e121] [cursor=pointer]
+        - button "categories-configuration.mwg" [ref=f1e532] [cursor=pointer]
+      - generic [ref=f1e128]:
+        - generic [ref=f1e129]:
+          - button "Listes SSE 1" [ref=f1e475] [cursor=pointer]:
+            - text: Listes SSE
+            - generic [ref=f1e135]: "1"
+          - button "Créer une liste" [ref=f1e136] [cursor=pointer]
+        - button "Category Whitelist Category" [ref=f1e477] [cursor=pointer]:
+          - generic [ref=f1e478]: Category Whitelist
+          - generic [ref=f1e479]: Category
+      - generic [ref=f1e139]:
+        - button "Structure" [ref=f1e140] [cursor=pointer]
+        - button "Category_Filtering" [ref=f1e539] [cursor=pointer]
+        - button "allowedCategory" [ref=f1e540] [cursor=pointer]
+        - button "currentURL" [ref=f1e541] [cursor=pointer]
+        - button "currentCategories" [ref=f1e542] [cursor=pointer]
+      - button "Référence MOWGLI" [ref=f1e165] [cursor=pointer]
+    - generic [ref=f1e168]:
+      - generic [ref=f1e169]:
+        - generic [ref=f1e170]:
+          - generic [ref=f1e171]:
+            - button "filtrage-web.mwg" [ref=f1e172] [cursor=pointer]
+            - button "Fermer filtrage-web.mwg" [ref=f1e179] [cursor=pointer]
+          - generic [ref=f1e183]:
+            - button "controle-acces.mwg" [ref=f1e184] [cursor=pointer]
+            - button "Fermer controle-acces.mwg" [ref=f1e191] [cursor=pointer]
+          - generic [ref=f1e543]:
+            - button "categories-configuration.mwg" [ref=f1e544] [cursor=pointer]
+            - button "Fermer categories-configuration.mwg" [ref=f1e551] [cursor=pointer]
+        - button "Créer un fichier" [ref=f1e195] [cursor=pointer]
+        - button "Mode concentration" [ref=f1e197] [cursor=pointer]
+        - button "Afficher ou masquer le simulateur" [ref=f1e203] [cursor=pointer]
+      - generic [ref=f1e206]: Règles proxycategories-configuration.mwgCategory_Filtering
+      - generic [ref=f1e556]:
+        - generic [aria-hidden] [ref=f1e557]:
+          - generic [ref=f1e558]:
+            - generic [ref=f1e559]: "1"
+            - generic [ref=f1e560]: "2"
+            - generic [ref=f1e561]: "3"
+            - generic [ref=f1e562]: "4"
+            - generic [ref=f1e563]: "5"
+            - generic [ref=f1e564]: "6"
+            - generic [ref=f1e565]: "7"
+            - generic [ref=f1e566]: "8"
+            - generic [ref=f1e567]: "9"
+            - generic [ref=f1e568]: "10"
+            - generic [ref=f1e569]: "11"
+            - generic [ref=f1e570]: "12"
+          - generic [ref=f1e571]:
+            - generic [ref=f1e573]: ⌄
+            - generic [ref=f1e574]: ⌄
+        - textbox "Éditeur MOWGLI" [ref=f1e575]:
+          - generic [ref=f1e576]: "// Liste SSE de type Category : Category Whitelist"
+          - generic [ref=f1e577]: "// Catégorie URL simulée : News"
+          - generic [ref=f1e578]: "ROUTINE Category_Filtering ON ANY {"
+          - generic [ref=f1e579]: VECTOR<MWG.UrlCategory> allowedCategory = MWG.WebUrlCategoryListByName("Category Whitelist")
+          - generic [ref=f1e580]: STRING currentURL = MWG.Host(MWG.Url())
+          - generic [ref=f1e581]: VECTOR<MWG.UrlCategory> currentCategories = MWG.UrlCategories(MWG.InternalSetting)
+          - generic [ref=f1e583]: "IF Overlaps(allowedCategory, currentCategories) THEN {"
+          - generic [ref=f1e584]: MWG.Allow("URL autorisée !")
+          - generic [ref=f1e585]: "}"
+          - generic [ref=f1e586]: "}"
+      - generic [ref=f1e271]:
+        - generic [ref=f1e273]:
+          - button "Console" [ref=f1e274] [cursor=pointer]
+          - button "Problèmes 0" [ref=f1e277] [cursor=pointer]:
+            - text: Problèmes
+            - generic [ref=f1e278]: "0"
+          - button "Variables 3" [ref=f1e594] [cursor=pointer]:
+            - text: Variables
+            - generic [ref=f1e642]: "3"
+          - button "Débogage" [ref=f1e281] [cursor=pointer]
+          - button "Effacer la console" [ref=f1e291] [cursor=pointer]
+          - button "Réduire ou ouvrir la console" [ref=f1e295] [cursor=pointer]
+        - generic [ref=f1e643]:
+          - button "12:41:44 Validation réussie · categories-configuration.mwg" [ref=f1e644] [cursor=pointer]:
+            - time [ref=f1e645]: 12:41:44
+            - generic [ref=f1e649]: Validation réussie · categories-configuration.mwg
+          - button "12:41:44 Simulation · Web.Request" [ref=f1e650] [cursor=pointer]:
+            - time [ref=f1e651]: 12:41:44
+            - generic [ref=f1e654]: Simulation · Web.Request
+          - button "12:41:44 Routine Category_Filtering L. 3" [ref=f1e655] [cursor=pointer]:
+            - time [ref=f1e656]: 12:41:44
+            - generic [ref=f1e659]: Routine Category_Filtering
+            - generic [ref=f1e660]: L. 3
+          - button "12:41:44 Condition fausse · Overlaps([\"News\"], [\"Games\"]) L. 8" [ref=f1e661] [cursor=pointer]:
+            - time [ref=f1e662]: 12:41:44
+            - generic [ref=f1e668]: Condition fausse · Overlaps(["News"], ["Games"])
+            - generic [ref=f1e669]: L. 8
+          - button "12:41:44 Sans décision · Aucune décision explicite L. 11" [ref=f1e670] [cursor=pointer]:
+            - time [ref=f1e671]: 12:41:44
+            - generic [ref=f1e674]: Sans décision · Aucune décision explicite
+            - generic [ref=f1e675]: L. 11
+    - complementary [ref=f1e344]:
+      - generic [ref=f1e345]:
+        - text: Simulateur
+        - button "Réinitialiser le contexte" [ref=f1e348] [cursor=pointer]
+        - button "Masquer le simulateur" [ref=f1e352] [cursor=pointer]
+      - generic [ref=f1e356]:
+        - generic [ref=f1e357]:
+          - generic [ref=f1e358]:
+            - text: Déclencheur
+            - combobox "Déclencheur" [ref=f1e360]:
+              - option "Web.Request" [selected]
+              - option "Web.Response"
+              - option "EmbeddedObject"
+              - option "Error"
+          - generic [ref=f1e361]:
+            - text: URL cible
+            - textbox "URL cible" [ref=f1e363]: https://www.skyhighsecurity.com/
+          - generic [ref=f1e364]:
+            - text: Catégorie URL simulée
+            - combobox "Catégorie URL simulée" [ref=f1e366]: Games
+          - generic [ref=f1e367]:
+            - text: Méthode HTTP
+            - combobox "Méthode HTTP" [ref=f1e369]:
+              - option "GET" [selected]
+              - option "POST"
+              - option "PUT"
+              - option "PATCH"
+              - option "DELETE"
+              - option "HEAD"
+              - option "OPTIONS"
+              - option "CONNECT"
+              - option "CERTVERIFY"
+          - generic [ref=f1e370]:
+            - text: Adresse IP client
+            - textbox "Adresse IP client" [ref=f1e372]: 192.168.1.25
+          - generic [ref=f1e373]:
+            - text: Utilisateur
+            - textbox "Utilisateur" [ref=f1e375]: jean@entreprise.fr
+          - group [ref=f1e376]:
+            - generic "En-têtes HTTP 2" [ref=f1e377] [cursor=pointer]:
+              - text: En-têtes HTTP
+              - generic [ref=f1e380]: "2"
+          - group [ref=f1e381]:
+            - generic "Groupes et données SSE" [ref=f1e382] [cursor=pointer]
+        - generic [ref=f1e385]:
+          - generic [ref=f1e386]:
+            - text: Résultat
+            - generic [ref=f1e676]: 0,30 ms
+          - generic [ref=f1e683]:
+            - strong [ref=f1e684]: Sans décision
+            - paragraph [ref=f1e685]: Aucune décision explicite
+            - button "Ligne 11" [ref=f1e686] [cursor=pointer]
+  - contentinfo [ref=f1e402]:
+    - button "Aucune erreur" [ref=f1e403] [cursor=pointer]
+    - generic [ref=f1e407]: Local
+    - generic [ref=f1e410]: Ln 1, Col 1
+    - generic [ref=f1e411]: "Espaces : 4"
+    - generic [ref=f1e412]: UTF-8
+    - button "MOWGLI" [ref=f1e413] [cursor=pointer]
+    - button "Panneau inférieur" [ref=f1e418] [cursor=pointer]
