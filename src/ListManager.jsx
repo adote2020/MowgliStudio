@@ -15,6 +15,7 @@ import {
   ChevronRight,
 } from 'lucide-react'
 import { CsvImport } from './CsvImport.jsx'
+import { CategoryPicker } from './CategoryPicker.jsx'
 import { exportCsv } from './listCsv.js'
 import { Icon, Select, Modal } from './panels.jsx'
 import { listTypes, usages, listID, makeList, listCollision } from './lists.js'
@@ -28,6 +29,7 @@ function draftFor(list) {
     name: list?.name || '',
     kind: list?.kind || 'STRING',
     content: !map && list ? list.values.join('\n') : '',
+    otherContent: '',
     pairs: map && list.values.length ? list.values : [emptyPair()],
   }
 }
@@ -74,6 +76,12 @@ export function ListManager({ lists, initial, commit, insert, close }) {
   }
   function mayLeave() {
     return !dirty || window.confirm('Abandonner les modifications non enregistrées de cette liste ?')
+  }
+  function changeKind(next) {
+    // Garder les saisies libres à part quand on passe au catalogue et inversement.
+    if ((kind === 'Category') !== (next === 'Category'))
+      change({ kind: next, content: draft.otherContent, otherContent: content })
+    else change({ kind: next })
   }
   function open(list, force = false) {
     if (!force && !mayLeave()) return
@@ -208,7 +216,7 @@ export function ListManager({ lists, initial, commit, insert, close }) {
           <CsvImport
             file={csvFile}
             draft={draft}
-            canChooseType={!current && !length}
+            canChooseType={!current && !length && !draft.otherContent}
             apply={applyCsv}
             cancel={() => setCsvFile(null)}
           />
@@ -252,7 +260,7 @@ export function ListManager({ lists, initial, commit, insert, close }) {
               </label>
               <label>
                 Type
-                <Select value={kind} options={[...listTypes.keys()]} onChange={(kind) => change({ kind })} />
+                <Select value={kind} options={[...listTypes.keys()]} onChange={changeKind} />
               </label>
             </div>
             <div className="listID">
@@ -272,6 +280,12 @@ export function ListManager({ lists, initial, commit, insert, close }) {
               <span role="alert" className="error">
                 L’ID « {listId} » est déjà utilisé.
               </span>
+            )}
+            {draft.otherContent && (
+              <small className="warn">
+                Le contenu de l’autre type est mis de côté. Revenez au type précédent pour le retrouver avant
+                d’enregistrer.
+              </small>
             )}
             {current && listId !== current.id && (
               <small className="warn">Le nouvel ID devra être reporté dans les règles existantes.</small>
@@ -298,7 +312,9 @@ export function ListManager({ lists, initial, commit, insert, close }) {
                 {dirty ? 'Enregistrez pour conserver les modifications.' : 'Contenu inchangé.'}
               </small>
             )}
-            {kind === 'MAP' ? (
+            {kind === 'Category' ? (
+              <CategoryPicker key={selected} content={content} onChange={(content) => change({ content })} />
+            ) : kind === 'MAP' ? (
               <div className="pairEditor">
                 <div className="row">
                   <b>Dictionnaire</b>

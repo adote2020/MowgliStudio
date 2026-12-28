@@ -43,6 +43,173 @@
 .dialog:has(.listManager) {
   width: min(870px, 95vw);
 }
+.dialog:has(.categoryPicker) {
+  width: min(1050px, 95vw);
+}
+.categoryPicker {
+  display: grid;
+  gap: 10px;
+  font-size: 12px;
+}
+.categoryToolbar,
+.categoryHead,
+.categoryGroup,
+.categoryPicker label {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 9px;
+}
+.categoryToolbar,
+.categoryHead {
+  justify-content: space-between;
+}
+.categoryToolbar b {
+  font-size: 13px;
+  white-space: nowrap;
+}
+.categoryToolbar .input {
+  max-width: 345px;
+}
+.categoryColumns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--field);
+}
+.categoryPane + .categoryPane {
+  border-left: 1px solid var(--border);
+}
+.categoryHead {
+  background: var(--raised);
+  border-bottom: 1px solid var(--border);
+  padding: 0 13px;
+  min-height: 36px;
+  font-weight: 600;
+}
+.categoryHead .textBtn {
+  font-size: 11px;
+}
+.categoryScroll {
+  height: clamp(185px, calc(92dvh - 450px), 275px);
+  overflow: auto;
+  padding: 5px;
+  scrollbar-gutter: stable;
+}
+.categoryPicker label,
+.categoryPicker input[type='checkbox'] {
+  cursor: pointer;
+}
+.categoryPicker input[type='checkbox'] {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.categoryGroup,
+.categoryItem,
+.chosenGroup button {
+  padding: 0 8px;
+  border-radius: 5px;
+}
+.categoryGroup:hover,
+.categoryItem:hover {
+  background: var(--hover);
+}
+.categoryGroup button,
+.chosenGroup button {
+  width: 100%;
+  justify-content: flex-start;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  min-height: 30px;
+  padding-block: 5px;
+  gap: 6px;
+}
+.categoryGroup button {
+  font-weight: 550;
+}
+.categoryGroup button:disabled {
+  opacity: 1;
+}
+.categoryGroup svg,
+.chosenGroup svg {
+  color: var(--muted);
+  flex: none;
+}
+.categoryGroup [aria-expanded='true'] svg {
+  transform: rotate(90deg);
+}
+.categoryGroup small,
+.chosenGroup svg {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+.categoryItem {
+  padding: 6px 8px 6px 31px;
+  font-weight: 400;
+}
+.categoryItem:has(:checked) {
+  color: var(--accent);
+  background: var(--active);
+}
+.chosenGroup b,
+.chosenGroup small {
+  display: block;
+  padding: 7px 8px 3px;
+}
+.chosenGroup button {
+  color: var(--mid);
+  min-height: 26px;
+}
+.chosenGroup button:hover svg {
+  color: var(--red);
+}
+.categoryScroll p,
+.categoryEmpty {
+  margin: 0;
+  padding: 16px;
+  text-align: center;
+  line-height: 1.55;
+  color: var(--muted);
+}
+.categoryEmpty {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
+.categoryEmpty svg {
+  color: var(--accent);
+}
+.categoryEmpty b {
+  color: var(--mid);
+}
+@media (max-width: 860px) {
+  .categoryColumns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .categoryPane + .categoryPane {
+    border-left: 0;
+    border-top: 1px solid var(--border);
+  }
+  .categoryPane + .categoryPane .categoryScroll {
+    height: auto;
+    max-height: 185px;
+  }
+}
+@media (max-width: 510px) {
+  .categoryToolbar {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
 .listManager {
   display: grid;
   grid-template-columns: 220px minmax(0, 1fr);

@@ -9,8 +9,10 @@ import { configUses, makeConfig, settingTypes, defaultConfigs, internal } from '
 import { types } from '../src/catalog.js'
 
 const rule = readFileSync(new URL('../exemples/categories-configuration.mwg', import.meta.url), 'utf8')
-const lists = [makeList({ name: 'Category Whitelist', kind: 'Category', content: 'News\nSports' }, [])]
-const ctx = { ...defaults, urlCategory: 'News' }
+const lists = [
+  makeList({ name: 'Category Whitelist', kind: 'Category', content: 'General News\nSports' }, []),
+]
+const ctx = { ...defaults, urlCategory: 'General News' }
 function run(src, fixtures = {}, configs = defaultConfigs) {
   const p = analyze(src, lists, [], configs)
   assert.deepEqual(p.issues, [], src)

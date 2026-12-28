@@ -1,4 +1,5 @@
 import { index, keywords, types } from './catalog.js'
+import { urlCategories } from './urlCategories.js'
 import { RE2JS } from 're2js'
 import ip from 'ipaddr.js'
 
@@ -10,7 +11,7 @@ const definitions = [
   ['MAP', 'GetMap', ''],
   ['REGEX', 'RegexList', '^.*\\.example\\.org$'],
   ['SMARTMATCH', 'SmartMatchList', '*.example.org\nexample.net/partage/*'],
-  ['Category', 'WebUrlCategoryList', 'Social Media\nShopping'],
+  ['Category', 'WebUrlCategoryList', 'Social Networking\nOnline Shopping'],
   ['MediaType', 'MediaTypeList', 'application/pdf\nimage/png'],
   ['CA', 'CAList', 'Autorité de démonstration'],
   ['NUMBER', 'NumberList', '80\n443'],
@@ -125,6 +126,8 @@ export function smartMatch(url, patterns) {
   })
 }
 export function parseValue(kind, raw) {
+  if (kind === 'Category' && !urlCategories.has(raw))
+    throw Error('Catégorie « ' + raw + ' » absente du catalogue Skyhigh. Vérifiez le libellé et sa casse.')
   if (kind === 'NUMBER') {
     if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(raw) || !Number.isFinite(Number(raw)))
       throw Error('Nombre invalide.')
@@ -135,8 +138,14 @@ export function parseValue(kind, raw) {
   if (kind === 'REGEX') RE2JS.compile(raw)
   return raw
 }
-export function makeList({ name, kind, content = '', pairs = [] }, lists, originalID = null) {
-  const current = lists.find((l) => l.id === originalID && l.name === name)
+export function makeList(
+  { name, kind, content = '', pairs = [] },
+  lists,
+  originalID = null,
+  { restore = false } = {},
+) {
+  const original = lists.find((l) => l.id === originalID)
+  const current = original?.name === name ? original : null
   const id = current?.id ?? listID(name)
   if (!name.trim()) throw Error('Donnez un nom à la liste.')
   if (!id) throw Error('Le nom doit contenir au moins une lettre de A à Z, un chiffre ou un underscore.')
@@ -154,10 +163,22 @@ export function makeList({ name, kind, content = '', pairs = [] }, lists, origin
       values.push([key, value])
     }
   } else {
+    // Les anciens projets peuvent contenir des libellés libres ou répétés.
+    const retained = new Map()
+    if (kind === 'Category' && original?.kind === 'Category') {
+      for (const value of original.values) retained.set(value, (retained.get(value) || 0) + 1)
+    }
     for (const [i, line] of content.split(/\r?\n/).entries()) {
       if (!line.trim()) continue
       try {
-        values.push(parseValue(kind, kind === 'STRING' ? line : line.trim()))
+        const value = kind === 'STRING' ? line : line.trim()
+        if (kind === 'Category' && !restore) {
+          const remaining = retained.get(value)
+          if (remaining === 0) throw Error('Catégorie en double « ' + value + ' ».')
+          if (remaining === undefined) parseValue(kind, value)
+          retained.set(value, (remaining ?? 1) - 1)
+        }
+        values.push(kind === 'Category' ? value : parseValue(kind, value))
       } catch (e) {
         throw Error('Ligne ' + (i + 1) + ' · ' + e.message)
       }

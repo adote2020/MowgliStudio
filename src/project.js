@@ -66,6 +66,7 @@ function restoreList({ id, name, kind, values, legacyId }) {
     map ? { name, kind, pairs: values } : { name, kind, content: values.join('\n') },
     id === legacy ? [{ id, name }] : [],
     id,
+    { restore: true },
   )
   if (legacyId !== undefined) {
     check(legacy && legacyId === legacy && id !== legacy, 'Ancien identifiant incorrect.')

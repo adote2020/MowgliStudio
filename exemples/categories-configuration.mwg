@@ -1,5 +1,5 @@
 // Liste SSE de type Category : Category Whitelist
-// Catégorie URL simulée : News
+// Catégorie URL simulée : General News
 ROUTINE Category_Filtering ON ANY {
     VECTOR<MWG.UrlCategory> allowedCategory = MWG.WebUrlCategoryListByName("Category Whitelist")
     STRING currentURL = MWG.Host(MWG.Url())

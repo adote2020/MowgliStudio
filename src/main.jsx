@@ -1282,7 +1282,7 @@ function Workspace({ existing, importedName, replace }) {
                   ))}
               {dialog === 'À propos' && (
                 <>
-                  <b>Mowgli Studio · 0.10.0</b>
+                  <b>Mowgli Studio · 0.11.0</b>
                   <p>
                     IDE indépendant pour le langage de politique Skyhigh SSE. Les fichiers et les paramètres
                     sont enregistrés dans ce navigateur. Utilisez Fichier → Exporter le projet pour les

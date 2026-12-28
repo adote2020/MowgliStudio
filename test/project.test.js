@@ -21,7 +21,7 @@ function workspace() {
       {
         name: 'Test ' + kind,
         kind,
-        content: kind === 'Category' ? 'News' : t.placeholder,
+        content: kind === 'Category' ? 'General News' : t.placeholder,
         pairs: [
           ['clé', 'accès validé'],
           ['a,\n"b"', 'a\nb'],
@@ -51,7 +51,7 @@ function workspace() {
       urlCategory: 'Autre',
       headers: 'X-Exemple: valeur\nAccept: */*',
       responseHeaders: 'Content-Type: text/plain',
-      fixtures: '{"MWG.UrlCategories":{"MWG.MonFiltre":["News"]}}',
+      fixtures: '{"MWG.UrlCategories":{"MWG.MonFiltre":["General News"]}}',
     },
   }
 }

@@ -104,6 +104,8 @@ export function prepareImport(csv, draft, { header = !!csv.header, append = fals
     seen.add(k)
   }
   const lines = append && !map && draft.content ? [draft.content.replace(/\n+$/, '')] : []
+  if (draft.kind === 'Category' && lines.length)
+    for (const value of lines[0].split('\n')) seen.add(value.trim())
   for (const [index, { line, fields }] of csv.rows.entries()) {
     const fail = (reason) => {
       throw Error('Ligne ' + line + ' · ' + reason)
@@ -128,7 +130,12 @@ export function prepareImport(csv, draft, { header = !!csv.header, append = fals
       } catch (e) {
         fail(e.message)
       }
-      lines.push(key)
+      if (draft.kind === 'Category') {
+        const category = key.trim()
+        if (seen.has(category)) fail('Catégorie en double « ' + category + ' ».')
+        seen.add(category)
+        lines.push(category)
+      } else lines.push(key)
     }
   }
   return {

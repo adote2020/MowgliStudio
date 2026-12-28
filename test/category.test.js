@@ -7,16 +7,18 @@ import { makeList } from '../src/lists.js'
 import { defaults } from '../src/samples.js'
 
 const rule = readFileSync(new URL('../exemples/Category_Filtering.mwg', import.meta.url), 'utf8')
-const lists = [makeList({ name: 'Category Whitelist', kind: 'Category', content: 'News\nSocial Media' }, [])]
+const lists = [
+  makeList({ name: 'Category Whitelist', kind: 'Category', content: 'General News\nSocial Networking' }, []),
+]
 
 test('Category_Filtering reconnaît la catégorie de l’URL et la liste Category', () => {
   const p = analyze(rule, lists)
   assert.deepEqual(p.issues, [])
   assert.equal(p.calls.find((c) => c.name === 'MWG.Category').type, 'MWG.UrlCategory')
-  const allowed = simulate(p, { ...defaults, urlCategory: 'Social Media' })
+  const allowed = simulate(p, { ...defaults, urlCategory: 'Social Networking' })
   assert.equal(allowed.decision, 'allowed')
-  assert.equal(allowed.vars.find((v) => v.name === 'currentCategory').value, 'Social Media')
-  const other = simulate(p, { ...defaults, urlCategory: 'Shopping' })
+  assert.equal(allowed.vars.find((v) => v.name === 'currentCategory').value, 'Social Networking')
+  const other = simulate(p, { ...defaults, urlCategory: 'Online Shopping' })
   assert.equal(other.decision, 'neutral')
   assert.equal(other.history.find((s) => s.condition).ok, false)
   for (const urlCategory of [undefined, '', '   ']) {

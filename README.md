@@ -31,7 +31,7 @@ La sauvegarde comprend tous les fichiers de règles, même fermés ou inachevés
 
 Le format, la version, les identifiants et les types sont contrôlés avant le remplacement. Une erreur de lecture, un projet incompatible ou un échec d’enregistrement laisse le projet actuel intact. Les erreurs de syntaxe MOWGLI restent visibles dans l’éditeur pour permettre la reprise des brouillons.
 
-**Essai rapide.** Importer [filtrage-demo.mowgli.json](exemples/filtrage-demo.mowgli.json) après avoir sauvegardé son projet. Le fichier actif appelle une routine dans un onglet fermé. La simulation autorise `News` et bloque `Games`. Le projet contient une liste Category, une MAP, une configuration GTI locale et les déclarations de Root Policy.
+**Essai rapide.** Importer [filtrage-demo.mowgli.json](exemples/filtrage-demo.mowgli.json) après avoir sauvegardé son projet. Le fichier actif appelle une routine dans un onglet fermé. La simulation autorise `General News` et bloque `Games`. Le projet contient une liste Category, une MAP, une configuration GTI locale et les déclarations de Root Policy.
 
 Pour échanger uniquement une règle, utiliser **Fichier → Exporter le fichier** et **Fichier → Importer un fichier…**. Cette dernière commande ajoute une copie indépendante du fichier `.mwg` au projet existant.
 
@@ -45,7 +45,7 @@ Pour échanger uniquement une règle, utiliser **Fichier → Exporter le fichier
 
 ## Listes SSE
 
-Dans l’explorateur, utiliser **Listes SSE → +**. Le bouton de la barre latérale et le menu **Affichage → Listes SSE** ouvrent le même gestionnaire. Saisir un nom, choisir un type et entrer une valeur par ligne. Pour une MAP, ajouter des paires clé-valeur. Les clés doivent être uniques et non vides. Cliquer sur **Enregistrer**.
+Dans l’explorateur, utiliser **Listes SSE → +**. Le bouton de la barre latérale et le menu **Affichage → Listes SSE** ouvrent le même gestionnaire. Saisir un nom et choisir un type. Pour **Category**, cocher les entrées du catalogue. Pour une **MAP**, ajouter des paires clé-valeur avec des clés uniques et non vides. Pour les autres types, entrer une valeur par ligne. Cliquer sur **Enregistrer**.
 
 L’ID commence par `list_`. Seuls les caractères A à Z, a à z, les chiffres et les underscores du nom sont conservés, sans changement de casse. Par exemple, « Allow User : Facebook_Application Domains » donne `list_AllowUserFacebook_ApplicationDomains`. Les espaces et les caractères spéciaux sont supprimés. Deux listes de types différents ne peuvent pas partager un ID.
 
@@ -83,6 +83,14 @@ Ajouter `Exists` à ces fonctions pour tester l’existence. Les appels `MWG.Get
 
 La simulation utilise IP et CIDR IPv4/IPv6, les intervalles début-fin, la comparaison REGEX sur chaîne entière via RE2JS et une approximation SMARTMATCH avec le joker `*`. Les certificats, catégories et types de média sont des valeurs de test textuelles. Studio ne vérifie pas les certificats et ne consulte pas le catalogue GTI. Les listes sont partagées entre les fichiers et stockées dans le navigateur. Elles ne sont ni synchronisées avec le tenant ni incluses dans l’export du fichier de code.
 
+### Sélectionner des catégories URL
+
+Le type **Category** propose les 105 catégories des 13 groupes du catalogue Skyhigh SSE fourni avec Studio. Le catalogue fonctionne hors ligne. Cliquer sur le nom d’un groupe pour le déplier ou cocher sa case pour choisir toutes ses catégories. Un tiret indique une sélection partielle.
+
+La recherche filtre les groupes et leurs catégories. **Tous les résultats** agit uniquement sur les catégories visibles. Le panneau **Sélection** affiche toujours les choix de tous les groupes. Cliquer sur une entrée pour la retirer, puis sur **Enregistrer** pour valider la liste. Seuls les libellés des catégories sont transmis à MOWGLI.
+
+L’import CSV attend les libellés exacts du catalogue, un par ligne. Il signale les doublons et les catégories inconnues avant toute modification. Les anciens projets conservent leurs valeurs **Hors catalogue** tant que vous ne les retirez pas. Pour transférer ces valeurs historiques, utiliser l’export du projet complet.
+
 ### Importer et exporter un CSV
 
 Chaque CSV contient les données d’une liste. Les exemples [Domaines.csv](exemples/Domaines.csv) et [Services.csv](exemples/Services.csv) illustrent les deux formats.
@@ -110,7 +118,7 @@ VECTOR<MWG.UrlCategory> actuelles = MWG.UrlCategories(MWG.MonGTI)
 IF Overlaps(autorisees, actuelles) THEN MWG.Allow("Catégorie autorisée")
 ```
 
-[Exemple importable](exemples/categories-configuration.mwg) avec le modèle générique déjà disponible. Créer une liste **Category Whitelist** de type **Category** avec `News` puis saisir `News` dans **Catégorie URL simulée**. Une seule catégorie commune suffit pour que `Overlaps` renvoie TRUE. Un objet typé peut aussi être référencé à l’initialisation par son nom entre crochets, par exemple `MWG.UrlCategorizationSetting gti = ["DefaultCategorization"]`.
+[Exemple importable](exemples/categories-configuration.mwg) avec le modèle générique déjà disponible. Créer une liste **Category Whitelist** de type **Category** avec `General News` puis saisir `General News` dans **Catégorie URL simulée**. Une seule catégorie commune suffit pour que `Overlaps` renvoie TRUE. Un objet typé peut aussi être référencé à l’initialisation par son nom entre crochets, par exemple `MWG.UrlCategorizationSetting gti = ["DefaultCategorization"]`.
 
 ### Résultats de test par objet
 
@@ -118,7 +126,7 @@ Dans **Simulateur → Groupes et données SSE → Valeurs de test (JSON)**, indi
 
 ```json
 {
-  "MWG.UrlCategories": { "MWG.InternalSetting": ["News", "Education"] },
+  "MWG.UrlCategories": { "MWG.InternalSetting": ["General News", "Education / Reference"] },
   "MWG.BodyInfected": { "MWG.AntimalwareSetting": false },
   "MWG.DLPDictionaryMatches": { "MWG.SensitiveDataDictionary": true }
 }
@@ -247,9 +255,9 @@ L’exécution est partielle. Elle couvre notamment l’hôte, le chemin, les pa
 
 La [référence Skyhigh des fonctions](https://success.skyhighsecurity.com/docs/clone-function-references-v2) montre `MWG.Url().Category()` dans l’exemple de `Contains`, et `currentUrl.Category()` dans celui de `ToString`. Studio reconnaît cette méthode sur un objet `MWG.URL` et lui donne le type `MWG.UrlCategory`. Elle est distincte de `MWG.UrlCategories(...)`, dont le résultat est un vecteur.
 
-1. Créer la liste **Category Whitelist** de type **Category** avec une entrée `News`.
-2. Importer [Category_Filtering.mwg](exemples/Category_Filtering.mwg). Dans le simulateur, renseigner **Catégorie URL simulée**. Le champ propose les libellés des listes Category du projet et accepte aussi une saisie libre.
-3. Simuler avec `News` pour autoriser la requête, puis avec `Shopping` pour tester une catégorie absente. La règle fournie ne contient pas de branche ELSE, donc une condition fausse laisse la requête **Sans décision**.
+1. Créer la liste **Category Whitelist** de type **Category** avec une entrée `General News`.
+2. Importer [Category_Filtering.mwg](exemples/Category_Filtering.mwg). Dans le simulateur, renseigner **Catégorie URL simulée**. Le champ propose le catalogue et les libellés historiques du projet. Il accepte aussi une saisie libre pour les tests.
+3. Simuler avec `General News` pour autoriser la requête, puis avec `Online Shopping` pour tester une catégorie absente. La règle fournie ne contient pas de branche ELSE, donc une condition fausse laisse la requête **Sans décision**.
 
 Le simulateur utilise le libellé saisi pour l’URL cible, sans requête GTI. La comparaison respecte la casse. Quand la catégorie est vide et que la méthode est exécutée, le résultat est **Indéterminé**. Pour les tests sans liste enregistrée, le validateur accepte aussi le vecteur de plusieurs libellés entre crochets de l’exemple Skyhigh. Un seul libellé entre crochets conserve le sens de référence à une ressource externe.
 

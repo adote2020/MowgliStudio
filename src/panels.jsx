@@ -27,6 +27,7 @@ import {
 import { triggers, references, signatures, help } from './catalog.js'
 import { defaults, fields, operations, generate, template, httpMethods } from './samples.js'
 import { analyze } from './language.js'
+import { urlCategories } from './urlCategories.js'
 
 export const decisions = {
   allowed: ['Autorisé', ShieldCheck],
@@ -80,7 +81,13 @@ export function Modal({ title, close, children, wide = false }) {
 }
 export function Simulator({ ctx, setCtx, result, go, close, run, lists }) {
   const categories = useMemo(
-    () => [...new Set(lists.filter((l) => l.kind === 'Category').flatMap((l) => l.values))].sort(),
+    () =>
+      [
+        ...new Set([
+          ...urlCategories,
+          ...lists.filter((l) => l.kind === 'Category').flatMap((l) => l.values),
+        ]),
+      ].sort(),
     [lists],
   )
   const set = (key) => (value) => setCtx({ ...ctx, [key]: value })
@@ -119,7 +126,7 @@ export function Simulator({ ctx, setCtx, result, go, close, run, lists }) {
                 list="urlCategories"
                 value={ctx.urlCategory ?? ''}
                 onChange={(e) => set('urlCategory')(e.target.value)}
-                placeholder="Ex. News, Social Media"
+                placeholder="Ex. General News, Sports"
               />
             </span>
           </label>
