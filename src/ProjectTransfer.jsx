@@ -26,6 +26,10 @@ function Overview({ project }) {
           <dd>{rules.length}</dd>
         </div>
         <div>
+          <dt>Rulesets</dt>
+          <dd>{project.rulesets?.length ?? 0}</dd>
+        </div>
+        <div>
           <dt>Root Policy</dt>
           <dd>{files[ROOT_POLICY].trim() ? 'Incluse' : 'Vide'}</dd>
         </div>
@@ -49,12 +53,21 @@ function Overview({ project }) {
         </div>
       </dl>
       <details className="projectFiles">
-        <summary>Voir les fichiers et les listes</summary>
+        <summary>Voir les fichiers, les Rulesets et les listes</summary>
         <ul>
           {rules.map((name) => (
             <li key={name}>{name}</li>
           ))}
         </ul>
+        {!!project.rulesets?.length && (
+          <ul>
+            {project.rulesets.map((group) => (
+              <li key={group.name}>
+                {group.name} · {group.members.join(' → ')}
+              </li>
+            ))}
+          </ul>
+        )}
         {!!lists.length && (
           <ul>
             {lists.map((l) => (

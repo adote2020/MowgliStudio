@@ -344,7 +344,7 @@ aside {
   flex: none;
 }
 .explorer {
-  width: clamp(205px, 16.3vw, 265px);
+  width: clamp(228px, 17.5vw, 285px);
   border-right: 1px solid var(--border);
   position: relative;
   z-index: 5;
@@ -369,6 +369,13 @@ aside {
   padding: 3px 9px 21px;
   overflow: auto;
   max-height: 54%;
+}
+.tree:has(.rulesetGroup) {
+  max-height: 66%;
+  padding-bottom: 8px;
+}
+.tree:has(.rulesetGroup) .ruleRow > button {
+  height: 30px;
 }
 .tree button,
 .outline button {
@@ -465,18 +472,162 @@ aside {
   color: var(--muted);
 }
 .tree .file {
-  padding: 0 6px;
-  gap: 8px;
+  padding: 0 4px;
+  gap: 6px;
+}
+.ruleCheck,
+.ruleCriteria input,
+.rulesetForm input[type='checkbox'] {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  accent-color: var(--accent);
+  cursor: pointer;
+  margin: 0;
+}
+.ruleCheck {
+  margin: 0 4px;
+  align-self: center;
+}
+.ruleCheck:not(:checked, :indeterminate) + button span {
+  color: var(--muted);
+}
+.ruleCriteria {
+  border-bottom: 1px solid var(--border);
+  padding: 3px 4px 8px;
+  margin-bottom: 4px;
+}
+.ruleCriteria b {
+  font-size: 12px;
+  margin-left: 7px;
+}
+.ruleCriteria .textBtn {
+  width: auto;
+  font-size: 11px;
+  margin-left: auto;
+  padding: 0 7px;
+}
+.ruleCriteria label,
+.rulesetCriteria label,
+.memberColumns label {
+  flex-direction: row;
+  align-items: center;
+  padding: 7px;
+  border-radius: 5px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.ruleCriteria label:hover,
+.rulesetCriteria label:hover,
+.memberColumns label:hover {
+  background: var(--hover);
+}
+.ruleCriteria small {
+  display: block;
+  padding: 5px 7px;
+}
+.rulesets {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+.groupHeading,
+.memberRow {
+  display: flex;
+  align-items: center;
+}
+.tree .groupHeading .icon {
+  width: 23px;
+  height: 27px;
+  justify-content: center;
+  padding: 0;
+  color: var(--muted);
+}
+.tree .groupHeading .icon:last-child {
+  color: var(--accent);
+}
+.tree .groupName {
+  padding: 0 4px;
+  font-weight: 580;
+  flex: 1;
+}
+.groupMembers {
+  margin-left: 10px;
+  border-left: 1px solid var(--border);
+}
+.rulesetCriteria {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.rulesetCriteria label:first-child {
+  margin-right: auto;
+  color: var(--accent);
+}
+.memberColumns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--field);
+}
+.memberColumns section + section {
+  border-left: 1px solid var(--border);
+}
+.memberColumns section > b {
+  background: var(--raised);
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  font-size: 12px;
+  height: 36px;
+  padding: 0 13px;
+}
+.memberColumns section > div {
+  height: clamp(135px, 30vh, 300px);
+  overflow: auto;
+  padding: 6px;
+}
+.memberColumns p {
+  font-size: 12px;
+  padding: 8px;
+}
+.memberRow {
+  font-size: 12px;
+  gap: 4px;
+  padding: 3px 5px;
+}
+.memberRow > span {
+  overflow-wrap: anywhere;
+  flex: 1;
+}
+.memberRow > small {
+  color: var(--accent);
+  min-width: 17px;
+}
+.memberRow .icon {
+  width: 25px;
+  height: 25px;
+}
+@media (max-width: 620px) {
+  .memberColumns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .memberColumns section > div {
+    height: 140px;
+  }
 }
 .tree .file[draggable="true"] { cursor: grab; }
 .tree .file[draggable="true"]:active { cursor: grabbing; }
 .tree .file .grip {
+  display: none;
   width: 13px;
   margin-left: auto;
   color: var(--muted);
   opacity: 0;
 }
-.ruleRow:hover .grip { opacity: 1; }
+.ruleRow:hover .grip { display: block; opacity: 1; }
 .ruleRow[data-drop="inside"] .file, .tree .folder[data-drop="root"] {
   outline: 1px solid var(--accent);
   background: var(--active);
@@ -920,11 +1071,12 @@ textarea {
   padding: 10px;
   font-size: 12px;
 }
+#userGroupsHint {
+  margin-top: -8px;
+  line-height: 1.4;
+}
 .fields details {
   margin-top: -2px;
-}
-.fields details + details {
-  margin-top: -8px;
 }
 summary {
   display: flex;

@@ -21,7 +21,7 @@ L’espace de travail est enregistré dans le stockage local du navigateur. Un c
 ## Sauvegarder et partager un projet
 
 1. Dans **Fichier → Exporter le projet…**, vérifier le contenu, choisir un nom et cliquer sur **Exporter**. Le navigateur télécharge un seul fichier `.mowgli.json` au format JSON UTF-8 version 1.
-2. Sur l’autre poste, ouvrir Mowgli Studio 0.8 ou une version compatible. Choisir **Fichier → Importer un projet…** et sélectionner ce fichier. Consulter le résumé, puis déplier **Voir les fichiers et les listes** pour consulter les noms.
+2. Sur l’autre poste, ouvrir la dernière version de Mowgli Studio. Choisir **Fichier → Importer un projet…** et sélectionner ce fichier. Consulter le résumé, puis déplier **Voir les fichiers, les Rulesets et les listes** pour consulter les noms.
 3. **L’import remplace le projet local en entier.** Pour conserver le projet actuel, cliquer sur **Exporter le projet actuel avant de continuer**. Choisir ensuite **Remplacer le projet**, ou **Annuler** pour ne rien changer.
 4. Le projet restauré est enregistré dans le navigateur. Cliquer sur **Simuler** pour lancer le code. L’import ne lance aucune routine.
 
@@ -118,19 +118,11 @@ VECTOR<MWG.UrlCategory> actuelles = MWG.UrlCategories(MWG.MonGTI)
 IF Overlaps(autorisees, actuelles) THEN MWG.Allow("Catégorie autorisée")
 ```
 
-[Exemple importable](exemples/categories-configuration.mwg) avec le modèle générique déjà disponible. Créer une liste **Category Whitelist** de type **Category** avec `General News` puis saisir `General News` dans **Catégorie URL simulée**. Une seule catégorie commune suffit pour que `Overlaps` renvoie TRUE. Un objet typé peut aussi être référencé à l’initialisation par son nom entre crochets, par exemple `MWG.UrlCategorizationSetting gti = ["DefaultCategorization"]`.
+[Exemple importable](exemples/categories-configuration.mwg) avec le modèle générique déjà disponible. Créer une liste **Category Whitelist** de type **Category** avec `General News` puis cocher `Games` et `General News` dans **Catégories URL simulées**. Une seule catégorie commune suffit pour que `Overlaps` renvoie TRUE. Un objet typé peut aussi être référencé à l’initialisation par son nom entre crochets, par exemple `MWG.UrlCategorizationSetting gti = ["DefaultCategorization"]`.
 
-### Résultats de test par objet
+### Compatibilité des anciens projets
 
-Dans **Simulateur → Groupes et données SSE → Valeurs de test (JSON)**, indiquer les résultats par fonction et par identifiant. Une réponse de test pour `MWG.UrlCategories` est prioritaire sur le champ de catégorie et peut contenir plusieurs valeurs. Le résultat fourni s’applique à tous les appels de cette fonction avec cet objet durant la simulation.
-
-```json
-{
-  "MWG.UrlCategories": { "MWG.InternalSetting": ["General News", "Education / Reference"] },
-  "MWG.BodyInfected": { "MWG.AntimalwareSetting": false },
-  "MWG.DLPDictionaryMatches": { "MWG.SensitiveDataDictionary": true }
-}
-```
+Le simulateur conserve les valeurs de test JSON déjà enregistrées dans le projet. Si un résultat a été défini pour un moteur de catégorisation, il reste prioritaire sur les catégories sélectionnées pour ce moteur. La console signale les valeurs utilisées et les anciens brouillons JSON invalides, qui sont ignorés. Pour repartir des réglages par défaut, utilisez **Réinitialiser le contexte**. Cette action réinitialise tous les paramètres de simulation.
 
 Les activations prises en charge, comme `MWG.EnableContentInspection(MWG.EnableContentInspectionSetting)`, sont consignées dans la trace. Studio ne déchiffre aucun trafic et n’exécute ni antivirus, ni DLP, ni interrogation GTI. Une analyse sans résultat de test disponible reste indéterminée. La simulation de `MWG.LAST_USED_config` reprend le dernier objet utilisé au cours de cette exécution.
 
@@ -182,7 +174,64 @@ ROUTINE verif_category ON (Web.Request, Web.Response, EmbeddedObject) [enabled="
 }
 ```
 
-`enabled` et `prerun` acceptent les valeurs `"true"` et `"false"`. Le nom affiché `displayName` apparaît au survol dans le plan. Pour appeler cette routine, utilisez `CALL "verif_category"`. Le simulateur conserve les attributs comme métadonnées et continue de suivre les déclencheurs et les appels explicites.
+`enabled` et `prerun` acceptent les valeurs `"true"` et `"false"`. Le nom affiché `displayName` apparaît au survol dans le plan. Pour appeler cette routine, utilisez `CALL "verif_category"`. Le simulateur applique `enabled` et conserve `prerun` comme métadonnée.
+
+### Activer une règle et choisir ses déclencheurs
+
+La case devant le nom de la règle dans l’explorateur met à jour `enabled="true"` ou `enabled="false"` dans son en-tête. Une routine sans attribut est active par défaut. Une routine désactivée est ignorée, y compris via `CALL` ou `INCLUDE`. Ses enfants ne sont donc pas parcourus depuis cette routine.
+
+Faites un clic droit sur le nom pour cocher **Web.Request**, **Web.Response** et **EmbeddedObject**. L’en-tête change immédiatement. **ON ANY** rétablit tous les déclencheurs, y compris `Error`. Une liste vide `ON ()` réserve la routine aux appels explicites. Une modification dans le code actualise également les cases.
+
+Pour du code sans en-tête, la première modification d’un critère crée une routine autour du code existant. Si plusieurs routines sont regroupées sur une seule ligne dans l’explorateur, la case agit sur l’ensemble et le menu permet de choisir la routine dont on modifie les déclencheurs.
+
+### Créer et simuler un Ruleset
+
+1. Dans l’explorateur, cliquez sur **+** à côté de **Rulesets**. Donnez un nom au groupe et choisissez **Enabled** et ses déclencheurs.
+2. Cliquez sur **Créer un Ruleset** sans cocher de fichier pour créer un groupe vide. Vous pouvez aussi cocher des règles existantes dans **Règles du projet** et utiliser les flèches pour régler l’ordre.
+3. Dans un groupe vide, cliquez sur **Créer une règle…** pour ajouter sa première règle. Le crayon permet d’ajouter ou de retirer des règles existantes, y compris la dernière.
+4. Lancez le groupe avec son bouton **▶**. Ce bouton est désactivé tant que le groupe est vide. Ouvrir un membre donne aussi accès à **Simuler le Ruleset** et à **Ctrl+Entrée**.
+
+**Standalone Rule** affiche les règles racines qui n’appartiennent à aucun Ruleset. Dès qu’une règle rejoint un groupe, elle s’affiche dans celui-ci avec ses enfants. Un même fichier peut être référencé par plusieurs groupes. Retirer la règle de son dernier groupe ou supprimer ce groupe la fait réapparaître dans **Standalone Rule** sans supprimer son code.
+
+Le simulateur vérifie d’abord les critères du groupe, puis ceux des règles. Il initialise la Root Policy une seule fois et partage la transaction entre les membres. Il exécute chaque règle de haut en bas, enfants compris, avant de passer à la suivante. Une décision terminale, un arrêt ou une erreur interrompt le parcours. Si une règle membre devient enfant, elle ne s’exécute plus séparément à la racine. Le groupe conserve sa place pour le cas où elle redeviendrait une racine.
+
+Le nom, les critères et l’ordre des Rulesets sont enregistrés dans le navigateur et dans l’export du projet complet. L’export d’un fichier `.mwg` conserve les critères de sa routine.
+
+### Réutiliser une variable dans les règles suivantes
+
+Ouvrez les fichiers depuis le même Ruleset pour que l’éditeur tienne compte de leur ordre. Les déclarations au premier niveau d’une règle ou directement dans le corps de sa routine sont visibles dans les règles suivantes, y compris les enfants exécutés par `INCLUDE`. Les valeurs sont modifiables sans redéclaration. L’autocomplétion et le survol indiquent le fichier d’origine. Les panneaux **Variables** et **Débogage** distinguent les variables **Ruleset** des globales de **Root Policy**.
+
+Par exemple, déclarez `VECTOR<STRING> blacklist = "example.org"` dans **Root Policy**. Placez ensuite ces deux règles dans le même Ruleset, dans cet ordre.
+
+```mowgli
+// Init.mwg
+ROUTINE Init ON ANY {
+    MWG.URL currentURL = MWG.Url()
+}
+```
+
+```mowgli
+// Filtering_By_domain.mwg
+ROUTINE Filtering_By_domain ON ANY {
+    IF ContainsCaseInsensitive(blacklist, MWG.Host(currentURL)) THEN {
+        MWG.Block("Site interdit !")
+    } ELSE {
+        MWG.Allow("Site autorisé !")
+    }
+}
+```
+
+Avec `https://example.org/`, la deuxième règle bloque la requête. Si la première règle est ignorée ou s’arrête avant la déclaration, la lecture de `currentURL` signale une variable non initialisée. Les variables déclarées dans un bloc conditionnel ou une boucle restent locales. Chaque simulation repart de zéro.
+
+Dans **Standalone Rule**, les déclarations des autres règles du groupe ne sont pas disponibles. Pour utiliser une variable dans tous les Rulesets et lors des tests individuels, déclarez-la dans **Root Policy**.
+
+### Créer une règle directement dans un Ruleset
+
+1. Faites un clic droit sur le **nom du Ruleset** dans l’explorateur et choisissez **Créer une règle…**.
+2. Saisissez un nom, par exemple `Contrôle vidéo`. L’aperçu affiche le fichier `Controle_video.mwg` et le code de sa routine. La règle est active par défaut et reprend les déclencheurs du groupe. Vous pouvez ajuster **Enabled**, **Web.Request**, **Web.Response** et **EmbeddedObject** avant de valider.
+3. Cliquez sur **Créer la règle**. Studio ouvre le fichier et l’ajoute en dernière position dans ce Ruleset. Utilisez le crayon pour modifier son ordre d’exécution.
+
+La nouvelle règle est une racine du groupe. Sa création n’ajoute aucun `INCLUDE` aux autres routines. Pour créer un enfant, faites un clic droit sur le nom d’une règle et choisissez **Créer une règle enfant…**.
 
 ## Appeler une routine du projet
 
@@ -204,19 +253,19 @@ Avec **Web.Request**, essayer `https://example.org/setup.exe` puis `https://exam
 
 ### Déplacer une règle
 
-Dans l’explorateur, faites glisser une règle avec ses descendants.
+Dans **Standalone Rule**, faites glisser une règle avec ses descendants. Pour réordonner les membres d’un Ruleset, ouvrez **Modifier le Ruleset…** et utilisez les flèches.
 
 - Déposez-la au centre d’une autre règle pour l’ajouter en dernier enfant.
 - Visez le bord supérieur ou inférieur d’une règle pour placer la règle déplacée avant ou après, au même niveau. Un trait indique la position.
-- Déposez-la sur **Règles proxy** pour la replacer à la racine.
+- Déposez-la sur **Standalone Rule** pour la replacer à la racine.
 
 Studio modifie les `INCLUDE` concernés et enregistre le projet. Le bouton **Annuler** apparaît pendant sept secondes. Les cycles et les doublons sont refusés. Pour préserver la logique des conditions et des boucles, modifiez à la main les inclusions situées dans ces blocs. Dans un même fichier, l’ordre des routines racines suit leurs déclarations.
 
-Cliquez sur **▶ Simuler toutes les règles** à droite de **Règles proxy** pour parcourir les racines dans l’ordre affiché. La Root Policy est initialisée une seule fois. Une décision terminale interrompt le parcours. Le bouton **Simuler** de la barre d’outils reste limité au fichier actif et à ses appels et inclusions.
+Cliquez sur **▶ Simuler les règles autonomes** à droite de **Standalone Rule** pour parcourir uniquement les racines de cette section dans l’ordre affiché. Les références explicites par `CALL` et `INCLUDE` restent disponibles. La Root Policy est initialisée une seule fois. Une décision terminale interrompt le parcours. Hors Ruleset, le bouton **Simuler** de la barre d’outils reste limité au fichier actif et à ses appels et inclusions.
 
 ### Créer une règle enfant
 
-Dans **Règles proxy**, faites un clic droit sur le parent et choisissez **Créer une règle enfant…**. Si le fichier regroupe plusieurs routines, choisissez celle à modifier. Saisissez le nom, vérifiez l’aperçu puis cliquez sur **Créer la règle**.
+Dans **Standalone Rule** ou dans un Ruleset, faites un clic droit sur le parent et choisissez **Créer une règle enfant…**. Si le fichier regroupe plusieurs routines, choisissez celle à modifier. Saisissez le nom, vérifiez l’aperçu puis cliquez sur **Créer la règle**.
 
 Studio crée un fichier `.mwg` avec une routine `ON ANY`, ajoute `INCLUDE` juste avant l’accolade finale du parent et ouvre l’enfant dans l’éditeur. Pour un fragment sans routine, la commande est ajoutée en fin de fichier. Si une inclusion de cet enfant existe déjà dans le parent, elle reste à son emplacement initial. Un `END` antérieur conserve son effet.
 
@@ -236,7 +285,7 @@ ROUTINE Redirections ON (Web.Request) {
 
 Déclarez les routines `AI` et `Translator` dans le projet. Après `INCLUDE "`, la complétion propose les règles disponibles. Le nom technique est prioritaire. Studio accepte aussi un `displayName` unique ou le nom du fichier avec ou sans extension `.mwg` si celui-ci contient au plus une routine. Un fichier sans déclaration est traité comme une règle sur `ANY`.
 
-- Dans **Règles proxy**, dépliez le parent pour ouvrir ses enfants. L’arbre suit le code, y compris les conditions non exécutées. Les références partagées sont indiquées par une flèche. Un enfant manquant est signalé, une ambiguïté ou un cycle produit une erreur.
+- Dans **Standalone Rule** ou dans un Ruleset, dépliez le parent pour ouvrir ses enfants. L’arbre suit le code, y compris les conditions non exécutées. Les références partagées sont indiquées par une flèche. Un enfant manquant est signalé, une ambiguïté ou un cycle produit une erreur.
 - `CALL` s’exécute immédiatement. Le simulateur retient les `INCLUDE` rencontrés dans les branches exécutées et lance les enfants à la fin normale du parent, dans l’ordre, en respectant leur déclencheur `ON`. Un enfant termine ses propres descendants avant le suivant. Les globales de **Root Policy** restent partagées.
 - `END (1)` termine la routine courante sans lancer ses enfants restants. Dans un enfant, il rend la main au parent qui peut passer au suivant. Une décision terminale, `EXIT` ou une erreur arrête la simulation. La console et le débogueur indiquent le fichier et la ligne de chaque étape.
 - Le projet sert de catalogue local. Les contraintes de chargement propres au tenant SSE ne sont pas reproduites. Pour transférer l’arbre complet, choisissez **Exporter le projet**.
@@ -251,30 +300,50 @@ La validation locale couvre notamment les variables typées, les collections VEC
 
 L’exécution est partielle. Elle couvre notamment l’hôte, le chemin, les paramètres, la méthode, les en-têtes, le statut HTTP, l’identité, les groupes, des transformations de chaînes, des fonctions mathématiques et JSON, les collections, le contrôle de flux et les décisions simples de blocage et d’autorisation. Le moteur limite chaque exécution à 25 000 opérations et borne la profondeur des appels. La durée affichée mesure uniquement l’interpréteur local.
 
-### Tester la catégorie de l’URL
+### Simuler les groupes Active Directory
+
+Dans **Simulateur → Groupe Utilisateurs**, saisir les groupes AD de l’utilisateur, un par ligne ou séparés par des virgules. Un nom distinctif commençant par `CN=` occupe une ligne entière, par exemple `CN=Support,OU=Groupes,DC=exemple,DC=fr`. Un champ vide donne un vecteur vide. Studio enregistre la saisie dans le projet et ne se connecte pas à l’annuaire.
+
+Avec `Employés, IT` dans le champ, exécuter cet exemple.
+
+```mowgli
+VECTOR<STRING> groupes = MWG.UserGroups()
+DEBUG(groupes)
+MWG.SetUserGroups(Add(groupes, "Accès Web"))
+DEBUG(MWG.UserGroups())
+```
+
+La console affiche d’abord `["Employés","IT"]`, puis `["Employés","IT","Accès Web"]`. `MWG.SetUserGroups` **remplace** le vecteur complet. Ici, `Add` conserve les groupes existants. Les routines appelées par `CALL`, les enfants `INCLUDE` et les règles suivantes du Ruleset partagent la nouvelle valeur. Chaque simulation repart des groupes saisis dans le panneau.
+
+### Tester plusieurs catégories pour une URL
+
+Dans **Simulateur → Catégories URL simulées**, choisir des catégories ou des groupes dans le même catalogue que les listes SSE, puis cliquer sur **Appliquer**. Les choix sont propres au contexte de simulation et sont inclus dans le projet exporté. Les projets contenant une seule catégorie restent compatibles. **Ajouter un libellé de test** permet de conserver les scénarios utilisant des noms hors catalogue.
+
+Par exemple, cocher `Games` puis `General News` et exécuter ce code dans Studio.
+
+```mowgli
+VECTOR<MWG.UrlCategory> actives = MWG.UrlCategories(MWG.InternalSetting)
+DEBUG(actives)
+DEBUG(MWG.Url().Category())
+```
+
+Le premier appel à `DEBUG` affiche `["Games","General News"]` et le second affiche `Games`. Le vecteur respecte l’ordre de sélection, sans doublons. La forme sans argument `MWG.UrlCategories()` est un raccourci de Studio. Les appels avec un moteur conservent la priorité des valeurs JSON définies pour cet objet.
+
+Pour simuler une URL sans catégorie, appliquer une sélection vide. Le vecteur vaut alors `[]`. Après réinitialisation, la catégorisation reste **Indéterminée** tant que le contexte n’est pas renseigné.
+
+### Tester la première catégorie
 
 La [référence Skyhigh des fonctions](https://success.skyhighsecurity.com/docs/clone-function-references-v2) montre `MWG.Url().Category()` dans l’exemple de `Contains`, et `currentUrl.Category()` dans celui de `ToString`. Studio reconnaît cette méthode sur un objet `MWG.URL` et lui donne le type `MWG.UrlCategory`. Elle est distincte de `MWG.UrlCategories(...)`, dont le résultat est un vecteur.
 
 1. Créer la liste **Category Whitelist** de type **Category** avec une entrée `General News`.
-2. Importer [Category_Filtering.mwg](exemples/Category_Filtering.mwg). Dans le simulateur, renseigner **Catégorie URL simulée**. Le champ propose le catalogue et les libellés historiques du projet. Il accepte aussi une saisie libre pour les tests.
+2. Importer [Category_Filtering.mwg](exemples/Category_Filtering.mwg). Dans **Catégories URL simulées**, sélectionner uniquement `General News`, puis cliquer sur **Appliquer**.
 3. Simuler avec `General News` pour autoriser la requête, puis avec `Online Shopping` pour tester une catégorie absente. La règle fournie ne contient pas de branche ELSE, donc une condition fausse laisse la requête **Sans décision**.
 
-Le simulateur utilise le libellé saisi pour l’URL cible, sans requête GTI. La comparaison respecte la casse. Quand la catégorie est vide et que la méthode est exécutée, le résultat est **Indéterminé**. Pour les tests sans liste enregistrée, le validateur accepte aussi le vecteur de plusieurs libellés entre crochets de l’exemple Skyhigh. Un seul libellé entre crochets conserve le sens de référence à une ressource externe.
+Le simulateur utilise le premier libellé choisi pour l’URL cible, sans requête GTI. La comparaison respecte la casse. Si aucune catégorie n’est sélectionnée, `MWG.Url().Category()` reste **Indéterminée**. Pour les tests sans liste enregistrée, le validateur accepte aussi le vecteur de plusieurs libellés entre crochets de l’exemple Skyhigh. Un seul libellé entre crochets conserve le sens de référence à une ressource externe.
 
-### Simuler une donnée externe
+### Tester une liste de domaines
 
-Dans **Groupes et données SSE**, utiliser par exemple le JSON suivant.
-
-```json
-{
-  "MWG.ApplicationCategory": "Web",
-  "MWG.StringListByName": {
-    "Sites": ["example.org", "example.net"]
-  }
-}
-```
-
-Puis tester cette règle avec `https://example.org/`.
+Dans **Listes SSE**, créer une liste de type **STRING** nommée `Sites` avec `example.org` et `example.net`, un domaine par ligne. Tester cette règle avec `https://example.org/`.
 
 ```text
 ROUTINE FiltrerListe ON (Web.Request) {
@@ -285,7 +354,7 @@ ROUTINE FiltrerListe ON (Web.Request) {
 }
 ```
 
-Les valeurs de test complètent les fonctions connues du catalogue sans implémentation locale, avec zéro argument ou un seul argument texte. Les types de retour pris en charge sont STRING, BOOLEAN, NUMBER et leurs vecteurs. La trace signale le recours aux valeurs de test. Un appel nécessaire et indisponible interrompt la simulation avec un résultat indéterminé.
+Un appel nécessaire et indisponible interrompt la simulation avec un résultat indéterminé.
 
 ### Limites
 

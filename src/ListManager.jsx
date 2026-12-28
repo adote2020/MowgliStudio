@@ -313,7 +313,11 @@ export function ListManager({ lists, initial, commit, insert, close }) {
               </small>
             )}
             {kind === 'Category' ? (
-              <CategoryPicker key={selected} content={content} onChange={(content) => change({ content })} />
+              <CategoryPicker
+                key={selected}
+                values={content ? content.split('\n') : []}
+                onChange={(values) => change({ content: values.join('\n') })}
+              />
             ) : kind === 'MAP' ? (
               <div className="pairEditor">
                 <div className="row">

@@ -3,13 +3,15 @@ import { triggers } from './catalog.js'
 import { defaults, httpMethods } from './samples.js'
 import { makeList, legacyListID, listIDs, upgradeLists } from './lists.js'
 import { makeConfig } from './configuration.js'
+import { simulatedCategories, withCategories } from './urlCategories.js'
+import { restoreRulesets } from './ruleSettings.js'
 
 const format = 'mowgli-studio-project'
 const version = 1
 export const projectExtension = '.mowgli.json'
 export const fontSizes = [12, 13, 14, 15, 16, 18, 20]
 
-export function exportProject({ files, file, tabs, lists, configs, ctx, settings }) {
+export function exportProject({ files, file, tabs, lists, configs, ctx, settings, rulesets }) {
   // Les onglets ne sont qu'une vue du projet. Les fichiers fermés peuvent aussi être appelés.
   return JSON.stringify(
     {
@@ -20,8 +22,12 @@ export function exportProject({ files, file, tabs, lists, configs, ctx, settings
         .filter(([name]) => name !== ROOT_POLICY)
         .map(([name, source]) => ({ name, source })),
       lists,
+      rulesets,
       configurations: configs,
-      simulation: { ...defaults, ...ctx },
+      simulation: {
+        ...defaults,
+        ...(ctx?.urlCategories ? withCategories(ctx, simulatedCategories(ctx)) : ctx),
+      },
       editor: { activeFile: file, tabs, settings },
     },
     null,
@@ -92,6 +98,7 @@ function restoreContext(sim) {
   check(record(sim), 'Paramètres de simulation manquants.')
   const ctx = {}
   for (const k of Object.keys(defaults)) {
+    if (k === 'urlCategory' && sim.urlCategories !== undefined) continue
     check(string(sim[k]), 'Paramètre de simulation absent ou invalide · ' + k)
     ctx[k] = sim[k]
   }
@@ -102,6 +109,14 @@ function restoreContext(sim) {
   }
   check(triggers.includes(ctx.trigger) && triggers.slice(0, 2).includes(ctx.initial), 'Déclencheur inconnu.')
   check(httpMethods.includes(ctx.method), 'Méthode HTTP inconnue.')
+  if (sim.urlCategories !== undefined) {
+    check(
+      Array.isArray(sim.urlCategories) &&
+        sim.urlCategories.every((s) => string(s) && s.trim() && !/[\r\n]/.test(s)),
+      'Catégories URL simulées invalides.',
+    )
+    return withCategories(ctx, simulatedCategories(sim))
+  }
   return ctx
 }
 
@@ -154,7 +169,8 @@ export function importProject(text) {
     'Préférences de l’éditeur invalides.',
   )
   const { theme, size, wrap } = settings
-  return { files, file, tabs, lists, configs, ctx, settings: { theme, size, wrap } }
+  const groups = data.rulesets === undefined ? {} : { rulesets: restoreRulesets(data.rulesets, files) }
+  return { files, file, tabs, lists, configs, ctx, ...groups, settings: { theme, size, wrap } }
 }
 
 // Vérifier que l’analyseur peut charger les sources sans exécuter la politique.

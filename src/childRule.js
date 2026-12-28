@@ -52,6 +52,24 @@ export function prepareChild(programs, parentFile, routineName, draft) {
   if (!routine && p.roots.some((n) => n.kind === 'routine'))
     return { error: 'Choisissez la routine parente.' }
 
+  const plan = prepareRule(programs, draft)
+  if (!plan.file) return plan
+  const { name, label, file, code } = plan
+  const command = 'INCLUDE "' + name + '"'
+  const existing = p.invocations.find(
+    (n) => n.kind === 'INCLUDE' && n.owner === (routineName || '') && [name, label, file].includes(n.x.value),
+  )
+  const change = existing ? null : includeEdit(p.source, routine, command)
+  return {
+    file,
+    code,
+    command: existing ? 'INCLUDE ' + JSON.stringify(existing.x.value) : command,
+    change,
+    parentSource: change ? applyEdit(p, change) : p.raw,
+  }
+}
+
+export function prepareRule(programs, draft, events = 'ANY', enabled = true) {
   const label = draft
     .trim()
     .replace(/\.mwg$/i, '')
@@ -77,18 +95,7 @@ export function prepareChild(programs, parentFile, routineName, draft) {
       return { error: 'Une règle du projet utilise déjà ce nom.' }
     }
   }
-  const command = 'INCLUDE "' + name + '"'
-  const existing = p.invocations.find(
-    (n) => n.kind === 'INCLUDE' && n.owner === (routineName || '') && [name, label, file].includes(n.x.value),
-  )
-  const change = existing ? null : includeEdit(p.source, routine, command)
-  const attribute = label === name ? '' : ' [displayName=' + JSON.stringify(label) + ']'
-  const code = 'ROUTINE ' + name + ' ON ANY' + attribute + ' {\n    \n}'
-  return {
-    file,
-    code,
-    command: existing ? 'INCLUDE ' + JSON.stringify(existing.x.value) : command,
-    change,
-    parentSource: change ? applyEdit(p, change) : p.raw,
-  }
+  const displayName = label === name ? '' : ', displayName=' + JSON.stringify(label)
+  const code = `ROUTINE ${name} ON ${events} [enabled="${enabled}"${displayName}] {\n    \n}`
+  return { name, label, file, code }
 }

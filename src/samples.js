@@ -24,7 +24,7 @@ export const defaults = {
 }
 export const examples = {
   'filtrage-web.mwg': `// Politique de filtrage web
-ROUTINE FiltrageWeb ON (Web.Request) {
+ROUTINE FiltrageWeb ON (Web.Request) [enabled="true"] {
 
     // Propriétés de la requête
     STRING host = MWG.Url.Host
@@ -44,7 +44,7 @@ ROUTINE FiltrageWeb ON (Web.Request) {
     }
 }`,
   'controle-acces.mwg': `// Bloquer les envois anonymes
-ROUTINE ControleAcces ON (Web.Request) {
+ROUTINE ControleAcces ON (Web.Request) [enabled="true"] {
     STRING method = MWG.CommandName
     BOOLEAN anonymous = MWG.Username == ""
 
@@ -53,7 +53,7 @@ ROUTINE ControleAcces ON (Web.Request) {
     }
 }`,
   'en-tetes.mwg': `// Exemple de modification locale des en-têtes
-ROUTINE Entetes ON (Web.Request) {
+ROUTINE Entetes ON (Web.Request) [enabled="true"] {
     MWG.HeaderMap headers = MWG.Request.Headers
     IF headers.HasHeader("X-Debug") THEN {
         headers.Remove("X-Debug")
@@ -62,7 +62,7 @@ ROUTINE Entetes ON (Web.Request) {
     STRING proxy = headers.Get("X-Proxy")
 }`,
   'telechargements.mwg': `// Sélectionner le déclencheur Web.Response
-ROUTINE Telechargements ON (Web.Response) {
+ROUTINE Telechargements ON (Web.Response) [enabled="true"] {
     STRING extension = MWG.Url.FileExtension
     VECTOR<STRING> blocked = "exe", "bat", "cmd"
     IF Contains(blocked, ToLower(extension)) THEN {
@@ -108,7 +108,7 @@ export function generate(rule) {
     rule.name +
     ' ON ' +
     (rule.trigger === 'ANY' ? 'ANY' : '(' + rule.trigger + ')') +
-    ' {\n    IF ' +
+    ' [enabled="true"] {\n    IF ' +
     tests.join(' ' + rule.join + '\n        ') +
     ' THEN {\n        MWG.' +
     rule.action +

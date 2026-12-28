@@ -46,6 +46,52 @@
 .dialog:has(.categoryPicker) {
   width: min(1050px, 95vw);
 }
+.dialog:has(.simCategories) {
+  width: min(830px, 95vw);
+}
+.simCategoryField {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 510;
+  color: var(--mid);
+}
+.simCategoryButton {
+  background: var(--field);
+  border: 1px solid var(--outline);
+  padding: 0 11px;
+  min-height: 36px;
+  border-radius: 6px;
+  font-size: 12.5px;
+  font-weight: 400;
+}
+.simCategoryButton span {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: left;
+}
+.simCategoryButton svg {
+  color: var(--muted);
+}
+.simCategoryButton .count {
+  color: var(--accent);
+  background: var(--active);
+}
+.simCategories .categoryScroll {
+  height: clamp(210px, calc(92dvh - 350px), 405px);
+}
+.simCategories .row {
+  margin-top: 8px;
+}
+.simCategoryInfo {
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.simCategoryInfo code {
+  color: var(--call);
+}
 .categoryPicker {
   display: grid;
   gap: 10px;

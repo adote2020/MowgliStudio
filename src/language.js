@@ -44,7 +44,14 @@ export function lex(src, lists = []) {
 export const ROOT_POLICY = 'Root Policy'
 export const attributeNames = ['enabled', 'displayName', 'prerun']
 
-function parse(src, lists, file, globals = [], configs = defaultConfigs) {
+// Les déclarations visibles dépendent de l'ordre du Ruleset, pas de l'ordre des onglets.
+export function rulesetVariables({ bindings }, position) {
+  if (!bindings) return []
+  const range = bindings.ranges.findLast((r) => r.from <= position)
+  return range?.variables ?? bindings.initial
+}
+
+function parse(src, lists, file, globals = [], configs = defaultConfigs, bindings) {
   const objects = new Map(configs.map((c) => [c.id, c]))
   const settings = []
   function setting(t, config) {
@@ -315,9 +322,10 @@ function parse(src, lists, file, globals = [], configs = defaultConfigs) {
     }
   }
   let attributeHints
-  function routineAttributes() {
+  function routineAttributes(header) {
     const attributes = {}
     if (!eat('[')) return attributes
+    header.attributesFrom = at(-1).to
     do {
       // La complétion analyse le texte jusqu'au curseur, parfois au milieu d'un nom.
       if (!at().v || (!at(1).v && /^[A-Za-z_]\w*$/.test(at().v))) {
@@ -336,6 +344,7 @@ function parse(src, lists, file, globals = [], configs = defaultConfigs) {
         if (name !== 'displayName' && !/^(true|false)$/i.test(value))
           report(t, '« ' + name + ' » attend "true" ou "false".')
         attributes[name] = value
+        if (name === 'enabled') header.enabled = t
       }
     } while (eat(','))
     if (is('{')) report(at(), '« ] » attendu avant le corps de la routine.')
@@ -352,6 +361,7 @@ function parse(src, lists, file, globals = [], configs = defaultConfigs) {
       if (!/^[A-Za-z]/.test(name)) report(n, 'Le nom doit commencer par une lettre.')
       if (symbols.some((a) => a.kind === 'routine' && a.name === name)) report(n, 'Routine déjà déclarée.')
       need('ON')
+      const header = { from: at().from }
       const events = []
       if (eat('ANY')) events.push('ANY')
       else {
@@ -365,8 +375,9 @@ function parse(src, lists, file, globals = [], configs = defaultConfigs) {
           } while (eat(','))
         need(')')
       }
-      const attributes = routineAttributes()
-      const node = { kind: 'routine', name, t, events, attributes, visible: [...scope.keys()] }
+      header.to = at(-1).to
+      const attributes = routineAttributes(header)
+      const node = { kind: 'routine', name, t, events, attributes, header, visible: [...scope.keys()] }
       symbols.push(node)
       const old = routine
       routine = name
@@ -459,7 +470,15 @@ function parse(src, lists, file, globals = [], configs = defaultConfigs) {
         nt = id(),
         name = nt.v
       if (inherited.has(name)) report(nt, 'Variable globale « ' + name + ' » déjà déclarée dans Root Policy.')
-      else if (scope.has(name)) report(nt, 'Variable déjà déclarée « ' + name + ' ».')
+      else if (scope.has(name)) {
+        const origin = bindings && rulesetVariables({ bindings }, t.from).find((s) => s.name === name)
+        report(
+          nt,
+          origin
+            ? 'Variable « ' + name + ' » déjà déclarée dans ' + origin.file + ' (Ruleset).'
+            : 'Variable déjà déclarée « ' + name + ' ».',
+        )
+      }
       const x = eat('=') ? init(tp) : null
       scope.set(name, tp)
       const node = { kind: 'declare', name, type: tp, t, x, sorted: t.sorted, routine }
@@ -472,9 +491,18 @@ function parse(src, lists, file, globals = [], configs = defaultConfigs) {
   }
   function sequence(nested) {
     const body = []
+    let previous
     while (at().v && !(nested && is('}')) && issues.length < 80) {
       const start = i
       try {
+        if (!nested && bindings) {
+          const variables = rulesetVariables({ bindings }, at().from)
+          if (variables !== previous) {
+            scope = new Map(inherited)
+            for (const s of variables) scope.set(s.name, s.type)
+            previous = variables
+          }
+        }
         body.push(statement())
       } catch (err) {
         if (err !== 'syntax') throw err
@@ -514,6 +542,7 @@ function parse(src, lists, file, globals = [], configs = defaultConfigs) {
   }
   return {
     file,
+    bindings,
     globals: file === ROOT_POLICY ? roots.filter((n) => n.kind === 'declare') : globals,
     roots,
     issues,
@@ -530,14 +559,14 @@ function parse(src, lists, file, globals = [], configs = defaultConfigs) {
   }
 }
 
-export function analyze(src, lists = [], globals = [], configs = defaultConfigs) {
-  const entry = parse(src, lists, undefined, globals, configs)
+export function analyze(src, lists = [], globals = [], configs = defaultConfigs, bindings) {
+  const entry = parse(src, lists, undefined, globals, configs, bindings)
   return link(entry, [entry])
 }
 
 // Les onglets ouverts ne déterminent pas les routines disponibles.
 // Conserver uniquement les arbres de syntaxe, jamais les résultats de la résolution.
-export function analyzeProject(files, file, lists = [], cache = new Map(), configs = defaultConfigs) {
+function parsedPrograms(files, lists, cache, configs) {
   for (const key of cache.keys()) if (!Object.hasOwn(files, key)) cache.delete(key)
   function parsed(key, policy) {
     const prev = cache.get(key)
@@ -558,17 +587,100 @@ export function analyzeProject(files, file, lists = [], cache = new Map(), confi
   }
   const policy = Object.hasOwn(files, ROOT_POLICY) ? parsed(ROOT_POLICY) : undefined
   // Une modification des déclarations invalide la portée de tous les fichiers dépendants.
-  const programs = Object.keys(files)
+  return Object.keys(files)
     .filter((key) => key !== ROOT_POLICY)
     .map((key) => parsed(key, policy))
-  return file === null ? link(programs[0], programs, true) : link(cache.get(file), programs)
 }
 
-export function analyzePolicy(files, lists, cache, configs) {
-  return analyzeProject(files, null, lists, cache, configs)
+export function analyzeProject(
+  files,
+  file,
+  lists = [],
+  cache = new Map(),
+  configs = defaultConfigs,
+  ruleset,
+) {
+  let programs = parsedPrograms(files, lists, cache, configs)
+  const entry = cache.get(file ?? ruleset?.members[0]) ?? programs[0]
+  if (!ruleset || file === ROOT_POLICY) return link(entry, programs, file === null)
+
+  // La première passe résout l'arbre, même si des noms sont encore inconnus.
+  // Ne jamais réutiliser les portées d'un groupe dans un autre ou en mode individuel.
+  const scopes = rulesetScopes(link(entry, programs, true, ruleset))
+  programs = programs.map((p) => {
+    const bindings = scopes.get(p.file)
+    if (!bindings) return p
+    const tree = parse(p.source, lists, p.file, p.globals, configs, bindings)
+    return { ...tree, raw: p.raw, policy: p.policy }
+  })
+  const selected = programs.find((p) => p.file === entry.file)
+  return link(selected, programs, file === null, ruleset)
 }
 
-function link(entry, programs, allRules = false) {
+export function analyzePolicy(files, lists, cache, configs, ruleset) {
+  return analyzeProject(files, null, lists, cache, configs, ruleset)
+}
+
+// Conserver le catalogue complet pour les CALL et INCLUDE explicites, sans lancer
+// ni valider les autres Rulesets lors de la simulation des racines autonomes.
+export function analyzeStandalone(files, roots, lists = [], cache = new Map(), configs = defaultConfigs) {
+  const programs = parsedPrograms(files, lists, cache, configs)
+  const members = [...new Set(roots.map((row) => row.file))]
+  return link(cache.get(members[0]) ?? programs[0], programs, true, undefined, members)
+}
+
+function rulesetScopes(layout) {
+  const scopes = new Map()
+  const declared = new Map()
+  const visited = new Set()
+  const called = new Set()
+  const { includes, resolveRoutine } = layout
+  // Un CALL peut modifier les variables déjà visibles mais garde ses propres déclarations locales.
+  function calls(program, node, depth) {
+    if (node.kind === 'CALL' && node.x.kind === 'literal') {
+      const target = resolveRoutine(node.x.value, program, true)
+      if (target.node) visit(target.program, target.node, false, depth + 1)
+    } else if (node.kind === 'if') {
+      for (const n of [...node.yes, ...node.no]) calls(program, n, depth)
+    } else if (node.kind === 'loop') {
+      for (const n of node.body) calls(program, n, depth)
+    }
+  }
+  function visit(program, routine, publish, depth) {
+    const key = routine || program
+    if (depth > 40 || visited.has(key) || (!publish && called.has(key))) return
+    if (publish) visited.add(key)
+    else called.add(key)
+    if (!scopes.has(program.file))
+      scopes.set(program.file, { initial: [...declared.values()], ranges: [], exported: new Set() })
+    const bindings = scopes.get(program.file)
+    const mark = (from) => bindings.ranges.push({ from, variables: [...declared.values()] })
+    if (routine) mark(routine.t.from)
+    for (const node of routine?.body ?? program.roots) {
+      if (node.kind === 'routine') {
+        if (!includes.localChildren.has(node)) visit(program, node, publish, depth + 1)
+        mark(node.close + 1)
+      } else if (publish && node.kind === 'declare') {
+        const { name, type, t } = node
+        if (!declared.has(name))
+          declared.set(name, { name, type, file: program.file, line: program.line(t.from) })
+        bindings.exported.add(t.from)
+      } else calls(program, node, depth)
+    }
+    // Les INCLUDE sont différés jusqu'à la fin du corps, même dans une branche.
+    for (const n of program.invocations) {
+      if (n.kind !== 'INCLUDE' || n.owner !== (routine?.name ?? '')) continue
+      const child = includes.targets.get(n)
+      if (child?.node)
+        visit(child.program, child.node.kind === 'routine' ? child.node : null, publish, depth + 1)
+    }
+  }
+  for (const root of layout.rootPrograms) visit(root, null, true, 0)
+  for (const scope of scopes.values()) scope.ranges.sort((a, b) => a.from - b.from)
+  return scopes
+}
+
+function link(entry, programs, allRules = false, ruleset, members = ruleset?.members) {
   const routines = new Map()
   function register(program, node) {
     if (node.kind !== 'routine') return
@@ -579,7 +691,7 @@ function link(entry, programs, allRules = false) {
     for (const node of p.roots) register(p, node)
   }
 
-  function resolveRoutine(name, caller) {
+  function resolveRoutine(name, caller, allowInvalid = false) {
     const matches = routines.get(name)
     if (!matches)
       return { message: 'Routine « ' + name + ' » introuvable dans le projet.', severity: 'warning' }
@@ -591,7 +703,7 @@ function link(entry, programs, allRules = false) {
         severity: 'error',
       }
     const target = local || matches[0]
-    if (!local && !target.program.valid) {
+    if (!allowInvalid && !local && !target.program.valid) {
       const problem = target.program.issues.find((i) => i.severity === 'error')
       return {
         message: target.program.file + ' · ligne ' + problem.line + ' · ' + problem.message,
@@ -601,13 +713,17 @@ function link(entry, programs, allRules = false) {
     return target
   }
 
-  const issues = [
-    ...(entry.policy?.issues || []).map((issue) => ({ ...issue, file: ROOT_POLICY })),
-    ...entry.issues,
-  ]
-  const includes = linkIncludes(entry, programs, routines, issues, allRules)
-  for (const caller of allRules ? programs : [entry]) {
-    if (caller !== entry) for (const issue of caller.issues) issues.push({ ...issue, file: caller.file })
+  const issues = (entry.policy?.issues || []).map((issue) => ({ ...issue, file: ROOT_POLICY }))
+  const scope = allRules && members && new Set(members)
+  const includes = linkIncludes(entry, programs, routines, issues, allRules, scope)
+  const roots = new Map(includes.roots.map((row) => [row.file, row.target.program]))
+  const rootPrograms = members
+    ? members.map((name) => roots.get(name)).filter(Boolean)
+    : allRules
+      ? [...roots.values()]
+      : undefined
+  for (const caller of !allRules ? [entry] : members ? rootPrograms : programs) {
+    for (const issue of caller.issues) issues.push(caller === entry ? issue : { ...issue, file: caller.file })
     for (const { x, t, kind } of caller.invocations) {
       if (kind !== 'CALL') continue
       if (x.kind !== 'literal' || x.type !== 'STRING') continue
@@ -638,6 +754,7 @@ function link(entry, programs, allRules = false) {
     resolveRoutine,
     routineRefs,
     includes,
-    rootPrograms: allRules ? [...new Set(includes.roots.map((r) => r.target.program))] : undefined,
+    rootPrograms,
+    ruleset,
   }
 }

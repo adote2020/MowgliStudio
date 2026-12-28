@@ -15,6 +15,34 @@ function run(src, overrides = {}) {
   return simulate(p, { ...defaults, ...overrides })
 }
 const vals = (r) => Object.fromEntries(r.vars.map((x) => [x.name, x.value]))
+test('Groupes AD · noms simples, domaines et noms distinctifs sur plusieurs lignes', () => {
+  const src = 'VECTOR<STRING> groupes = MWG.UserGroups()'
+  const dn = 'CN=Accès Web,OU=Groupes,DC=exemple,DC=fr'
+  const groups = ' Employés, IT ,\r\n\n ENTREPRISE\\Direction générale \n' + dn
+  assert.deepEqual(JSON.parse(vals(run(src, { groups })).groupes), [
+    'Employés',
+    'IT',
+    'ENTREPRISE\\Direction générale',
+    dn,
+  ])
+  assert.equal(vals(run(src, { groups: ' ,\n ' })).groupes, '[]')
+})
+test('SetUserGroups remplace le vecteur sans modifier la lecture précédente et accepte un vecteur vide', () => {
+  const result = run(
+    'VECTOR<STRING> avant = MWG.UserGroups()\n' +
+      'VECTOR<STRING> nouveaux = "Support", "Accès Web"\n' +
+      'MWG.SetUserGroups(nouveaux)\n' +
+      'VECTOR<STRING> apres = MWG.UserGroups()\n' +
+      'VECTOR<STRING> vide\nMWG.SetUserGroups(vide)\n' +
+      'BOOLEAN aucun = IsEmpty(MWG.UserGroups())',
+    { groups: 'IT' },
+  )
+  assert.equal(result.decision, 'neutral', result.reason)
+  assert.equal(vals(result).avant, '["IT"]')
+  assert.equal(vals(result).apres, '["Support","Accès Web"]')
+  assert.equal(vals(result).aucun, 'TRUE')
+  assert.ok(analyze('MWG.SetUserGroups("IT")').issues.some((issue) => issue.severity === 'error'))
+})
 test('1 010 signatures du catalogue, types et arité', () => {
   const catalog = signatures.filter((s) => !s.builtin)
   assert.equal(catalog.length, 1010)
@@ -110,6 +138,13 @@ test('EmbeddedObject et contexte HTTP', () => {
   assert.equal(run(s, { trigger: 'EmbeddedObject', initial: 'Web.Response' }).reason, 'text/html')
   assert.equal(run(s).decision, 'neutral')
   assert.equal(run('STRING a=MWG.Url.Path', { method: 'CONNECT' }).decision, 'unknown')
+})
+test('Un ancien brouillon JSON invalide ne bloque pas la simulation locale', () => {
+  for (const fixtures of ['{', 'null', '[]']) {
+    const r = run('MWG.Allow("ok")', { fixtures })
+    assert.equal(r.decision, 'allowed')
+    assert.ok(r.logs.some((log) => log.type === 'warn' && log.message.includes('JSON invalide')))
+  }
 })
 test('données SSE manquantes, forcées, incorrectes', () => {
   const s =

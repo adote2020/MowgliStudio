@@ -19,11 +19,14 @@ export const help = {
   DEBUG:
     'Extension locale de Mowgli Studio. Affiche une valeur dans la console avec ToString. À retirer avant déploiement.',
   'MWG.Url': 'URL de la transaction en cours.',
-  'MWG.Category':
-    'Catégorie de l’URL. Méthode montrée dans les exemples Skyhigh de Contains et ToString. En simulation, renseignez « Catégorie URL simulée ».',
+  'MWG.Category': 'En simulation, MWG.Url().Category() renvoie la première catégorie sélectionnée.',
+  'MWG.UrlCategories':
+    'Catégories de l’URL cible dans l’ordre de sélection. La forme sans argument est un raccourci de Studio.',
   'MWG.Host': 'Nom d’hôte de l’URL, sans le port.',
   'MWG.CommandName': 'Commande de la requête, par exemple GET ou CONNECT.',
   'MWG.Username': 'Identifiant de l’utilisateur courant.',
+  'MWG.UserGroups': 'Renvoie les groupes AD de l’utilisateur pour la transaction en cours.',
+  'MWG.SetUserGroups': 'Remplace les groupes de l’utilisateur jusqu’à la fin de la simulation.',
   'MWG.ClientIP': 'Adresse IP du client.',
   'MWG.Request': 'Accès à la requête HTTP.',
   'MWG.Response': 'Accès à la réponse HTTP.',
@@ -78,6 +81,7 @@ export const split = (s) => (s ? s.split(/,(?![^<>]*>)/) : [])
 const studio = `DEBUG T VOID
 MWG.Exit  VOID
 MWG.Category MWG.URL MWG.UrlCategory
+MWG.UrlCategories  VECTOR<MWG.UrlCategory>
 MWG.GetMapByNameExists STRING BOOLEAN
 MWG.SmartMatchListByName STRING MWG.SmartMatchList
 MWG.SmartMatchListByNameExists STRING BOOLEAN`

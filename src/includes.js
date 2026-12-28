@@ -1,5 +1,5 @@
 // Les liens sont recalculés à chaque édition sans modifier les arbres mis en cache.
-export function linkIncludes(entry, programs, routines, issues, allRules) {
+export function linkIncludes(entry, programs, routines, issues, allRules, scope) {
   const aliases = new Map(),
     files = new Map(),
     edges = new Map()
@@ -102,6 +102,7 @@ export function linkIncludes(entry, programs, routines, issues, allRules) {
   }
   const active = files.get(entry)
   for (const group of allRules ? files.values() : active ? [active] : []) {
+    if (scope && !scope.has(group.file.program.file)) continue
     check(group.file)
     for (const target of group.declared.values()) check(target)
   }

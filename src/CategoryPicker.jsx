@@ -18,17 +18,16 @@ function CategoryCheck({ items, selected, toggle, label }) {
   )
 }
 
-export function CategoryPicker({ content, onChange }) {
+export function CategoryPicker({ values, onChange, simulation = false }) {
   const [query, setQuery] = useState('')
   const [expanded, setExpanded] = useState([])
-  const values = content ? content.split('\n') : []
   const selected = new Set(values)
   const legacy = [...selected].filter((value) => !urlCategories.has(value))
   const groups = filterCategories(query)
   const visible = groups.flatMap(([, items]) => items)
   const filtering = !!query.trim()
   function toggle(items, checked) {
-    onChange(toggleCategories(values, items, checked).join('\n'))
+    onChange(toggleCategories(values, items, checked))
   }
   function selection(group, items, old = false) {
     const chosen = items.filter((item) => selected.has(item))
@@ -36,7 +35,9 @@ export function CategoryPicker({ content, onChange }) {
     return (
       <div key={group} className="chosenGroup">
         <b className={old ? 'warn' : ''}>{group}</b>
-        {old && <small>Ces anciennes valeurs sont conservées tant que vous ne les retirez pas.</small>}
+        {old && !simulation && (
+          <small>Ces anciennes valeurs sont conservées tant que vous ne les retirez pas.</small>
+        )}
         {chosen.map((item) => (
           <button
             key={item}
@@ -54,10 +55,11 @@ export function CategoryPicker({ content, onChange }) {
   return (
     <section className="categoryPicker" aria-label="Catalogue des catégories URL">
       <div className="categoryToolbar">
-        <b>Catégories URL</b>
+        <b>{simulation ? 'Catalogue Skyhigh' : 'Catégories URL'}</b>
         <span className="input">
           <Search size={14} />
           <input
+            autoFocus={simulation}
             type="search"
             aria-label="Rechercher un groupe ou une catégorie"
             placeholder="Rechercher un groupe ou une catégorie…"
@@ -125,7 +127,7 @@ export function CategoryPicker({ content, onChange }) {
               Sélection · {selected.size - legacy.length} / {urlCategories.size}
             </span>
             {selected.size > 0 && (
-              <button className="textBtn" type="button" onClick={() => onChange('')}>
+              <button className="textBtn" type="button" onClick={() => onChange([])}>
                 Tout retirer
               </button>
             )}

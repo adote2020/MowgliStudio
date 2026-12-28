@@ -1,4 +1,6 @@
 import { address, inRange, regexMatches, smartMatch, lookups, resolveList, listValue } from './lists.js'
+import { simulatedCategories } from './urlCategories.js'
+import { isEnabled, skippedRuleset } from './ruleSettings.js'
 
 // Ces procédures enregistrent l’activation demandée sans effectuer de traitement distant.
 const activations = new Set([
@@ -68,10 +70,13 @@ function readFixtures(text, trace) {
   try {
     fixtures = JSON.parse(text?.trim() || '{}')
   } catch {
-    throw Error('Données SSE simulées au format JSON invalide.')
+    fixtures = null
   }
-  if (!fixtures || Array.isArray(fixtures) || typeof fixtures !== 'object')
-    throw Error('Objet JSON attendu pour les données SSE.')
+  // Un ancien brouillon ne peut plus être corrigé depuis le panneau de simulation.
+  if (!fixtures || Array.isArray(fixtures) || typeof fixtures !== 'object') {
+    trace('Valeurs de test du projet ignorées · objet JSON invalide.', undefined, 'warn')
+    fixtures = {}
+  }
   function compatible(v, t) {
     if (t.startsWith('VECTOR<'))
       return Array.isArray(v) && v.every((item) => compatible(item, t.slice(7, -1)))
@@ -85,9 +90,7 @@ function readFixtures(text, trace) {
       const values = fixtures[name]
       if (!values || typeof values !== 'object' || !Object.hasOwn(values, id)) {
         if (fallback) return fallback()
-        throw Error(
-          name + ' · indiquez une valeur de test JSON pour « ' + id + ' » dans Groupes et données SSE.',
-        )
+        throw Error(name + ' · aucun résultat de test disponible pour « ' + id + ' » dans ce projet.')
       }
       args = [id]
     }
@@ -120,6 +123,13 @@ function localAPI(c, stop, trace) {
   }
   if (!['http:', 'https:'].includes(url.protocol)) throw Error('Protocole HTTP ou HTTPS attendu.')
   const basic = ['CONNECT', 'CERTVERIFY'].includes(c.method)
+  const categories = simulatedCategories(c)
+  // Un nom distinctif AD occupe une ligne entière, virgules comprises.
+  let userGroups = (c.groups ?? '')
+    .split(/[\r\n]+/)
+    .flatMap((line) => (/^\s*CN\s*=/i.test(line) ? [line] : line.split(',')))
+    .map((group) => group.trim())
+    .filter(Boolean)
   const request = { headers: headers(c.headers), status: 0 }
   const response = { headers: headers(c.responseHeaders), status: Number(c.status) }
   if (!request.headers.has('host')) request.headers.set('host', [url.host])
@@ -150,15 +160,15 @@ function localAPI(c, stop, trace) {
     'MWG.UrlCategories': (_, target) => {
       if (target !== undefined && new URL(target).href !== url.href)
         throw Error('Catégories indisponibles pour une autre URL que l’URL cible.')
-      const category = c.urlCategory?.trim()
-      if (!category) throw Error('Renseignez « Catégorie URL simulée » dans le simulateur.')
-      return [category]
+      if (!categories.length && !c.urlCategories)
+        throw Error('Renseignez « Catégories URL simulées » dans le simulateur.')
+      return [...categories]
     },
     'MWG.Category': (u) => {
       if (u !== url) throw Error('Catégorie indisponible pour une autre URL que l’URL cible.')
-      const category = c.urlCategory?.trim()
-      if (!category) throw Error('Renseignez « Catégorie URL simulée » dans le simulateur.')
-      return category
+      if (!categories.length)
+        throw Error('Catégorie URL simulée absente. Sélectionnez au moins une catégorie dans le simulateur.')
+      return categories[0]
     },
     'MWG.Host': (u) => u.hostname,
     'MWG.Protocol': (u) => u.protocol.slice(0, -1),
@@ -174,11 +184,11 @@ function localAPI(c, stop, trace) {
     'MWG.HostIsSubdomainOfAny': (u, v) => v.some((d) => u.hostname.endsWith('.' + lower(d))),
     'MWG.Username': () => c.user,
     'MWG.IsAuthenticated': () => !!c.user,
-    'MWG.UserGroups': () =>
-      c.groups
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean),
+    'MWG.UserGroups': () => [...userGroups],
+    'MWG.SetUserGroups': (groups) => {
+      userGroups = [...groups]
+      trace('Groupes utilisateurs → ' + quoted(userGroups))
+    },
     'MWG.ClientIP': () => address(c.ip).toString(),
     'Net.ToIP': (a) => address(a).toString(),
     'Net.ToIPAddress': (a) => address(a).toString(),
@@ -342,9 +352,10 @@ export function simulate(program, ctx) {
     decision = 'neutral',
     reason = 'Aucune décision explicite',
     visited = 0
-  const { resolveRoutine, includes } = program
+  const { resolveRoutine, includes, ruleset } = program
   let pending = []
   const globalNames = new Set(program.globals.map((s) => s.name))
+  const shared = new Set(globalNames)
   let routines = new Map(),
     vars = new Map()
   const frames = [],
@@ -409,7 +420,11 @@ export function simulate(program, ctx) {
     if (kind === 'literal') return node.value
     if (kind === 'setting') return new Setting(node.config.id)
     if (kind === 'var') {
-      if (!env.has(name)) throw Error('Variable « ' + name + ' » non initialisée dans cette routine.')
+      if (!env.has(name))
+        throw Error(
+          'Variable « ' + name + ' » non initialisée' +
+          (ruleset ? ' dans ce Ruleset. Vérifiez les déclencheurs et les règles ignorées.' : ' dans cette routine.'),
+        )
       return env.get(name)
     }
     if (kind === 'list') return listValue(node.list)
@@ -516,12 +531,14 @@ export function simulate(program, ctx) {
     return v
   }
   function save(n, value) {
+    if (n.kind === 'declare' && program.bindings?.exported.has(n.t.from)) shared.add(n.name)
     if (n.sorted && Array.isArray(value)) value = sortVector([...value], true)
     const str = display(value) ?? 'invalide'
     if (str.length > 100000) throw Error('Valeur trop volumineuse.')
     env.set(n.name, value)
     const info = { name: n.name, type: n.type, value: shorten(str) }
     if (globalNames.has(n.name)) info.global = true
+    else if (shared.has(n.name)) info.ruleset = true
     vars.set(n.name, info)
     current = program.line(n.t.from)
     snapshot(n.name + ' = ' + quoted(value), { changed: n.name })
@@ -538,8 +555,9 @@ export function simulate(program, ctx) {
     if (target.message) throw Error(target.message)
     if (child && !target.program.valid) throw Error('Règle enfant invalide · ' + target.program.file)
     const title = n.kind + ' "' + name + '"'
-    if (child && !matchesTrigger(target.node)) {
-      const skipped = title + ' · ignoré pour ' + ctx.trigger
+    if (!isEnabled(target.node) || (child && !matchesTrigger(target.node))) {
+      const skipped =
+        title + (isEnabled(target.node) ? ' · ignoré pour ' + ctx.trigger : ' · règle désactivée')
       trace(skipped, snapshot(skipped))
       return
     }
@@ -555,7 +573,7 @@ export function simulate(program, ctx) {
       routines = new Map()
     }
     // CALL et INCLUDE partagent les globales et respectent la portée lexicale du fichier.
-    for (const key of external ? globalNames : target.node.visible) {
+    for (const key of external ? shared : target.node.visible) {
       if (!caller.env.has(key)) continue
       env.set(key, caller.env.get(key))
       vars.set(key, caller.vars.get(key))
@@ -620,6 +638,9 @@ export function simulate(program, ctx) {
     }
     // Une exception ou une décision terminale conserve le contexte exact de l’arrêt.
     for (const k of parent.keys()) parent.set(k, env.get(k))
+    if (ruleset) {
+      for (const k of shared) if (env.has(k)) parent.set(k, env.get(k))
+    }
     env = parent
     return result
   }
@@ -630,7 +651,16 @@ export function simulate(program, ctx) {
       switch (n.kind) {
         case 'routine':
           routines.set(n.name, n)
-          if (!includes.localChildren.has(n) && matchesTrigger(n)) result = runRoutine(n)
+          if (!includes.localChildren.has(n)) {
+            if (!isEnabled(n)) {
+              const skipped = 'Routine ' + n.name + ' · désactivée'
+              trace(skipped, snapshot(skipped))
+            } else if (matchesTrigger(n)) result = runRoutine(n)
+            else if (ruleset) {
+              const skipped = 'Routine ' + n.name + ' · ignorée pour ' + ctx.trigger
+              trace(skipped, snapshot(skipped))
+            }
+          }
           break
         case 'INCLUDE':
           pending.push(n)
@@ -699,6 +729,12 @@ export function simulate(program, ctx) {
     }
   }
   try {
+    if (ruleset) {
+      const title = 'Ruleset ' + ruleset.name
+      const skip = skippedRuleset(program, ctx.trigger)
+      if (skip) stop('neutral', title + ' · ' + skip)
+      trace(title, snapshot(title))
+    }
     if (!program.valid) throw Error('Corrigez les erreurs avant la simulation.')
     api = localAPI(ctx, stop, trace)
     fixture = readFixtures(ctx.fixtures, trace)
@@ -715,12 +751,12 @@ export function simulate(program, ctx) {
     const roots = program.rootPrograms || [program]
     for (const root of roots) {
       if (root !== program) {
-        // Chaque fichier garde ses variables locales. La transaction et la Root Policy restent communes.
+        // Seules les déclarations réellement exécutées passent à la règle suivante.
         program = root
         current = 0
         routines = new Map()
-        env = new Map([...env].filter(([key]) => globalNames.has(key)))
-        vars = new Map([...vars].filter(([key]) => globalNames.has(key)))
+        env = new Map([...env].filter(([key]) => shared.has(key)))
+        vars = new Map([...vars].filter(([key]) => shared.has(key)))
       }
       const result = runScope(root.roots)
       if (result?.kind === 'END' && result.target !== 1) break
@@ -730,7 +766,9 @@ export function simulate(program, ctx) {
       roots.length &&
       roots.every((p) => p.roots.length && p.roots.every((n) => n.kind === 'routine'))
     )
-      reason = 'Aucune routine pour ' + ctx.trigger
+      reason = roots.every((p) => p.roots.every((n) => !isEnabled(n) || includes.localChildren.has(n)))
+        ? 'Toutes les règles sont désactivées'
+        : 'Aucune routine pour ' + ctx.trigger
   } catch (e) {
     if (e !== done) {
       decision = 'unknown'
@@ -742,7 +780,7 @@ export function simulate(program, ctx) {
     lastRoutine &&
     program.file === lastRoutine.file &&
     current === lastRoutine.line &&
-    env.size === globalNames.size
+    env.size === shared.size
   if (decision === 'neutral' && atRoutineEnd && lastRoutine.vars) {
     history.push(lastRoutine)
     omitted--

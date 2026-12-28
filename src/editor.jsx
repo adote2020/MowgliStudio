@@ -15,7 +15,7 @@ import { tags } from '@lezer/highlight'
 import { setDiagnostics } from '@codemirror/lint'
 import { autocompletion, snippetCompletion, acceptCompletion } from '@codemirror/autocomplete'
 import { keywords, types, index, signatures, triggers, help, match } from './catalog.js'
-import { analyze, lex, ROOT_POLICY, attributeNames } from './language.js'
+import { analyze, lex, ROOT_POLICY, attributeNames, rulesetVariables } from './language.js'
 
 const language = StreamLanguage.define({
   startState: () => ({ prev: '', depth: 0, header: false }),
@@ -132,7 +132,8 @@ function complete(context) {
   const projectState = context.state.facet(project).current
   const globals = projectState.policy?.globals || []
   const { configs } = projectState
-  const parsed = analyze(before, lists, globals, configs)
+  const shared = rulesetVariables(projectState, context.pos)
+  const parsed = analyze(before, lists, globals, configs, projectState.bindings)
   if (parsed.attributeHints) {
     const values = { enabled: 'true', displayName: 'Nom', prerun: 'false' }
     const hasValue = /^\s*=/.test(
@@ -155,7 +156,11 @@ function complete(context) {
       info: 'Configuration · ' + (c.description || c.id),
       boost: expected ? 45 : 0,
     }))
-  const vars = [...globals, ...parsed.symbols.filter((a) => a.kind === 'declare')]
+  const vars = [
+    ...globals,
+    ...shared,
+    ...parsed.symbols.filter((a) => a.kind === 'declare' && !shared.some((s) => s.name === a.name)),
+  ]
   const dot = last.text.lastIndexOf('.'),
     prefix = last.text.slice(0, dot)
   let from = last.from,
@@ -197,7 +202,7 @@ function complete(context) {
       ...vars.map((s) => ({
         label: s.name,
         type: 'variable',
-        detail: globals.includes(s) ? s.type + ' · Root Policy' : s.type,
+        detail: globals.includes(s) ? s.type + ' · Root Policy' : s.file ? s.type + ' · Ruleset · ' + s.file : s.type,
         boost: 15,
       })),
       ...keywords
@@ -276,6 +281,12 @@ const info = hoverTooltip(
           '\nGlobale · Root Policy · ligne ' +
           (p.policy || p).line(global.t.from),
       )
+    const shared = rulesetVariables(p, pos).find((s) => s.name === token?.v)
+    if (shared)
+      return tooltip(
+        token.from,
+        shared.type + ' ' + shared.name + '\nRuleset · ' + shared.file + ' · ligne ' + shared.line,
+      )
     const resource = lists.find((l) => listIDs(l).includes(token?.v))
     if (resource)
       return tooltip(
@@ -309,6 +320,7 @@ const parameters = showTooltip.compute(['doc', 'selection'], (state) => {
       state.facet(resources),
       state.facet(project).current.policy?.globals,
       state.facet(project).current.configs,
+      state.facet(project).current.bindings,
     )
     const call = probe.calls.at(-1)
     if (call) list = index.get(call.name)

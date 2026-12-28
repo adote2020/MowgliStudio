@@ -93,6 +93,7 @@ export function Debugger({ result, index, select, simulate }) {
                 <small>
                   {v.type}
                   {v.global && <span className="globalTag">Globale</span>}
+                  {v.ruleset && <span className="globalTag">Ruleset</span>}
                 </small>
                 <code>{v.type === 'STRING' ? JSON.stringify(v.value) : v.value}</code>
               </div>

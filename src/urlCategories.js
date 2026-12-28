@@ -133,6 +133,16 @@ export const categoryGroups = [
 
 export const urlCategories = new Set(categoryGroups.flatMap(([, items]) => items))
 
+// Les projets antérieurs à la sélection multiple ne stockent que urlCategory.
+export function simulatedCategories(ctx) {
+  const values = ctx.urlCategories ?? [ctx.urlCategory || '']
+  return [...new Set(values.map((value) => value.trim()).filter(Boolean))]
+}
+
+export function withCategories(ctx, values) {
+  return { ...ctx, urlCategories: values, urlCategory: values[0] ?? '' }
+}
+
 export function filterCategories(query) {
   const search = query.trim().toLowerCase()
   if (!search) return categoryGroups

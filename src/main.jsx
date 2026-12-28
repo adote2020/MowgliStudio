@@ -14,6 +14,7 @@ import {
   ChevronRight,
   GripVertical,
   FilePlus2,
+  Pencil,
   FolderOpen,
   FolderClosed,
   X,
@@ -47,10 +48,20 @@ import {
   Globe2,
   SlidersHorizontal,
 } from 'lucide-react'
-import { Modal, Icon, Select, Simulator, Generator, Library, decisions } from './panels.jsx'
+import {
+  Modal,
+  Icon,
+  Select,
+  Simulator,
+  Generator,
+  Library,
+  decisions,
+  categoryDialog,
+  SimulationCategories,
+} from './panels.jsx'
 import { CodeEditor } from './editor.jsx'
 import { examples, defaults } from './samples.js'
-import { analyzeProject, analyzePolicy, ROOT_POLICY } from './language.js'
+import { analyzeProject, analyzePolicy, analyzeStandalone, ROOT_POLICY } from './language.js'
 import { simulate } from './runtime.js'
 import { Debugger } from './Debugger.jsx'
 import { ListManager } from './ListManager.jsx'
@@ -61,6 +72,18 @@ import { ProjectTransfer } from './ProjectTransfer.jsx'
 import { ChildRuleForm, childTitle } from './ChildRuleForm.jsx'
 import { upgradeLists } from './lists.js'
 import { moveRule } from './ruleMove.js'
+import {
+  RuleCheck,
+  RuleCriteria,
+  MemberForm,
+  memberTitle,
+  standaloneTitle,
+  RulesetForm,
+  Rulesets,
+  rulesetTitle,
+  editRulesetTitle,
+} from './Rulesets.jsx'
+import { headerChanges, ruleTree, skippedRuleset, updateMembership } from './ruleSettings.js'
 import './style.css'
 import './lists.css'
 
@@ -84,7 +107,8 @@ function execute(p, ctx, files) {
       .replace('.', ','),
     time: clock(),
     files,
-    entry: p.rootPrograms ? 'Toutes les règles' : p.file,
+    entry: p.ruleset ? 'Ruleset · ' + p.ruleset.name : p.rootPrograms ? standaloneTitle : p.file,
+    skipped: skippedRuleset(p, ctx.trigger),
     ctx,
   }
 }
@@ -98,7 +122,7 @@ function Logo() {
     </svg>
   )
 }
-function RuleBranch({ row, selected, select, context, drag, nested = false }) {
+function RuleBranch({ row, selected, select, context, drag, change, nested = false }) {
   const [expanded, setExpanded] = useState(true)
   const { file, name, line, children, missing, reference } = row
   const label = missing || row.showName ? name : file
@@ -107,7 +131,7 @@ function RuleBranch({ row, selected, select, context, drag, nested = false }) {
     : (nested ? 'Règle enfant · ' : '') + file + ' · ligne ' + line + (name ? ' · ' + name : '')
   return (
     <div className="ruleBranch">
-      <div className="ruleRow" {...drag.dropZone(row, setExpanded)}>
+      <div className="ruleRow" {...drag?.dropZone(row, setExpanded)}>
         {children.length > 0 && (
           <button
             className="ruleToggle"
@@ -118,15 +142,16 @@ function RuleBranch({ row, selected, select, context, drag, nested = false }) {
             {expanded ? <ChevronDown /> : <ChevronRight />}
           </button>
         )}
+        {!missing && <RuleCheck row={row} label={label} change={change} />}
         <button
           title={
-            missing
+            missing || !drag
               ? title
               : title + '\nGlisser sur une règle pour l’inclure, ou entre deux règles pour les réordonner.'
           }
-          draggable={!missing}
-          onDragStart={(e) => drag.start(e, row)}
-          onDragEnd={drag.end}
+          draggable={!!drag && !missing}
+          onDragStart={(e) => drag?.start(e, row)}
+          onDragEnd={drag?.end}
           aria-haspopup={missing ? undefined : 'menu'}
           onContextMenu={missing ? undefined : (e) => context(e, row, setExpanded)}
           className={'file ' + (!missing && selected(row) ? 'chosen ' : '') + (missing ? 'error' : '')}
@@ -134,7 +159,7 @@ function RuleBranch({ row, selected, select, context, drag, nested = false }) {
         >
           {missing ? <TriangleAlert /> : reference ? <ArrowRight /> : <FileCode2 />}
           <span>{label}</span>
-          {!missing && <GripVertical className="grip" aria-hidden="true" />}
+          {!missing && drag && <GripVertical className="grip" aria-hidden="true" />}
         </button>
       </div>
       {expanded && children.length > 0 && (
@@ -146,6 +171,7 @@ function RuleBranch({ row, selected, select, context, drag, nested = false }) {
               selected={selected}
               select={select}
               context={context}
+              change={change}
               drag={drag}
               nested
             />
@@ -190,6 +216,9 @@ function Workspace({ existing, importedName, replace }) {
   const isRoot = file === ROOT_POLICY
   const rules = Object.keys(files).filter((name) => name !== ROOT_POLICY)
   const [ctx, setCtx] = useState(existing?.ctx || defaults)
+  const [groups, setGroups] = useState(existing?.rulesets ?? [])
+  const [editingGroup, setEditingGroup] = useState(null)
+  const [scope, setScope] = useState(null)
   const [lists, setLists] = useState(() => upgradeLists(existing?.lists || []))
   const [incoming, setIncoming] = useState(null)
   const [configs, setConfigs] = useState(existing?.configs ?? defaultConfigs)
@@ -205,7 +234,7 @@ function Workspace({ existing, importedName, replace }) {
     [focus, focusMode] = useState(false)
   const [open, expand] = useState(true),
     [outline, showOutline] = useState(true)
-  const [child, setChild] = useState(null)
+  const [target, setTarget] = useState(null)
   const dragged = useRef(null)
   const [dropHint, hint] = useState(null)
   const lastMove = useRef(null)
@@ -234,11 +263,16 @@ function Workspace({ existing, importedName, replace }) {
     pick = useRef(null),
     pickProject = useRef(null),
     timer = useRef(null)
-  const src = files[file],
-    program = useMemo(
-      () => analyzeProject(files, file, lists, parsed.current, configs),
-      [files, file, lists, configs],
-    )
+  const src = files[file]
+  const { program, activeGroup, standalone, includes } = useMemo(() => {
+    const base = analyzeProject(files, file, lists, parsed.current, configs)
+    const tree = ruleTree(base.includes.roots, groups)
+    const activeGroup = groups.find((group) => group.name === scope) ?? tree.byFile.get(file)
+    const program = activeGroup
+      ? analyzeProject(files, file, lists, parsed.current, configs, activeGroup)
+      : base
+    return { program, activeGroup, standalone: tree.standalone, includes: base.includes }
+  }, [files, file, lists, configs, groups, scope])
   const errors = program.issues.filter((a) => a.severity === 'error').length,
     warnings = program.issues.length - errors
   const [result, setResult] = useState(() => (!existing ? execute(program, ctx, files) : null))
@@ -283,7 +317,9 @@ function Workspace({ existing, importedName, replace }) {
   function output(r) {
     const log = (msg, type, line) => infoLog(msg, type, line, r.time)
     return [
-      log('Validation réussie · ' + r.entry, 'good'),
+      r.skipped
+        ? log('Simulation ignorée · ' + r.entry, 'info')
+        : log('Validation réussie · ' + r.entry, 'good'),
       log('Simulation · ' + ctx.trigger, 'info'),
       ...r.logs.map((l) => ({ ...log(l.message, l.type, l.line), step: l.step, file: l.file })),
       {
@@ -298,7 +334,7 @@ function Workspace({ existing, importedName, replace }) {
     ]
   }
   const latest = useRef({})
-  latest.current = { files, file, tabs, ctx, settings, lists, configs }
+  latest.current = { files, file, tabs, ctx, settings, lists, configs, rulesets: groups }
   function manageLists(id) {
     chooseList(id)
     modal('Listes SSE')
@@ -310,22 +346,23 @@ function Workspace({ existing, importedName, replace }) {
       throw Error('Enregistrement impossible. Vérifiez l’espace de stockage local du navigateur.')
     }
     if (field === 'lists') setLists(next)
+    else if (field === 'rulesets') setGroups(next)
     else setConfigs(next)
     invalidate()
   }
   function persist() {
     try {
       localStorage.setItem(key, JSON.stringify(latest.current))
-      setSaved(true)
+      if (!saved) setSaved(true)
       return true
     } catch {
-      setSaved(false)
+      if (saved) setSaved(false)
       return false
     }
   }
   useEffect(() => {
     persist()
-  }, [files, file, tabs, ctx, settings, lists, configs])
+  }, [files, file, tabs, ctx, settings, lists, configs, groups])
   const toast = (m, move = null) => {
     lastMove.current = move
     notify(m)
@@ -356,14 +393,15 @@ function Workspace({ existing, importedName, replace }) {
     document.querySelector('.tab.current')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   }, [file])
   const close = () => {
-    setChild(null)
+    setTarget(null)
     setIncoming(null)
     modal('')
     toggle('')
   }
-  function activate(name) {
+  function activate(name, group = null) {
     close()
-    if (name !== file) {
+    setScope(group)
+    if (name !== file || group !== scope) {
       setResult(null)
       setMessages([infoLog('Ouverture de ' + name)])
       setPage('Console')
@@ -372,15 +410,62 @@ function Workspace({ existing, importedName, replace }) {
     setTabs((t) => (t.includes(name) ? t : [...t, name]))
     if (screenSmall()) showLeft(false)
   }
-  function selectRule(row) {
-    activate(row.file)
+  function selectRule(row, group) {
+    activate(row.file, group?.name)
     if (row.line > 1 || row.showName || row.missing) showLocation(row.file, row.line)
   }
-  function ruleMenu(e, row, setExpanded) {
+  function ruleMenu(e, item, setExpanded) {
     e.preventDefault()
     const anchor = e.currentTarget.getBoundingClientRect()
-    setChild({ row, setExpanded, x: e.clientX || anchor.left, y: e.clientY || anchor.bottom })
+    setTarget({ ...item, setExpanded, x: e.clientX || anchor.left, y: e.clientY || anchor.bottom })
     toggle('rule')
+  }
+  function createFromMenu() {
+    toggle('')
+    if (target.parentGroup) {
+      const { row, parentGroup } = target
+      const parent = analyzeProject(files, row.file, lists, parsed.current, configs, parentGroup)
+      setTarget({ ...target, programs: new Map(parsed.current).set(row.file, parent) })
+    }
+    modal(target.group ? memberTitle : childTitle)
+  }
+  function changeHeader(row, options) {
+    try {
+      const { changes, raw } = headerChanges(parsed.current, row, options)
+      const current = row.file === file
+      const state = current ? editor.current.state : cache.current.get(row.file)
+      if (state?.doc.toString() === parsed.current.get(row.file).source) {
+        const transaction = state.update({ changes })
+        if (current) {
+          editor.current.dispatch(transaction)
+          return
+        }
+        cache.current.set(row.file, transaction.state)
+      }
+      invalidate()
+      setFiles({ ...files, [row.file]: raw })
+    } catch (error) {
+      toast(error.message)
+    }
+  }
+  function editGroup(group) {
+    setEditingGroup(group)
+    modal(group ? editRulesetTitle : rulesetTitle)
+  }
+  function saveGroup(next, original = editingGroup) {
+    const updated = original
+      ? groups.map((group) => (group === original ? next : group)).filter(Boolean)
+      : [...groups, next]
+    try {
+      commitResources('rulesets', updated)
+      if (original && activeGroup === original) {
+        const stillMember = next && ruleTree(includes.roots, [next]).byFile.get(file)
+        setScope(stillMember?.name ?? null)
+      }
+      close()
+    } catch (error) {
+      toast(error.message)
+    }
   }
   function applyMove(next, undoing = false) {
     if (next === files) return
@@ -430,7 +515,7 @@ function Workspace({ existing, importedName, replace }) {
           e.preventDefault()
           const pos = position(e)
           try {
-            const next = moveRule(files, program.includes, dragged.current, row, pos)
+            const next = moveRule(files, includes, dragged.current, row, pos)
             applyMove(next)
             if (pos === 'inside' || pos === 'root') show(true)
           } catch (error) {
@@ -442,14 +527,22 @@ function Workspace({ existing, importedName, replace }) {
       }
     },
   }
-  function saveChild(plan) {
-    const parent = child.row.file
-    const next = { ...files, [parent]: plan.parentSource, [plan.file]: plan.code }
-    // Persister le parent et son enfant ensemble avant de changer d’onglet.
+  function saveNewRule(plan) {
+    const parent = target.row?.file
+    const next = { ...files, [plan.file]: plan.code }
+    if (parent) next[parent] = plan.parentSource
+    const rulesets = plan.group ? groups.map((g) => (g === target.group ? plan.group : g)) : groups
+    // Enregistrer le fichier et son rattachement ensemble avant de changer d’onglet.
     try {
       localStorage.setItem(
         key,
-        JSON.stringify({ ...latest.current, files: next, file: plan.file, tabs: [...tabs, plan.file] }),
+        JSON.stringify({
+          ...latest.current,
+          files: next,
+          rulesets,
+          file: plan.file,
+          tabs: [...tabs, plan.file],
+        }),
       )
     } catch {
       throw Error('Enregistrement impossible. Vérifiez le stockage local du navigateur.')
@@ -461,11 +554,15 @@ function Workspace({ existing, importedName, replace }) {
       else cache.current.set(parent, transaction.state)
     }
     cache.current.delete(plan.file)
-    child.setExpanded(true)
+    target.setExpanded(true)
+    setGroups(rulesets)
     setFiles(next)
-    activate(plan.file)
+    activate(plan.file, plan.group?.name ?? target.parentGroup?.name)
     requestAnimationFrame(() => {
-      if (latest.current.file === plan.file) go(2, 5)
+      if (latest.current.file !== plan.file) return
+      if (plan.group)
+        document.querySelector('.groupMembers .file.chosen')?.scrollIntoView({ block: 'nearest' })
+      go(2, 5)
     })
   }
   function closeTab(name) {
@@ -503,6 +600,7 @@ function Workspace({ existing, importedName, replace }) {
     if (dialog === 'Nouveau fichier') return create(name)
     const all = Object.fromEntries(Object.entries(files).map(([k, v]) => [k === file ? name : k, v]))
     setFiles(all)
+    setGroups(updateMembership(groups, file, name))
     setTabs(tabs.map((t) => (t === file ? name : t)))
     setFile(name)
     close()
@@ -512,6 +610,7 @@ function Workspace({ existing, importedName, replace }) {
     delete rest[file]
     const next = rules.find((name) => name !== file)
     setFiles(rest)
+    setGroups(updateMembership(groups, file))
     setTabs(tabs.filter((t) => t !== file))
     activate(next)
   }
@@ -612,19 +711,28 @@ function Workspace({ existing, importedName, replace }) {
     return true
   }
   function simulateNow() {
+    if (activeGroup) return simulateAll(activeGroup)
     if (validate()) runSimulation(program)
   }
-  function simulateAll() {
+  function simulateAll(group) {
     close()
-    const policy = analyzePolicy(files, lists, parsed.current, configs)
+    if (group && !group.members.length) return toast('Ajoutez une règle au Ruleset.')
+    if (!group && !standalone.length) return toast('Aucune règle autonome à simuler.')
+    const policy = group
+      ? analyzePolicy(files, lists, parsed.current, configs, group)
+      : analyzeStandalone(files, standalone, lists, parsed.current, configs)
+    if (group && group !== activeGroup) setScope(group.name)
+    if (!group) setScope(null)
     const issue = policy.issues.find((i) => i.severity === 'error')
-    if (issue) {
+    if (issue && !skippedRuleset(policy, ctx.trigger)) {
       setResult(null)
       panel('Problèmes')
       showLocation(issue.file || policy.file, issue.line, true, issue.column)
       toast(issue.message)
       return
     }
+    if (group && group !== activeGroup && !group.members.includes(file)) showLocation(policy.file, 1, false)
+    if (!group && activeGroup) showLocation(policy.file, 1, false)
     runSimulation(policy)
   }
   function runSimulation(target) {
@@ -655,6 +763,7 @@ function Workspace({ existing, importedName, replace }) {
   const menus = {
     Fichier: [
       ['Nouveau fichier', () => requestName(), 'Alt+N'],
+      [rulesetTitle + '…', () => editGroup(null)],
       ['Importer un fichier…', () => pick.current.click()],
       ['Enregistrer', save, 'Ctrl+S'],
       ['Exporter le fichier', download],
@@ -744,6 +853,19 @@ function Workspace({ existing, importedName, replace }) {
   )
   const firstRoutine = currentRoutine || program.symbols.find((s) => s.kind === 'routine')
   const selectedRule = (row) => row.file === file && (!row.multiple || row.name === currentRoutine?.name)
+  function renderRule(row, group) {
+    return (
+      <RuleBranch
+        key={row.file + ':' + (row.showName ? row.name : '')}
+        row={row}
+        selected={(r) => activeGroup === group && selectedRule(r)}
+        select={(r) => selectRule(r, group)}
+        context={(e, row, expand) => ruleMenu(e, { row, parentGroup: group }, expand)}
+        change={changeHeader}
+        drag={group ? null : drag}
+      />
+    )
+  }
   return (
     <div
       className={'app ' + (settings.theme === 'Clair' ? 'light' : '')}
@@ -752,26 +874,41 @@ function Workspace({ existing, importedName, replace }) {
         if (!e.target.closest('.menuWrap')) toggle('')
       }}
     >
-      {menu === 'rule' && child && (
+      {menu === 'rule' && target && (
         <div
           className="menuWrap dropdown ruleMenu"
           role="menu"
-          aria-label="Actions de la règle"
+          aria-label={target.group ? 'Actions du Ruleset' : 'Actions de la règle'}
           style={{
-            left: Math.max(4, Math.min(child.x, window.innerWidth - 246)),
-            top: Math.max(4, Math.min(child.y, window.innerHeight - 54)),
+            left: Math.max(4, Math.min(target.x, window.innerWidth - 246)),
+            top: Math.max(4, Math.min(target.y, window.innerHeight - (target.group ? 86 : 295))),
           }}
         >
+          {target.row && (
+            <RuleCriteria
+              program={parsed.current.get(target.row.file)}
+              row={target.row}
+              change={changeHeader}
+            />
+          )}
           <button
             autoFocus
             role="menuitem"
-            onClick={() => {
-              toggle('')
-              modal(childTitle)
-            }}
+            onClick={createFromMenu}
           >
-            <FilePlus2 size={16} /> {childTitle}…
+            <FilePlus2 size={16} /> {target.group ? 'Créer une règle' : childTitle}…
           </button>
+          {target.group && (
+            <button
+              role="menuitem"
+              onClick={() => {
+                toggle('')
+                editGroup(target.group)
+              }}
+            >
+              <Pencil size={16} /> {editRulesetTitle}…
+            </button>
+          )}
         </div>
       )}
       <input type="file" ref={pick} hidden onChange={load} />
@@ -815,9 +952,17 @@ function Workspace({ existing, importedName, replace }) {
             <CheckCheck />
             <span>Valider</span>
           </button>
-          <button className="primary" title="Simuler (Ctrl+Entrée)" onClick={simulateNow}>
+          <button
+            className="primary"
+            title={
+              activeGroup
+                ? 'Simuler le Ruleset ' + activeGroup.name + ' (Ctrl+Entrée)'
+                : 'Simuler (Ctrl+Entrée)'
+            }
+            onClick={simulateNow}
+          >
             <Play fill="currentColor" />
-            <span>Simuler</span>
+            <span>{activeGroup ? 'Simuler le Ruleset' : 'Simuler'}</span>
           </button>
         </div>
       </header>
@@ -875,21 +1020,31 @@ function Workspace({ existing, importedName, replace }) {
                   onClick={() => expand(!open)}
                 >
                   {open ? <ChevronDown /> : <ChevronRight />}
-                  {open ? <FolderOpen /> : <FolderClosed />}Règles proxy
+                  {open ? <FolderOpen /> : <FolderClosed />}
+                  {standaloneTitle}
                 </button>
-                <Icon icon={Play} title="Simuler toutes les règles" onClick={simulateAll} />
+                <Icon
+                  icon={Play}
+                  title="Simuler les règles autonomes"
+                  disabled={!standalone.length}
+                  onClick={() => simulateAll()}
+                />
               </div>
-              {open &&
-                program.includes.roots.map((row) => (
-                  <RuleBranch
-                    key={row.file + ':' + (row.showName ? row.name : '')}
-                    row={row}
-                    selected={selectedRule}
-                    select={selectRule}
-                    context={ruleMenu}
-                    drag={drag}
-                  />
-                ))}
+              {open && standalone.map((row) => renderRule(row))}
+              <Rulesets
+                groups={groups}
+                roots={includes.roots}
+                edit={editGroup}
+                create={(group, setExpanded) => {
+                  setTarget({ group, setExpanded })
+                  modal(memberTitle)
+                }}
+                context={(e, group, expand) => ruleMenu(e, { group }, expand)}
+                toggle={(group) => saveGroup({ ...group, enabled: !group.enabled }, group)}
+                run={simulateAll}
+                active={activeGroup?.name}
+                render={renderRule}
+              />
             </div>
             <section className="resourceSection">
               <div className="row">
@@ -985,7 +1140,7 @@ function Workspace({ existing, importedName, replace }) {
               </>
             ) : (
               <>
-                Règles proxy
+                {activeGroup ? 'Ruleset · ' + activeGroup.name : standaloneTitle}
                 <ChevronRight />
                 <FileCode2 className="accent" />
                 {file}
@@ -1112,6 +1267,7 @@ function Workspace({ existing, importedName, replace }) {
                           <small>
                             {v.type}
                             {v.global && <span className="globalTag">Globale</span>}
+                            {v.ruleset && <span className="globalTag">Ruleset</span>}
                           </small>
                           <span>{v.value}</span>
                         </div>
@@ -1126,7 +1282,7 @@ function Workspace({ existing, importedName, replace }) {
         </div>
         {!focus && right && (
           <Simulator
-            lists={lists}
+            chooseCategories={() => modal(categoryDialog)}
             ctx={ctx}
             setCtx={(c) => {
               invalidate()
@@ -1192,13 +1348,44 @@ function Workspace({ existing, importedName, replace }) {
         <ProjectTransfer current={latest.current} source={incoming} replace={replace} close={close} />
       )}
       {dialog && dialog !== 'Listes SSE' && dialog !== 'Configuration' && dialog !== projectDialog && (
-        <Modal title={dialog} close={close} wide={['Générer une règle', 'Référence MOWGLI'].includes(dialog)}>
-          {dialog === childTitle ? (
+        <Modal
+          title={dialog}
+          close={close}
+          wide={[
+            'Générer une règle',
+            'Référence MOWGLI',
+            rulesetTitle,
+            editRulesetTitle,
+            memberTitle,
+          ].includes(dialog)}
+        >
+          {dialog === rulesetTitle || dialog === editRulesetTitle ? (
+            <RulesetForm
+              initial={editingGroup}
+              groups={groups}
+              roots={includes.roots}
+              save={saveGroup}
+              close={close}
+            />
+          ) : dialog === categoryDialog ? (
+            <SimulationCategories
+              ctx={ctx}
+              lists={lists}
+              close={close}
+              apply={(next) => {
+                invalidate()
+                setCtx(next)
+                close()
+              }}
+            />
+          ) : dialog === memberTitle ? (
+            <MemberForm group={target.group} programs={parsed.current} save={saveNewRule} close={close} />
+          ) : dialog === childTitle ? (
             <ChildRuleForm
-              programs={parsed.current}
-              row={child.row}
-              active={child.row.file === file ? currentRoutine?.name : undefined}
-              save={saveChild}
+              programs={target.programs ?? parsed.current}
+              row={target.row}
+              active={target.row.file === file ? currentRoutine?.name : undefined}
+              save={saveNewRule}
               close={close}
             />
           ) : dialog === 'Générer une règle' ? (
@@ -1282,16 +1469,16 @@ function Workspace({ existing, importedName, replace }) {
                   ))}
               {dialog === 'À propos' && (
                 <>
-                  <b>Mowgli Studio · 0.11.0</b>
+                  <b>Mowgli Studio · 0.13.5</b>
                   <p>
                     IDE indépendant pour le langage de politique Skyhigh SSE. Les fichiers et les paramètres
                     sont enregistrés dans ce navigateur. Utilisez Fichier → Exporter le projet pour les
                     partager ou les sauvegarder.
                   </p>
                   <p>
-                    La simulation initialise les variables de Root Policy puis exécute le fichier actif pour
-                    un seul déclencheur. CALL exécute une routine immédiatement. INCLUDE lance les règles
-                    enfants en fin de routine. Les services distants et réglages du tenant ne sont pas
+                    La simulation initialise les variables de Root Policy puis exécute le fichier actif ou les
+                    règles du Ruleset dans l’ordre. CALL exécute une routine immédiatement. INCLUDE lance les
+                    règles enfants en fin de routine. Les services distants et réglages du tenant ne sont pas
                     exécutés. Vérifiez vos règles dans un environnement de test Skyhigh avant déploiement.
                   </p>
                   <button className="secondary" onClick={ref}>

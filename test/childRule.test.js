@@ -70,7 +70,7 @@ test('Nom lisible et routine vide utilisable comme parent à son tour', () => {
   const { plan, apply, cache } = project('ROUTINE Redirections ON ANY { END (1) }')
   const result = plan('Règles IA')
   assert.equal(result.file, 'Regles_IA.mwg')
-  assert.match(result.code, /ROUTINE Regles_IA ON ANY \[displayName="Règles IA"\]/)
+  assert.match(result.code, /ROUTINE Regles_IA ON ANY \[enabled="true", displayName="Règles IA"\]/)
   const p = apply(result)
   assert.deepEqual(p.issues, [])
   assert.equal(

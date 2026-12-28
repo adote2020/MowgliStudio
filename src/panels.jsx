@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react'
+import React, { useState } from 'react'
 import {
   X,
   Plus,
@@ -27,7 +27,8 @@ import {
 import { triggers, references, signatures, help } from './catalog.js'
 import { defaults, fields, operations, generate, template, httpMethods } from './samples.js'
 import { analyze } from './language.js'
-import { urlCategories } from './urlCategories.js'
+import { simulatedCategories, urlCategories, withCategories } from './urlCategories.js'
+import { CategoryPicker } from './CategoryPicker.jsx'
 
 export const decisions = {
   allowed: ['Autorisé', ShieldCheck],
@@ -79,17 +80,78 @@ export function Modal({ title, close, children, wide = false }) {
     </div>
   )
 }
-export function Simulator({ ctx, setCtx, result, go, close, run, lists }) {
-  const categories = useMemo(
-    () =>
-      [
-        ...new Set([
-          ...urlCategories,
-          ...lists.filter((l) => l.kind === 'Category').flatMap((l) => l.values),
-        ]),
-      ].sort(),
-    [lists],
+export const categoryDialog = 'Catégories URL simulées'
+
+export function SimulationCategories({ ctx, lists, apply, close }) {
+  const [values, setValues] = useState(() => simulatedCategories(ctx))
+  const [custom, setCustom] = useState('')
+  const label = custom.trim()
+  const historical = new Set(lists.filter((l) => l.kind === 'Category').flatMap((l) => l.values))
+  return (
+    <div className="modalBody simCategories">
+      <CategoryPicker simulation values={values} onChange={setValues} />
+      <div className="simCategoryInfo">
+        <p>
+          <code>MWG.UrlCategories()</code> renvoie les catégories dans l’ordre de sélection.
+        </p>
+        <p>
+          <code>MWG.Url().Category()</code>{' '}
+          {values.length ? (
+            <>
+              renvoie <strong>{values[0]}</strong>.
+            </>
+          ) : (
+            'reste indéterminée si le vecteur est vide.'
+          )}
+        </p>
+      </div>
+      <details>
+        <summary>
+          <ChevronRight />
+          Ajouter un libellé de test
+        </summary>
+        <form
+          className="row"
+          onSubmit={(event) => {
+            event.preventDefault()
+            if (!label || values.includes(label)) return
+            setValues([...values, label])
+            setCustom('')
+          }}
+        >
+          <input
+            aria-label="Libellé de test"
+            list="historicalCategories"
+            value={custom}
+            placeholder="Ex. Social Media"
+            onChange={(event) => setCustom(event.target.value)}
+          />
+          <datalist id="historicalCategories">
+            {[...historical]
+              .filter((value) => !urlCategories.has(value))
+              .map((value) => (
+                <option key={value} value={value} />
+              ))}
+          </datalist>
+          <button className="secondary" disabled={!label || values.includes(label)}>
+            <Plus />
+            Ajouter
+          </button>
+        </form>
+      </details>
+      <div className="actions">
+        <button className="secondary" onClick={close}>
+          Annuler
+        </button>
+        <button className="primary" onClick={() => apply(withCategories(ctx, values))}>
+          Appliquer · {values.length}
+        </button>
+      </div>
+    </div>
   )
+}
+export function Simulator({ ctx, setCtx, result, go, close, run, chooseCategories }) {
+  const categories = simulatedCategories(ctx)
   const set = (key) => (value) => setCtx({ ...ctx, [key]: value })
   const select = (key, opts) => <Select value={ctx[key]} options={opts} onChange={set(key)} />
   const input = (key, I) => (
@@ -117,30 +179,43 @@ export function Simulator({ ctx, setCtx, result, go, close, run, lists }) {
             <label>Déclencheur initial{select('initial', triggers.slice(0, 2))}</label>
           )}
           <label>URL cible{input('url', Globe)}</label>
-          <label>
-            Catégorie URL simulée
-            <span className="input">
+          <div className="simCategoryField">
+            {categoryDialog}
+            <button
+              type="button"
+              className="simCategoryButton"
+              aria-haspopup="dialog"
+              aria-label={categoryDialog + ' · ' + categories.length}
+              title={categories.join('\n') || 'Choisir dans le catalogue Skyhigh'}
+              onClick={chooseCategories}
+            >
               <Tag size={15} />
-              <input
-                spellCheck="false"
-                list="urlCategories"
-                value={ctx.urlCategory ?? ''}
-                onChange={(e) => set('urlCategory')(e.target.value)}
-                placeholder="Ex. General News, Sports"
-              />
-            </span>
-          </label>
-          <datalist id="urlCategories">
-            {categories.map((category) => (
-              <option key={category} value={category} />
-            ))}
-          </datalist>
+              <span>
+                {categories.join(', ') ||
+                  (ctx.urlCategories ? 'Aucune catégorie' : 'Choisir des catégories…')}
+              </span>
+              {categories.length > 0 && <b className="count">{categories.length}</b>}
+              <ChevronRight size={15} />
+            </button>
+          </div>
           <label>
             Méthode HTTP
             {select('method', httpMethods)}
           </label>
           <label>Adresse IP client{input('ip', Network)}</label>
           <label>Utilisateur{input('user', UserRound)}</label>
+          <label>
+            Groupe Utilisateurs
+            <textarea
+              rows={2}
+              spellCheck="false"
+              placeholder={'ENTREPRISE\\Support\nAccès Web'}
+              aria-describedby="userGroupsHint"
+              value={ctx.groups ?? ''}
+              onChange={(e) => set('groups')(e.target.value)}
+            />
+          </label>
+          <small id="userGroupsHint">Groupes AD séparés par des virgules ou des retours à la ligne.</small>
           {response && <label>Statut HTTP{input('status')}</label>}
           <details>
             <summary>
@@ -161,29 +236,6 @@ export function Simulator({ ctx, setCtx, result, go, close, run, lists }) {
                 />
               </label>
             )}
-          </details>
-          <details>
-            <summary>
-              <ChevronRight />
-              Groupes et données SSE
-            </summary>
-            <label>Groupes séparés par des virgules{input('groups')}</label>
-            <label>
-              Valeurs de test (JSON)
-              <textarea
-                spellCheck="false"
-                rows={6}
-                placeholder={
-                  '{\n  "MWG.ApplicationCategory": "Web",\n  "MWG.StringListByName": {\n    "Sites": ["example.org"]\n  }\n}'
-                }
-                value={ctx.fixtures || ''}
-                onChange={(e) => set('fixtures')(e.target.value)}
-              />
-            </label>
-            <small>
-              Pour les fonctions sans implémentation locale, indiquez une valeur par nom de fonction ou par
-              argument texte.
-            </small>
           </details>
         </div>
         <div className="resultSection">

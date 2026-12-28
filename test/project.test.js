@@ -49,6 +49,7 @@ function workspace() {
       method: 'POST',
       url: 'https://example.test/a',
       urlCategory: 'Autre',
+      groups: 'ENTREPRISE\\Direction générale\nIT, Support',
       headers: 'X-Exemple: valeur\nAccept: */*',
       responseHeaders: 'Content-Type: text/plain',
       fixtures: '{"MWG.UrlCategories":{"MWG.MonFiltre":["General News"]}}',
@@ -86,6 +87,23 @@ test('Espace initial et projets sans listes ni configurations, avec Root Policy 
   assert.deepEqual(importProject(exportProject(p)), p)
   delete p.ctx.urlCategory
   assert.equal(importProject(exportProject(p)).ctx.urlCategory, '')
+})
+test('Transfert des catégories simulées, compatibilité du premier libellé et contrôle des entrées', () => {
+  const project = workspace()
+  project.ctx.urlCategories = ['Sports', 'Business', 'General News']
+  const json = exportProject(project)
+  const restored = importProject(json)
+  assert.equal(restored.ctx.urlCategory, 'Sports')
+  assert.deepEqual(restored.ctx.urlCategories, project.ctx.urlCategories)
+  const raw = JSON.parse(json)
+  delete raw.simulation.urlCategory
+  assert.deepEqual(importProject(JSON.stringify(raw)).ctx, restored.ctx)
+  raw.simulation.urlCategories = []
+  assert.deepEqual(importProject(JSON.stringify(raw)).ctx.urlCategories, [])
+  for (const invalid of ['News', null, ['Games', 2], [''], ['A\nB']]) {
+    raw.simulation.urlCategories = invalid
+    assert.throws(() => importProject(JSON.stringify(raw)), /Catégories URL/)
+  }
 })
 test('Une source en cours de rédaction peut être restaurée sans être exécutée', () => {
   const p = workspace()
