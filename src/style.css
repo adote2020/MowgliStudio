@@ -423,6 +423,11 @@ aside {
   color: var(--muted);
   white-space: pre-wrap;
 }
+.tree .ruleFolder .icon {
+  width: 26px;
+  justify-content: center;
+  color: var(--accent);
+}
 .tree .folder {
   font-weight: 570;
   color: var(--text);
@@ -463,6 +468,33 @@ aside {
   padding: 0 6px;
   gap: 8px;
 }
+.tree .file[draggable="true"] { cursor: grab; }
+.tree .file[draggable="true"]:active { cursor: grabbing; }
+.tree .file .grip {
+  width: 13px;
+  margin-left: auto;
+  color: var(--muted);
+  opacity: 0;
+}
+.ruleRow:hover .grip { opacity: 1; }
+.ruleRow[data-drop="inside"] .file, .tree .folder[data-drop="root"] {
+  outline: 1px solid var(--accent);
+  background: var(--active);
+  color: var(--accent);
+}
+.ruleRow[data-drop="before"]::after, .ruleRow[data-drop="after"]::after {
+  content: '';
+  position: absolute;
+  height: 3px;
+  left: 18px;
+  right: 2px;
+  background: var(--accent);
+  border-radius: 2px;
+  z-index: 1;
+  pointer-events: none;
+}
+.ruleRow[data-drop="before"]::after { top: -1px; }
+.ruleRow[data-drop="after"]::after { bottom: -1px; }
 .tree .file.error svg {
   color: inherit;
 }
@@ -1193,6 +1225,9 @@ kbd {
   font-size: 12.5px;
 }
 .toast {
+  display:flex;
+  align-items:center;
+  gap:18px;
   position: fixed;
   bottom: 50px;
   left: 50%;

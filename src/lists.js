@@ -28,7 +28,41 @@ for (const [kind, stem, placeholder] of definitions) {
   lookups.set(exists, { kind, field: 'name', exists: true })
   if (index.has(byID)) lookups.set(byID, { kind, field: 'id' })
 }
-export const listID = (name) => name.replaceAll(' ', '_')
+export function listID(name) {
+  const clean = name.replace(/[^A-Za-z0-9_]/g, '')
+  return clean ? 'list_' + clean : ''
+}
+export function legacyListID(name) {
+  const id = name.replaceAll(' ', '_')
+  if (!/^[\p{L}\p{N}_][\p{L}\p{M}\p{N}_.-]*$/u.test(id) || /^\d+(?:\.\d+)?$/.test(id)) return null
+  if (
+    keywords.includes(id) ||
+    types.has(id) ||
+    index.has(id) ||
+    index.has(id.split('.')[0]) ||
+    [...index.keys()].some((n) => n.startsWith(id + '.'))
+  )
+    return null
+  return id
+}
+export const listIDs = (l) => (l.legacyId ? [l.id, l.legacyId] : [l.id])
+export function listCollision(lists, id, originalID) {
+  return !!id && lists.some((l) => l.id !== originalID && (listIDs(l).includes(id) || listID(l.name) === id))
+}
+// Une ancienne référence ne doit jamais changer de cible, même en cas de collision.
+export function upgradeLists(lists) {
+  const used = new Set(lists.flatMap(listIDs))
+  const counts = new Map()
+  for (const { name } of lists) {
+    const id = listID(name)
+    counts.set(id, (counts.get(id) || 0) + 1)
+  }
+  return lists.map((l) => {
+    const id = listID(l.name)
+    if (!id || id === l.id || counts.get(id) > 1 || used.has(id) || l.id !== legacyListID(l.name)) return l
+    return { ...l, id, legacyId: l.id }
+  })
+}
 export function listError(list, lookup) {
   return (
     'La liste « ' +
@@ -102,21 +136,11 @@ export function parseValue(kind, raw) {
   return raw
 }
 export function makeList({ name, kind, content = '', pairs = [] }, lists, originalID = null) {
-  const id = listID(name)
+  const current = lists.find((l) => l.id === originalID && l.name === name)
+  const id = current?.id ?? listID(name)
   if (!name.trim()) throw Error('Donnez un nom à la liste.')
-  if (!/^[\p{L}\p{N}_][\p{L}\p{M}\p{N}_.-]*$/u.test(id) || /^\d+(?:\.\d+)?$/.test(id))
-    throw Error(
-      'Utilisez des lettres, chiffres, espaces, points, tirets ou underscores. L’ID doit être un identifiant utilisable dans le code.',
-    )
-  if (
-    keywords.includes(id) ||
-    types.has(id) ||
-    index.has(id) ||
-    index.has(id.split('.')[0]) ||
-    [...index.keys()].some((n) => n.startsWith(id + '.'))
-  )
-    throw Error('« ' + id + ' » est réservé par le langage. Choisissez un autre nom.')
-  if (lists.some((l) => l.id === id && l.id !== originalID))
+  if (!id) throw Error('Le nom doit contenir au moins une lettre de A à Z, un chiffre ou un underscore.')
+  if (!current && listCollision(lists, id, originalID))
     throw Error('L’ID « ' + id + ' » est déjà utilisé. Choisissez un autre nom.')
   if (!listTypes.has(kind)) throw Error('Type de liste inconnu.')
   const values = []
@@ -139,13 +163,13 @@ export function makeList({ name, kind, content = '', pairs = [] }, lists, origin
       }
     }
   }
-  return { id, name, kind, values }
+  return { id, name, kind, values, ...(current?.legacyId ? { legacyId: current.legacyId } : {}) }
 }
 export function listValue(list) {
   return list.kind === 'MAP' ? new Map(list.values) : [...list.values]
 }
 export function resolveList(lists, lookup, key) {
-  const list = lists.find((l) => l[lookup.field] === key)
+  const list = lists.find((l) => (lookup.field === 'id' ? listIDs(l).includes(key) : l.name === key))
   if (lookup.exists) return list?.kind === lookup.kind
   if (!list) return undefined
   if (list.kind !== lookup.kind) throw Error(listError(list, lookup))

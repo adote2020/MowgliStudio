@@ -47,13 +47,15 @@ Pour échanger uniquement une règle, utiliser **Fichier → Exporter le fichier
 
 Dans l’explorateur, utiliser **Listes SSE → +**. Le bouton de la barre latérale et le menu **Affichage → Listes SSE** ouvrent le même gestionnaire. Saisir un nom, choisir un type et entrer une valeur par ligne. Pour une MAP, ajouter des paires clé-valeur. Les clés doivent être uniques et non vides. Cliquer sur **Enregistrer**.
 
-Chaque espace du nom devient un underscore dans l’ID, sans modifier la casse ni les accents. Deux listes ne peuvent pas partager un ID, même si leurs types diffèrent. Par exemple, « Sites autorisés » et « Sites_autorisés » donnent le même ID. Éviter les mots réservés et les noms de variables identiques aux ID. Renommer ou supprimer une liste ne réécrit pas le code.
+L’ID commence par `list_`. Seuls les caractères A à Z, a à z, les chiffres et les underscores du nom sont conservés, sans changement de casse. Par exemple, « Allow User : Facebook_Application Domains » donne `list_AllowUserFacebook_ApplicationDomains`. Les espaces et les caractères spéciaux sont supprimés. Deux listes de types différents ne peuvent pas partager un ID.
+
+À l’ouverture ou à l’import d’un ancien projet, les anciens ID restent lisibles comme alias dans les règles et les appels ByID. En cas de conflit, les ID d’origine sont conservés pour éviter de confondre deux listes. Renommer ou supprimer une liste ne réécrit pas le code.
 
 Après enregistrement, cliquer sur un exemple du panneau **Insérer dans le code** ou utiliser **Ctrl+Espace** dans l’éditeur. Pour essayer les trois modes d’accès, créer une liste STRING appelée « Sites autorisés », avec `www.skyhighsecurity.com` comme première valeur.
 
 ```text
 ROUTINE ExempleListes ON (Web.Request) {
-    VECTOR<STRING> sites = Sites_autorisés
+    VECTOR<STRING> sites = list_Sitesautoriss
     IF MWG.StringListByNameExists("Sites autorisés") THEN {
         VECTOR<STRING> copie = MWG.StringListByName("Sites autorisés")
         DEBUG(Contains(copie, MWG.Url.Host))
@@ -159,7 +161,7 @@ Importer [audit.mwg](exemples/root-policy/audit.mwg) puis [test.mwg](exemples/ro
 
 - Les déclarations sont évaluées dans l’ordre, une seule fois par simulation, avant le code du fichier actif. Elles peuvent utiliser le contexte HTTP, les listes SSE et les variables déclarées plus haut. **Simuler** dans l’onglet Root Policy permet de vérifier uniquement l’initialisation.
 - Une règle lit et modifie une globale directement par son nom. La redéclaration et une affectation de type incompatible produisent une erreur. Les actions, les conditions et les routines se placent dans les fichiers de règles.
-- Pour partir d’une liste existante, choisir **Insérer une liste** puis **Déclaration**. Par exemple, `VECTOR<STRING> sites = Domaine_Blacklist` initialise une copie de la liste. Une routine peut ensuite écrire `sites = Add(sites, MWG.Url.Host)`. Pour une MAP, utiliser par exemple `MAP<STRING,STRING> roles = MWG.GetMapByName("Rôles proxy")` puis `roles = Set(roles, "IT", "autorisé")`. Les changements de la simulation ne modifient pas les listes SSE enregistrées.
+- Pour partir d’une liste existante, choisir **Insérer une liste** puis **Déclaration**. Par exemple, `VECTOR<STRING> sites = list_DomaineBlacklist` initialise une copie de la liste. Une routine peut ensuite écrire `sites = Add(sites, MWG.Url.Host)`. Pour une MAP, utiliser par exemple `MAP<STRING,STRING> roles = MWG.GetMapByName("Rôles proxy")` puis `roles = Set(roles, "IT", "autorisé")`. Les changements de la simulation ne modifient pas les listes SSE enregistrées.
 - La complétion signale les variables de Root Policy. Les panneaux **Variables** et **Débogage** les identifient par la mention **Globale**. Un clic sur une erreur d’initialisation ouvre la ligne concernée dans Root Policy.
 
 ## Attributs de routine
@@ -192,6 +194,20 @@ Avec **Web.Request**, essayer `https://example.org/setup.exe` puis `https://exam
 
 ## Organiser les règles enfants avec INCLUDE
 
+### Déplacer une règle
+
+Dans l’explorateur, faites glisser une règle avec ses descendants.
+
+- Déposez-la au centre d’une autre règle pour l’ajouter en dernier enfant.
+- Visez le bord supérieur ou inférieur d’une règle pour placer la règle déplacée avant ou après, au même niveau. Un trait indique la position.
+- Déposez-la sur **Règles proxy** pour la replacer à la racine.
+
+Studio modifie les `INCLUDE` concernés et enregistre le projet. Le bouton **Annuler** apparaît pendant sept secondes. Les cycles et les doublons sont refusés. Pour préserver la logique des conditions et des boucles, modifiez à la main les inclusions situées dans ces blocs. Dans un même fichier, l’ordre des routines racines suit leurs déclarations.
+
+Cliquez sur **▶ Simuler toutes les règles** à droite de **Règles proxy** pour parcourir les racines dans l’ordre affiché. La Root Policy est initialisée une seule fois. Une décision terminale interrompt le parcours. Le bouton **Simuler** de la barre d’outils reste limité au fichier actif et à ses appels et inclusions.
+
+### Créer une règle enfant
+
 Dans **Règles proxy**, faites un clic droit sur le parent et choisissez **Créer une règle enfant…**. Si le fichier regroupe plusieurs routines, choisissez celle à modifier. Saisissez le nom, vérifiez l’aperçu puis cliquez sur **Créer la règle**.
 
 Studio crée un fichier `.mwg` avec une routine `ON ANY`, ajoute `INCLUDE` juste avant l’accolade finale du parent et ouvre l’enfant dans l’éditeur. Pour un fragment sans routine, la commande est ajoutée en fin de fichier. Si une inclusion de cet enfant existe déjà dans le parent, elle reste à son emplacement initial. Un `END` antérieur conserve son effet.
@@ -221,7 +237,7 @@ Déclarez les routines `AI` et `Translator` dans le projet. Après `INCLUDE "`, 
 
 ## Ce que couvre la simulation
 
-Chaque simulation démarre dans le fichier actif avec un contexte neuf pour un seul événement. Les autres fichiers interviennent via `CALL` et `INCLUDE`. Les fragments sans routine sont acceptés pour tester une expression ou une suite d’instructions.
+Chaque simulation utilise un contexte neuf pour un seul événement. Le fichier actif ou l’ensemble des racines peuvent servir de point de départ. Les fragments sans routine sont acceptés pour tester une expression ou une suite d’instructions.
 
 La validation locale couvre notamment les variables typées, les collections VECTOR et MAP, les opérateurs, les appels et surcharges, la notation pointée, IF/THEN/ELSE, FOR, LOOP, BREAK, CONTINUE, ROUTINE, CALL, END et EXIT. Les 861 signatures de fonctions et 149 signatures de procédures extraites des deux références Skyhigh sont complétées par des opérations génériques du guide du langage.
 

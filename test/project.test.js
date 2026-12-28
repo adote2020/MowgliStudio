@@ -11,9 +11,9 @@ function workspace() {
   const file = 'Contrôle accès.mwg'
   const files = {
     [ROOT_POLICY]: 'NUMBER compteur = 0\r\nMWG.InternalSetting filtre = MWG.MonFiltre',
-    [file]: 'CALL "Test" IF compteur == 1 THEN MWG.Allow(Get(Test_MAP, "clé"))',
+    [file]: 'CALL "Test" IF compteur == 1 THEN MWG.Allow(Get(list_TestMAP, "clé"))',
     'onglet-fermé.mwg':
-      'ROUTINE Test ON () { IF Overlaps(Test_Category,MWG.UrlCategories(filtre)) THEN compteur = compteur + 1 }',
+      'ROUTINE Test ON () { IF Overlaps(list_TestCategory,MWG.UrlCategories(filtre)) THEN compteur = compteur + 1 }',
     'brouillon.mwg': 'IF FALSE THEN {',
   }
   const lists = [...listTypes].map(([kind, t]) =>

@@ -11,7 +11,7 @@ const lists = [makeList({ name: 'Domaine Blacklist', kind: 'STRING', content: 'i
 const source = [
   'STRING text = "Cette URL est valide !"',
   'MWG.URL currentURL = MWG.Url()',
-  'VECTOR<STRING> maListe = Domaine_Blacklist',
+  'VECTOR<STRING> maListe = list_DomaineBlacklist',
   '',
   'CALL "Telechargements"',
   '',

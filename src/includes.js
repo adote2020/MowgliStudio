@@ -1,5 +1,5 @@
 // Les liens sont recalculés à chaque édition sans modifier les arbres mis en cache.
-export function linkIncludes(entry, programs, routines, issues) {
+export function linkIncludes(entry, programs, routines, issues, allRules) {
   const aliases = new Map(),
     files = new Map(),
     edges = new Map()
@@ -64,7 +64,7 @@ export function linkIncludes(entry, programs, routines, issues) {
       edges.get(parent).push({ n, child })
       if (child.node) {
         included.add(child)
-        if (child.program === program) localChildren.add(child.node)
+        if (allRules || child.program === program) localChildren.add(child.node)
       }
     }
   }
@@ -101,16 +101,16 @@ export function linkIncludes(entry, programs, routines, issues) {
     checked.add(parent)
   }
   const active = files.get(entry)
-  if (active) {
-    check(active.file)
-    for (const target of active.declared.values()) check(target)
+  for (const group of allRules ? files.values() : active ? [active] : []) {
+    check(group.file)
+    for (const target of group.declared.values()) check(target)
   }
 
   // Une référence partagée reste cliquable, sans dupliquer tout son sous-arbre.
   const seen = new Set(),
     roots = [],
     candidates = []
-  function branch(target, depth = 0) {
+  function branch(target, depth = 0, incoming = null) {
     const { program, node } = target
     const group = files.get(program)
     const showName =
@@ -119,6 +119,9 @@ export function linkIncludes(entry, programs, routines, issues) {
     const row = {
       file: program.file,
       name: node.name,
+      target,
+      incoming,
+      ambiguous: target === group.file && group.declared.size > 1,
       showName,
       routine: target !== group.file ? node.name : undefined,
       multiple: target !== group.file && group.declared.size > 1,
@@ -130,7 +133,7 @@ export function linkIncludes(entry, programs, routines, issues) {
     for (const { n, child } of edges.get(target) || []) {
       row.children.push(
         child.node
-          ? branch(child, depth + 1)
+          ? branch(child, depth + 1, { parent: target, instruction: n })
           : {
               file: program.file,
               line: program.line(n.t.from),
@@ -145,8 +148,8 @@ export function linkIncludes(entry, programs, routines, issues) {
   for (const { file, declared } of files.values()) {
     const nodes = [...declared.values()]
     const related = nodes.some((t) => included.has(t) || edges.has(t))
-    if (!related || edges.has(file)) candidates.push(file)
-    if (related) candidates.push(...nodes)
+    if (edges.has(file) || (!related && nodes.length !== 1)) candidates.push(file)
+    if (related || nodes.length === 1) candidates.push(...nodes)
   }
   for (const t of candidates) if (!included.has(t) && !seen.has(t)) roots.push(branch(t))
   // Garder les fichiers accessibles même si le projet contient un cycle.
@@ -165,5 +168,5 @@ export function linkIncludes(entry, programs, routines, issues) {
     if (name !== node.name && name !== node.attributes?.displayName) continue
     refs.push({ name, file: program.file, line: program.line(node.t.from) })
   }
-  return { targets, localChildren, roots, refs }
+  return { targets, localChildren, roots, refs, edges, lookup }
 }

@@ -1,7 +1,7 @@
 import { ROOT_POLICY, analyzeProject } from './language.js'
 import { triggers } from './catalog.js'
 import { defaults, httpMethods } from './samples.js'
-import { makeList } from './lists.js'
+import { makeList, legacyListID, listIDs, upgradeLists } from './lists.js'
 import { makeConfig } from './configuration.js'
 
 const format = 'mowgli-studio-project'
@@ -50,7 +50,7 @@ function resources(items, label, restore) {
   })
 }
 
-function restoreList({ id, name, kind, values }) {
+function restoreList({ id, name, kind, values, legacyId }) {
   check(string(name) && string(kind) && Array.isArray(values), 'Nom, type ou contenu invalide.')
   const map = kind === 'MAP'
   for (const [i, v] of values.entries()) {
@@ -61,7 +61,16 @@ function restoreList({ id, name, kind, values }) {
         : string(v) && v.trim() && !v.includes('\n')
     check(valid, 'Entrée ' + (i + 1) + ' invalide pour ' + kind + '.')
   }
-  const list = makeList(map ? { name, kind, pairs: values } : { name, kind, content: values.join('\n') }, [])
+  const legacy = legacyListID(name)
+  const list = makeList(
+    map ? { name, kind, pairs: values } : { name, kind, content: values.join('\n') },
+    id === legacy ? [{ id, name }] : [],
+    id,
+  )
+  if (legacyId !== undefined) {
+    check(legacy && legacyId === legacy && id !== legacy, 'Ancien identifiant incorrect.')
+    list.legacyId = legacy
+  }
   check(list.id === id, 'L’identifiant ne correspond pas au nom de la liste.')
   check(JSON.stringify(list.values) === JSON.stringify(values), 'Le contenu de la liste est incohérent.')
   return list
@@ -119,7 +128,12 @@ export function importProject(text) {
     entries.set(f.name, f.source)
   }
   const files = Object.fromEntries(entries)
-  const lists = resources(data.lists, 'Liste SSE', restoreList)
+  const lists = upgradeLists(resources(data.lists, 'Liste SSE', restoreList))
+  const ids = lists.flatMap(listIDs)
+  check(
+    new Set(ids).size === ids.length && new Set(lists.map((l) => l.name)).size === lists.length,
+    'Noms ou identifiants de listes en double.',
+  )
   const configs = resources(data.configurations, 'Objet de configuration', restoreConfig)
   const ctx = restoreContext(data.simulation)
   check(record(data.editor), 'État de l’éditeur manquant.')

@@ -712,8 +712,24 @@ export function simulate(program, ctx) {
       program = entry
       current = 0
     }
-    runScope(program.roots)
-    if (!visited && program.roots.length && program.roots.every((n) => n.kind === 'routine'))
+    const roots = program.rootPrograms || [program]
+    for (const root of roots) {
+      if (root !== program) {
+        // Chaque fichier garde ses variables locales. La transaction et la Root Policy restent communes.
+        program = root
+        current = 0
+        routines = new Map()
+        env = new Map([...env].filter(([key]) => globalNames.has(key)))
+        vars = new Map([...vars].filter(([key]) => globalNames.has(key)))
+      }
+      const result = runScope(root.roots)
+      if (result?.kind === 'END' && result.target !== 1) break
+    }
+    if (
+      !visited &&
+      roots.length &&
+      roots.every((p) => p.roots.length && p.roots.every((n) => n.kind === 'routine'))
+    )
       reason = 'Aucune routine pour ' + ctx.trigger
   } catch (e) {
     if (e !== done) {

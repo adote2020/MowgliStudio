@@ -12,6 +12,7 @@ import {
   ChevronDown,
   ChevronUp,
   ChevronRight,
+  GripVertical,
   FilePlus2,
   FolderOpen,
   FolderClosed,
@@ -49,7 +50,7 @@ import {
 import { Modal, Icon, Select, Simulator, Generator, Library, decisions } from './panels.jsx'
 import { CodeEditor } from './editor.jsx'
 import { examples, defaults } from './samples.js'
-import { analyzeProject, ROOT_POLICY } from './language.js'
+import { analyzeProject, analyzePolicy, ROOT_POLICY } from './language.js'
 import { simulate } from './runtime.js'
 import { Debugger } from './Debugger.jsx'
 import { ListManager } from './ListManager.jsx'
@@ -58,6 +59,8 @@ import { defaultConfigs } from './configuration.js'
 import { fontSizes, installProject, projectExtension } from './project.js'
 import { ProjectTransfer } from './ProjectTransfer.jsx'
 import { ChildRuleForm, childTitle } from './ChildRuleForm.jsx'
+import { upgradeLists } from './lists.js'
+import { moveRule } from './ruleMove.js'
 import './style.css'
 import './lists.css'
 
@@ -81,7 +84,7 @@ function execute(p, ctx, files) {
       .replace('.', ','),
     time: clock(),
     files,
-    entry: p.file,
+    entry: p.rootPrograms ? 'Toutes les règles' : p.file,
     ctx,
   }
 }
@@ -95,7 +98,7 @@ function Logo() {
     </svg>
   )
 }
-function RuleBranch({ row, selected, select, context, nested = false }) {
+function RuleBranch({ row, selected, select, context, drag, nested = false }) {
   const [expanded, setExpanded] = useState(true)
   const { file, name, line, children, missing, reference } = row
   const label = missing || row.showName ? name : file
@@ -104,7 +107,7 @@ function RuleBranch({ row, selected, select, context, nested = false }) {
     : (nested ? 'Règle enfant · ' : '') + file + ' · ligne ' + line + (name ? ' · ' + name : '')
   return (
     <div className="ruleBranch">
-      <div className="ruleRow">
+      <div className="ruleRow" {...drag.dropZone(row, setExpanded)}>
         {children.length > 0 && (
           <button
             className="ruleToggle"
@@ -116,7 +119,14 @@ function RuleBranch({ row, selected, select, context, nested = false }) {
           </button>
         )}
         <button
-          title={title}
+          title={
+            missing
+              ? title
+              : title + '\nGlisser sur une règle pour l’inclure, ou entre deux règles pour les réordonner.'
+          }
+          draggable={!missing}
+          onDragStart={(e) => drag.start(e, row)}
+          onDragEnd={drag.end}
           aria-haspopup={missing ? undefined : 'menu'}
           onContextMenu={missing ? undefined : (e) => context(e, row, setExpanded)}
           className={'file ' + (!missing && selected(row) ? 'chosen ' : '') + (missing ? 'error' : '')}
@@ -124,6 +134,7 @@ function RuleBranch({ row, selected, select, context, nested = false }) {
         >
           {missing ? <TriangleAlert /> : reference ? <ArrowRight /> : <FileCode2 />}
           <span>{label}</span>
+          {!missing && <GripVertical className="grip" aria-hidden="true" />}
         </button>
       </div>
       {expanded && children.length > 0 && (
@@ -135,6 +146,7 @@ function RuleBranch({ row, selected, select, context, nested = false }) {
               selected={selected}
               select={select}
               context={context}
+              drag={drag}
               nested
             />
           ))}
@@ -178,7 +190,7 @@ function Workspace({ existing, importedName, replace }) {
   const isRoot = file === ROOT_POLICY
   const rules = Object.keys(files).filter((name) => name !== ROOT_POLICY)
   const [ctx, setCtx] = useState(existing?.ctx || defaults)
-  const [lists, setLists] = useState(existing?.lists || [])
+  const [lists, setLists] = useState(() => upgradeLists(existing?.lists || []))
   const [incoming, setIncoming] = useState(null)
   const [configs, setConfigs] = useState(existing?.configs ?? defaultConfigs)
   const manageConfigs = () => modal('Configuration')
@@ -194,6 +206,9 @@ function Workspace({ existing, importedName, replace }) {
   const [open, expand] = useState(true),
     [outline, showOutline] = useState(true)
   const [child, setChild] = useState(null)
+  const dragged = useRef(null)
+  const [dropHint, hint] = useState(null)
+  const lastMove = useRef(null)
   const [dialog, modal] = useState(''),
     [menu, toggle] = useState('')
   const [page, setPage] = useState('Console'),
@@ -268,7 +283,7 @@ function Workspace({ existing, importedName, replace }) {
   function output(r) {
     const log = (msg, type, line) => infoLog(msg, type, line, r.time)
     return [
-      log('Validation réussie · ' + file, 'good'),
+      log('Validation réussie · ' + r.entry, 'good'),
       log('Simulation · ' + ctx.trigger, 'info'),
       ...r.logs.map((l) => ({ ...log(l.message, l.type, l.line), step: l.step, file: l.file })),
       {
@@ -311,10 +326,17 @@ function Workspace({ existing, importedName, replace }) {
   useEffect(() => {
     persist()
   }, [files, file, tabs, ctx, settings, lists, configs])
-  const toast = (m) => {
+  const toast = (m, move = null) => {
+    lastMove.current = move
     notify(m)
     clearTimeout(timer.current)
-    timer.current = setTimeout(() => notify(''), 2700)
+    timer.current = setTimeout(
+      () => {
+        lastMove.current = null
+        notify('')
+      },
+      move ? 7000 : 2700,
+    )
   }
   const save = () =>
     toast(
@@ -359,6 +381,66 @@ function Workspace({ existing, importedName, replace }) {
     const anchor = e.currentTarget.getBoundingClientRect()
     setChild({ row, setExpanded, x: e.clientX || anchor.left, y: e.clientY || anchor.bottom })
     toggle('rule')
+  }
+  function applyMove(next, undoing = false) {
+    if (next === files) return
+    try {
+      localStorage.setItem(key, JSON.stringify({ ...latest.current, files: next }))
+    } catch {
+      return toast('Déplacement annulé. Vérifiez le stockage local du navigateur.')
+    }
+    invalidate()
+    setFiles(next)
+    toast(
+      undoing ? 'Déplacement annulé.' : 'Règle déplacée.',
+      undoing ? null : { before: files, after: next },
+    )
+  }
+  const drag = {
+    start(e, row) {
+      dragged.current = row
+      e.dataTransfer.effectAllowed = 'move'
+      e.dataTransfer.setData('application/x-mowgli-rule', row.file)
+    },
+    end() {
+      dragged.current = null
+      hint(null)
+    },
+    dropZone(row, show) {
+      const position = (e) => {
+        if (!row) return 'root'
+        const bounds = e.currentTarget.getBoundingClientRect()
+        const y = (e.clientY - bounds.top) / bounds.height
+        return y < 0.27 ? 'before' : y > 0.73 ? 'after' : 'inside'
+      }
+      return {
+        'data-drop': dropHint?.row === row ? dropHint?.position : undefined,
+        onDragOver(e) {
+          if (!dragged.current || row?.missing || dragged.current === row) return
+          e.preventDefault()
+          e.dataTransfer.dropEffect = 'move'
+          const pos = position(e)
+          if (dropHint?.row !== row || dropHint?.position !== pos) hint({ row, position: pos })
+        },
+        onDragLeave(e) {
+          if (!e.currentTarget.contains(e.relatedTarget)) hint((old) => (old?.row === row ? null : old))
+        },
+        onDrop(e) {
+          if (!dragged.current) return
+          e.preventDefault()
+          const pos = position(e)
+          try {
+            const next = moveRule(files, program.includes, dragged.current, row, pos)
+            applyMove(next)
+            if (pos === 'inside' || pos === 'root') show(true)
+          } catch (error) {
+            toast(error.message)
+          } finally {
+            drag.end()
+          }
+        },
+      }
+    },
   }
   function saveChild(plan) {
     const parent = child.row.file
@@ -530,8 +612,23 @@ function Workspace({ existing, importedName, replace }) {
     return true
   }
   function simulateNow() {
-    if (!validate()) return
-    const r = execute(program, ctx, files)
+    if (validate()) runSimulation(program)
+  }
+  function simulateAll() {
+    close()
+    const policy = analyzePolicy(files, lists, parsed.current, configs)
+    const issue = policy.issues.find((i) => i.severity === 'error')
+    if (issue) {
+      setResult(null)
+      panel('Problèmes')
+      showLocation(issue.file || policy.file, issue.line, true, issue.column)
+      toast(issue.message)
+      return
+    }
+    runSimulation(policy)
+  }
+  function runSimulation(target) {
+    const r = execute(target, ctx, files)
     setResult(r)
     setStep(null)
     setMessages(output(r))
@@ -635,7 +732,7 @@ function Workspace({ existing, importedName, replace }) {
       )
     )
   }
-  function drag(e) {
+  function resizePanel(e) {
     e.currentTarget.setPointerCapture(e.pointerId)
     e.currentTarget.onpointermove = (a) => {
       if (a.buttons)
@@ -770,10 +867,18 @@ function Workspace({ existing, importedName, replace }) {
                 Configuration
                 <span className="count">{configs.length}</span>
               </button>
-              <button className="folder" onClick={() => expand(!open)}>
-                {open ? <ChevronDown /> : <ChevronRight />}
-                {open ? <FolderOpen /> : <FolderClosed />}Règles proxy
-              </button>
+              <div className="row ruleFolder">
+                <button
+                  className="folder"
+                  {...drag.dropZone(null, expand)}
+                  title="Déposer ici pour placer une règle à la racine"
+                  onClick={() => expand(!open)}
+                >
+                  {open ? <ChevronDown /> : <ChevronRight />}
+                  {open ? <FolderOpen /> : <FolderClosed />}Règles proxy
+                </button>
+                <Icon icon={Play} title="Simuler toutes les règles" onClick={simulateAll} />
+              </div>
               {open &&
                 program.includes.roots.map((row) => (
                   <RuleBranch
@@ -782,6 +887,7 @@ function Workspace({ existing, importedName, replace }) {
                     selected={selectedRule}
                     select={selectRule}
                     context={ruleMenu}
+                    drag={drag}
                   />
                 ))}
             </div>
@@ -913,7 +1019,7 @@ function Workspace({ existing, importedName, replace }) {
               className={'console ' + (!bottom ? 'collapsed' : debugOpen ? 'debugOpen' : '')}
               style={bottom && height ? { height } : undefined}
             >
-              {bottom && <div className="drag" onPointerDown={drag} />}
+              {bottom && <div className="drag" onPointerDown={resizePanel} />}
               <div className="consoleTabs">
                 {['Console', 'Problèmes', 'Variables', 'Débogage'].map((p, i) => (
                   <button
@@ -1176,7 +1282,7 @@ function Workspace({ existing, importedName, replace }) {
                   ))}
               {dialog === 'À propos' && (
                 <>
-                  <b>Mowgli Studio · 0.9.1</b>
+                  <b>Mowgli Studio · 0.10.0</b>
                   <p>
                     IDE indépendant pour le langage de politique Skyhigh SSE. Les fichiers et les paramètres
                     sont enregistrés dans ce navigateur. Utilisez Fichier → Exporter le projet pour les
@@ -1197,7 +1303,16 @@ function Workspace({ existing, importedName, replace }) {
           )}
         </Modal>
       )}
-      {note && <div className="toast">{note}</div>}
+      {note && (
+        <div className="toast" role="status">
+          {note}
+          {lastMove.current?.after === files && (
+            <button className="textBtn" onClick={() => applyMove(lastMove.current.before, true)}>
+              Annuler
+            </button>
+          )}
+        </div>
+      )}
     </div>
   )
 }

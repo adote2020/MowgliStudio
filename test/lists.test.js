@@ -41,15 +41,18 @@ test('11 types par identifiant, par nom et par nom dynamique, test d’existence
     assert.equal(v.absent, 'FALSE')
   }
 })
-test('un ID par espace, collision même pour un autre type, accents, tirets et changement de nom', () => {
-  const a = makeList({ name: 'Sites  préférés-1', kind: 'STRING' }, lists)
-  assert.equal(a.id, 'Sites__préférés-1')
-  assert.throws(() => makeList({ name: a.id, kind: 'NUMBER' }, [a]), /déjà utilisé/)
-  assert.throws(() => makeList({ name: a.id, kind: 'STRING' }, [a, ...lists], lists[0].id), /déjà utilisé/)
-  const b = makeList({ name: a.name, kind: 'STRING', content: 'foo' }, [a], a.id)
-  assert.equal(vals(run('STRING a=Get(Sites__préférés-1,0)', [b])).a, 'foo')
-  assert.equal(analyze('STRING a=Get(Sites__préférés-1,0)', []).valid, false)
-  assert.throws(() => makeList({ name: 'IF', kind: 'STRING' }, []), /réservé/)
+test('ID SSE, caractères spéciaux, conservation de la casse et des underscores, collisions', () => {
+  const name = 'Allow User : Facebook_Application Domains'
+  const a = makeList({ name, kind: 'STRING' }, [])
+  assert.equal(a.id, 'list_AllowUserFacebook_ApplicationDomains')
+  const same = 'Allow-User\tFacebook_Application.Domains!'
+  assert.throws(() => makeList({ name: same, kind: 'NUMBER' }, [a]), /déjà utilisé/)
+  assert.throws(() => makeList({ name: same, kind: 'STRING' }, [a, ...lists], lists[0].id), /déjà utilisé/)
+  const b = makeList({ name, kind: 'STRING', content: 'foo' }, [a], a.id)
+  assert.equal(vals(run('STRING a=Get(' + a.id + ',0)', [b])).a, 'foo')
+  assert.equal(makeList({ name: 'IF', kind: 'STRING' }, []).id, 'list_IF')
+  assert.equal(makeList({ name: ' 4_.-__é!B', kind: 'STRING' }, []).id, 'list_4___B')
+  assert.throws(() => makeList({ name: ' :+!', kind: 'STRING' }, []), /au moins/)
 })
 test('clés uniques et accès au dictionnaire', () => {
   assert.throws(
@@ -57,15 +60,15 @@ test('clés uniques et accès au dictionnaire', () => {
     /double/,
   )
   assert.throws(() => makeList({ name: 'Dico', kind: 'MAP', pairs: [['', 'oops']] }, []), /manquante/)
-  const r = run('STRING value = Get(Test_MAP,"a") BOOLEAN has = MWG.GetMapByName("Test MAP").HasKey("b")')
+  const r = run('STRING value = Get(list_TestMAP,"a") BOOLEAN has = MWG.GetMapByName("Test MAP").HasKey("b")')
   assert.deepEqual(vals(r), { value: 'alpha', has: 'TRUE' })
 })
 test('mauvaise fonction, type de variable incohérent, liste absente et Exists', () => {
   const a = analyze('VECTOR<STRING> v=MWG.StringListByName("Test NUMBER")', lists)
   assert.equal(a.valid, false)
   assert.match(a.issues[0].message, /MWG.NumberListByName/)
-  assert.equal(analyze('VECTOR<Net.IP> v=Test_STRING', lists).valid, false)
-  assert.equal(analyze('Test_STRING = "abc"', lists).valid, false)
+  assert.equal(analyze('VECTOR<Net.IP> v=list_TestSTRING', lists).valid, false)
+  assert.equal(analyze('list_TestSTRING = "abc"', lists).valid, false)
   assert.equal(vals(run('BOOLEAN b=MWG.NumberListByNameExists("Test STRING")')).b, 'FALSE')
   const r = run('STRING name="Test IP" VECTOR<STRING> v=MWG.StringListByName(name)')
   assert.equal(r.decision, 'unknown')
@@ -101,7 +104,7 @@ test('validation des adresses, plages, nombres et expressions', () => {
 })
 test('conditions proxy avec listes et données simulées', () => {
   const r = run(
-    'BOOLEAN ip=Contains(Test_IP,MWG.ClientIP)\nBOOLEAN range=Net.IsInRangeList(MWG.ClientIP,Test_IPRANGE)\nBOOLEAN number=Contains(Test_NUMBER,443)\nBOOLEAN regex=RegExJSi.Matches(Test_REGEX,MWG.Url.Host)\nBOOLEAN smart=MWG.SmartMatch(MWG.Url,Test_SMARTMATCH)\nNUMBER count=Size(Test_CA)\nIF ip AND range AND number AND regex AND smart THEN MWG.Block("Test")',
+    'BOOLEAN ip=Contains(list_TestIP,MWG.ClientIP)\nBOOLEAN range=Net.IsInRangeList(MWG.ClientIP,list_TestIPRANGE)\nBOOLEAN number=Contains(list_TestNUMBER,443)\nBOOLEAN regex=RegExJSi.Matches(list_TestREGEX,MWG.Url.Host)\nBOOLEAN smart=MWG.SmartMatch(MWG.Url,list_TestSMARTMATCH)\nNUMBER count=Size(list_TestCA)\nIF ip AND range AND number AND regex AND smart THEN MWG.Block("Test")',
     lists,
     { url: 'https://abc.example.org/' },
   )
@@ -109,7 +112,7 @@ test('conditions proxy avec listes et données simulées', () => {
   assert.equal(vals(r).count, '1')
   const v6 = makeList({ kind: 'IPRANGE', name: 'Adresses', content: '2001:db8::/32' }, [])
   assert.equal(
-    vals(run('BOOLEAN b=Net.IsInRangeList(MWG.ClientIP,Adresses)', [v6], { ip: '2001:db8::1' })).b,
+    vals(run('BOOLEAN b=Net.IsInRangeList(MWG.ClientIP,list_Adresses)', [v6], { ip: '2001:db8::1' })).b,
     'TRUE',
   )
 })

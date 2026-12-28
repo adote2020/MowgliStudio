@@ -53,7 +53,7 @@ test('UrlCategories et Overlaps · exemple complet, catégorie présente, absent
   assert.equal(run(rule, { 'MWG.UrlCategories': { [internal]: ['Games', 'Sports'] } }).decision, 'allowed')
   assert.equal(
     run(
-      'MWG.UrlCategorizationSetting s = ["DefaultCategorization"] VECTOR<MWG.UrlCategory> cats=MWG.UrlCategories(s,MWG.Url.ToString) IF Overlaps(cats,Category_Whitelist) THEN MWG.Allow("ok")',
+      'MWG.UrlCategorizationSetting s = ["DefaultCategorization"] VECTOR<MWG.UrlCategory> cats=MWG.UrlCategories(s,MWG.Url.ToString) IF Overlaps(cats,list_CategoryWhitelist) THEN MWG.Allow("ok")',
     ).decision,
     'allowed',
   )
@@ -62,7 +62,7 @@ test('Un objet personnalisé est transmis de Root Policy à CALL. Les modificati
   const files = {
     [ROOT_POLICY]: 'MWG.InternalSetting cfg = MWG.Mon_GT_I',
     main: 'CALL "C"',
-    c: 'ROUTINE C ON () { VECTOR<MWG.UrlCategory> cats=MWG.UrlCategories(cfg) IF Overlaps(cats, Category_Whitelist) THEN MWG.Allow("ok") }',
+    c: 'ROUTINE C ON () { VECTOR<MWG.UrlCategory> cats=MWG.UrlCategories(cfg) IF Overlaps(cats, list_CategoryWhitelist) THEN MWG.Allow("ok") }',
   }
   const cache = new Map()
   const check = (configs) => analyzeProject(files, 'main', lists, cache, configs)

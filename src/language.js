@@ -1,5 +1,5 @@
 import { types, index, match, triggers, keywords, split } from './catalog.js'
-import { listTypes, lookups, listError } from './lists.js'
+import { listTypes, lookups, listError, listIDs } from './lists.js'
 import { defaultConfigs, settingTypes, configId } from './configuration.js'
 import { linkIncludes } from './includes.js'
 
@@ -22,7 +22,7 @@ export function lex(src, lists = []) {
   const out = []
   // Traiter comme un jeton les ID connus, y compris les noms accentués ou avec tiret.
   const special = lists
-    .map((l) => l.id)
+    .flatMap(listIDs)
     .filter((id) => !/^[A-Za-z_]\w*$/.test(id))
     .sort((a, b) => b.length - a.length)
   const pattern = special.length
@@ -53,7 +53,7 @@ function parse(src, lists, file, globals = [], configs = defaultConfigs) {
     return node
   }
   const inherited = new Map(globals.map((s) => [s.name, s.type]))
-  const ids = new Map(lists.map((l) => [l.id, l]))
+  const ids = new Map(lists.flatMap((l) => listIDs(l).map((id) => [id, l])))
   const ts = lex(src, lists),
     issues = [],
     symbols = [],
@@ -157,7 +157,8 @@ function parse(src, lists, file, globals = [], configs = defaultConfigs) {
     const node = { kind: 'call', name, args, type: result, t, from: t.from, to: at(-1).to, open: open?.from }
     const lookup = lookups.get(name)
     if (lookup && !lookup.exists && args[0]?.kind === 'literal' && args[0].type === 'STRING') {
-      const list = lists.find((l) => l[lookup.field] === args[0].value)
+      const list =
+        lookup.field === 'id' ? ids.get(args[0].value) : lists.find((l) => l.name === args[0].value)
       if (list && list.kind !== lookup.kind) report(args[0].t, listError(list, lookup))
     }
     calls.push(node)
@@ -560,10 +561,14 @@ export function analyzeProject(files, file, lists = [], cache = new Map(), confi
   const programs = Object.keys(files)
     .filter((key) => key !== ROOT_POLICY)
     .map((key) => parsed(key, policy))
-  return link(cache.get(file), programs)
+  return file === null ? link(programs[0], programs, true) : link(cache.get(file), programs)
 }
 
-function link(entry, programs) {
+export function analyzePolicy(files, lists, cache, configs) {
+  return analyzeProject(files, null, lists, cache, configs)
+}
+
+function link(entry, programs, allRules = false) {
   const routines = new Map()
   function register(program, node) {
     if (node.kind !== 'routine') return
@@ -600,21 +605,26 @@ function link(entry, programs) {
     ...(entry.policy?.issues || []).map((issue) => ({ ...issue, file: ROOT_POLICY })),
     ...entry.issues,
   ]
-  const includes = linkIncludes(entry, programs, routines, issues)
-  for (const { x, t, kind } of entry.invocations) {
-    if (kind !== 'CALL') continue
-    if (x.kind !== 'literal' || x.type !== 'STRING') continue
-    if (entry.symbols.some((s) => s.kind === 'routine' && s.name === x.value && s.t.from < t.from)) continue
-    const { message, severity } = resolveRoutine(x.value, entry)
-    if (message)
-      issues.push({
-        from: t.from,
-        to: t.to,
-        message,
-        severity,
-        line: entry.line(t.from),
-        column: t.from - entry.source.lastIndexOf('\n', t.from - 1),
-      })
+  const includes = linkIncludes(entry, programs, routines, issues, allRules)
+  for (const caller of allRules ? programs : [entry]) {
+    if (caller !== entry) for (const issue of caller.issues) issues.push({ ...issue, file: caller.file })
+    for (const { x, t, kind } of caller.invocations) {
+      if (kind !== 'CALL') continue
+      if (x.kind !== 'literal' || x.type !== 'STRING') continue
+      if (caller.symbols.some((s) => s.kind === 'routine' && s.name === x.value && s.t.from < t.from))
+        continue
+      const { message, severity } = resolveRoutine(x.value, caller)
+      if (message)
+        issues.push({
+          from: t.from,
+          to: t.to,
+          message,
+          severity,
+          file: caller.file,
+          line: caller.line(t.from),
+          column: t.from - caller.source.lastIndexOf('\n', t.from - 1),
+        })
+    }
   }
   const routineRefs = []
   for (const name of routines.keys()) {
@@ -628,5 +638,6 @@ function link(entry, programs) {
     resolveRoutine,
     routineRefs,
     includes,
+    rootPrograms: allRules ? [...new Set(includes.roots.map((r) => r.target.program))] : undefined,
   }
 }

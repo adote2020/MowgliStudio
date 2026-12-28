@@ -5,7 +5,7 @@
   "files": [
     {
       "name": "filtrage-web.mwg",
-      "source": "ROUTINE Filtrage ON (Web.Request) {\n    CALL \"Verifier\"\n    IF autorise THEN {\n        MWG.Allow(Get(Messages, \"ok\"))\n    } ELSE {\n        MWG.Block(Get(Messages, \"refus\"))\n    }\n}"
+      "source": "ROUTINE Filtrage ON (Web.Request) {\n    CALL \"Verifier\"\n    IF autorise THEN {\n        MWG.Allow(Get(list_Messages, \"ok\"))\n    } ELSE {\n        MWG.Block(Get(list_Messages, \"refus\"))\n    }\n}"
     },
     {
       "name": "verification.mwg",
@@ -14,7 +14,7 @@
   ],
   "lists": [
     {
-      "id": "Catégories_autorisées",
+      "id": "list_Catgoriesautorises",
       "name": "Catégories autorisées",
       "kind": "Category",
       "values": [
@@ -23,7 +23,7 @@
       ]
     },
     {
-      "id": "Messages",
+      "id": "list_Messages",
       "name": "Messages",
       "kind": "MAP",
       "values": [

@@ -1,6 +1,6 @@
 import React, { useLayoutEffect, useRef } from 'react'
-import { EditorState, Compartment, Facet } from '@codemirror/state'
-import { listTypes, lookups } from './lists.js'
+import { EditorState, Compartment, Facet, Transaction } from '@codemirror/state'
+import { listTypes, lookups, listIDs } from './lists.js'
 import { Decoration, EditorView, keymap, hoverTooltip, showTooltip, placeholder } from '@codemirror/view'
 import { basicSetup } from 'codemirror'
 import { indentWithTab } from '@codemirror/commands'
@@ -166,7 +166,7 @@ function complete(context) {
     const tp =
       parsed.calls.findLast((a) => a.to === point)?.type ||
       vars.findLast((a) => a.name === prefix)?.type ||
-      listTypes.get(lists.find((l) => l.id === prefix)?.kind)?.type
+      listTypes.get(lists.find((l) => listIDs(l).includes(prefix))?.kind)?.type
     const pool = new Map()
     for (const sig of signatures) {
       if (sig.name === 'DEBUG' || (sig.memberExample && !tp)) continue
@@ -276,7 +276,7 @@ const info = hoverTooltip(
           '\nGlobale · Root Policy · ligne ' +
           (p.policy || p).line(global.t.from),
       )
-    const resource = lists.find((l) => l.id === token?.v)
+    const resource = lists.find((l) => listIDs(l).includes(token?.v))
     if (resource)
       return tooltip(
         token.from,
@@ -327,6 +327,20 @@ const folds = foldService.of((state, start, end) => {
   }
   return null
 })
+// Une réorganisation dans l’explorateur peut modifier plusieurs documents à la fois.
+// Conserver la sélection et réserver l'annulation de ce changement au projet.
+function syncDocument(state, source) {
+  const before = state.doc.toString()
+  let from = 0,
+    end = 0
+  while (from < before.length && before[from] === source[from]) from++
+  while (end < Math.min(before.length, source.length) - from && before.at(-end - 1) === source.at(-end - 1))
+    end++
+  return state.update({
+    changes: { from, to: before.length - end, insert: source.slice(from, source.length - end) },
+    annotations: [Transaction.remote.of(true), Transaction.addToHistory.of(false)],
+  })
+}
 const wrap = new Compartment()
 const debug = new Compartment()
 export function CodeEditor({ file, program, onChange, onCursor, editor, cache, wrapLines, debugLine }) {
@@ -338,37 +352,39 @@ export function CodeEditor({ file, program, onChange, onCursor, editor, cache, w
   update.current = onChange
   useLayoutEffect(() => {
     const stored = cache.current.get(file)
-    const state =
-      stored?.doc.toString() === source
+    const state = stored
+      ? stored.doc.toString() === source
         ? stored
-        : EditorState.create({
-            doc: source,
-            extensions: [
-              EditorView.contentAttributes.of({ 'aria-label': 'Éditeur MOWGLI', spellcheck: 'false' }),
-              keymap.of([{ key: 'Tab', run: acceptCompletion }, indentWithTab]),
-              basicSetup,
-              file === ROOT_POLICY
-                ? placeholder(
-                    'Déclarez ici les valeurs partagées par toutes les routines.\nElles sont réinitialisées à chaque simulation.\n\nNUMBER compteur = 0\nSTRING domaine = MWG.Url.Host\nVECTOR<STRING> sites = "example.org", "example.net"',
-                  )
-                : [],
-              language,
-              syntaxHighlighting(colors),
-              info,
-              parameters,
-              folds,
-              indentUnit.of('    '),
-              wrap.of([]),
-              debug.of([]),
-              autocompletion({ override: [complete], activateOnTyping: true, maxRenderedOptions: 30 }),
-              listConfig.of(resources.of(lists)),
-              project.of(active),
-              EditorView.updateListener.of((u) => {
-                if (u.docChanged) update.current(u.state.doc.toString())
-                if (u.selectionSet || u.docChanged) cursor(u.state)
-              }),
-            ],
-          })
+        : syncDocument(stored, source).state
+      : EditorState.create({
+          doc: source,
+          extensions: [
+            EditorView.contentAttributes.of({ 'aria-label': 'Éditeur MOWGLI', spellcheck: 'false' }),
+            keymap.of([{ key: 'Tab', run: acceptCompletion }, indentWithTab]),
+            basicSetup,
+            file === ROOT_POLICY
+              ? placeholder(
+                  'Déclarez ici les valeurs partagées par toutes les routines.\nElles sont réinitialisées à chaque simulation.\n\nNUMBER compteur = 0\nSTRING domaine = MWG.Url.Host\nVECTOR<STRING> sites = "example.org", "example.net"',
+                )
+              : [],
+            language,
+            syntaxHighlighting(colors),
+            info,
+            parameters,
+            folds,
+            indentUnit.of('    '),
+            wrap.of([]),
+            debug.of([]),
+            autocompletion({ override: [complete], activateOnTyping: true, maxRenderedOptions: 30 }),
+            listConfig.of(resources.of(lists)),
+            project.of(active),
+            EditorView.updateListener.of((u) => {
+              if (u.docChanged && !u.transactions.some((t) => t.annotation(Transaction.remote)))
+                update.current(u.state.doc.toString())
+              if (u.selectionSet || u.docChanged) cursor(u.state)
+            }),
+          ],
+        })
     function cursor(s) {
       const p = s.selection.main.head,
         l = s.doc.lineAt(p)
@@ -387,29 +403,29 @@ export function CodeEditor({ file, program, onChange, onCursor, editor, cache, w
   }, [lists, file])
   useLayoutEffect(() => {
     const view = editor.current
-    if (view.state.doc.toString() === source)
-      view.dispatch(
-        setDiagnostics(
-          view.state,
-          program.issues
-            .filter((a) => !a.file || a.file === file)
-            .map((issue) =>
-              issue.replacement
-                ? {
-                    ...issue,
-                    actions: [
-                      {
-                        name: 'Remplacer par ' + issue.replacement,
-                        apply(view, from, to) {
-                          view.dispatch({ changes: { from, to, insert: issue.replacement } })
-                        },
+    if (view.state.doc.toString() !== source) view.dispatch(syncDocument(view.state, source))
+    view.dispatch(
+      setDiagnostics(
+        view.state,
+        program.issues
+          .filter((a) => !a.file || a.file === file)
+          .map((issue) =>
+            issue.replacement
+              ? {
+                  ...issue,
+                  actions: [
+                    {
+                      name: 'Remplacer par ' + issue.replacement,
+                      apply(view, from, to) {
+                        view.dispatch({ changes: { from, to, insert: issue.replacement } })
                       },
-                    ],
-                  }
-                : issue,
-            ),
-        ),
-      )
+                    },
+                  ],
+                }
+              : issue,
+          ),
+      ),
+    )
   }, [program])
   useLayoutEffect(() => {
     editor.current.dispatch({ effects: wrap.reconfigure(wrapLines ? [EditorView.lineWrapping] : []) })

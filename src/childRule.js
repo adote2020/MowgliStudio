@@ -7,7 +7,7 @@ export function parentRoutines(program, row) {
 }
 
 // CodeMirror et le parseur comptent les sauts de ligne comme un seul caractère.
-function includeEdit(source, routine, command) {
+export function includeEdit(source, routine, command) {
   if (!routine) {
     const prefix = source && !source.endsWith('\n') ? '\n' : ''
     return { from: source.length, to: source.length, insert: prefix + command + '\n' }
@@ -28,16 +28,18 @@ function includeEdit(source, routine, command) {
   }
 }
 
-function applyEdit(program, change) {
+export function applyEdit(program, change) {
   const { raw } = program
   const { from, to, insert } = change
   const eol = raw.match(/\r\n?|\n/)?.[0] || '\n'
-  let offset = from
+  let start = from,
+    end = to
   for (const match of raw.matchAll(/\r\n/g)) {
-    if (match.index >= offset) break
-    offset++
+    if (match.index >= end) break
+    if (match.index < start) start++
+    end++
   }
-  return raw.slice(0, offset) + insert.replaceAll('\n', eol) + raw.slice(offset + to - from)
+  return raw.slice(0, start) + insert.replaceAll('\n', eol) + raw.slice(end)
 }
 
 export function prepareChild(programs, parentFile, routineName, draft) {

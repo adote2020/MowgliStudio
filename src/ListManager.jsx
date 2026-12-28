@@ -17,7 +17,7 @@ import {
 import { CsvImport } from './CsvImport.jsx'
 import { exportCsv } from './listCsv.js'
 import { Icon, Select, Modal } from './panels.jsx'
-import { listTypes, usages, listID, makeList } from './lists.js'
+import { listTypes, usages, listID, makeList, listCollision } from './lists.js'
 import { index } from './catalog.js'
 
 const emptyPair = () => ['', '']
@@ -55,8 +55,9 @@ export function ListManager({ lists, initial, commit, insert, close }) {
   useEffect(() => {
     if (rowsRef.current) rowsRef.current.scrollTop = 0
   }, [activePage])
-  const listId = listID(name)
-  const collides = lists.some((l) => l.id === listId && l.id !== selected)
+  const unchanged = current?.name === name
+  const listId = unchanged ? current.id : listID(name)
+  const collides = !unchanged && listCollision(lists, listId, selected)
   const length =
     kind === 'MAP'
       ? pairs.filter(([k, v]) => k || v).length
@@ -259,6 +260,14 @@ export function ListManager({ lists, initial, commit, insert, close }) {
               <code>{listId || '—'}</code>
               <code>{spec.type}</code>
             </div>
+            {name && !listId && (
+              <small className="error">Ajoutez une lettre de A à Z, un chiffre ou un underscore.</small>
+            )}
+            {unchanged && listId !== listID(name) && (
+              <small className="warn">
+                Ancien ID conservé pour éviter un conflit. Renommez la liste pour générer un nouvel ID.
+              </small>
+            )}
             {collides && (
               <span role="alert" className="error">
                 L’ID « {listId} » est déjà utilisé.
@@ -275,7 +284,7 @@ export function ListManager({ lists, initial, commit, insert, close }) {
               <button
                 type="button"
                 className="secondary"
-                disabled={!name.trim() || collides}
+                disabled={!listId || collides}
                 title="Télécharger les valeurs affichées au format CSV"
                 onClick={downloadCsv}
               >
@@ -401,7 +410,7 @@ export function ListManager({ lists, initial, commit, insert, close }) {
               <button
                 className="primary"
                 onClick={store}
-                disabled={collides || !name.trim() || (!!current && !dirty)}
+                disabled={collides || !listId || (!!current && !dirty)}
               >
                 <Save />
                 Enregistrer

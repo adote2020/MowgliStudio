@@ -28,7 +28,7 @@ const values = (step) => Object.fromEntries(step.vars.map((v) => [v.name, v.valu
 
 test('Initialisation unique, chaînes, nombres et listes partagés après deux CALL imbriqués', () => {
   const p = project(
-    'NUMBER total = 0\nSTRING domaine = MWG.Url.Host\nVECTOR<STRING> sites = Domaine_Blacklist\nMAP<STRING,STRING> codes = MWG.GetMapByName("Codes")',
+    'NUMBER total = 0\nSTRING domaine = MWG.Url.Host\nVECTOR<STRING> sites = list_DomaineBlacklist\nMAP<STRING,STRING> codes = MWG.GetMapByName("Codes")',
     'STRING local = "appelant" CALL "A" CALL "A" IF total == 2 AND Size(sites) == 3 AND Contains(sites,domaine) AND Get(codes,"site")==domaine THEN MWG.Allow(local)',
     {
       'a.mwg': 'ROUTINE A ON () { STRING local = "enfant" CALL "B" DEBUG(total) }',
