@@ -707,7 +707,12 @@ function Workspace({ existing, importedName, replace }) {
                   <button
                     key={i}
                     className={s.kind}
-                    title={(s.type || 'ROUTINE') + ' ' + s.name}
+                    title={
+                      (s.type || 'ROUTINE') +
+                      ' ' +
+                      s.name +
+                      (s.attributes?.displayName ? ' · ' + s.attributes.displayName : '')
+                    }
                     onClick={() => go(program.line(s.t.from))}
                   >
                     {s.kind === 'routine' ? (
@@ -1052,7 +1057,7 @@ function Workspace({ existing, importedName, replace }) {
                   ))}
               {dialog === 'À propos' && (
                 <>
-                  <b>Mowgli Studio · 0.8</b>
+                  <b>Mowgli Studio · 0.8.1</b>
                   <p>
                     IDE indépendant pour le langage de politique Skyhigh SSE. Les fichiers et les paramètres
                     sont enregistrés dans ce navigateur. Utilisez Fichier → Exporter le projet pour les

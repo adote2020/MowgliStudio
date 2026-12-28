@@ -41,6 +41,7 @@ export function lex(src, lists = []) {
   return out
 }
 export const ROOT_POLICY = 'Root Policy'
+export const attributeNames = ['enabled', 'displayName', 'prerun']
 
 function parse(src, lists, file, globals = [], configs = defaultConfigs) {
   const objects = new Map(configs.map((c) => [c.id, c]))
@@ -311,6 +312,34 @@ function parse(src, lists, file, globals = [], configs = defaultConfigs) {
       scope = parent
     }
   }
+  let attributeHints
+  function routineAttributes() {
+    const attributes = {}
+    if (!eat('[')) return attributes
+    do {
+      // La complétion analyse le texte jusqu'au curseur, parfois au milieu d'un nom.
+      if (!at().v || (!at(1).v && /^[A-Za-z_]\w*$/.test(at().v))) {
+        attributeHints = attributeNames.filter((name) => !Object.hasOwn(attributes, name))
+      }
+      const key = id()
+      const name = key.v
+      const known = attributeNames.includes(name)
+      if (name === 'enable') report(key, 'Attribut « enable » inconnu. Utilisez « enabled ».')
+      else if (!known) report(key, 'Attribut de routine inconnu « ' + name + ' ».')
+      else if (Object.hasOwn(attributes, name)) report(key, 'Attribut « ' + name + ' » déjà défini.')
+      need('=')
+      if (!at().v.startsWith('"')) fail('Valeur d’attribut attendue entre guillemets.')
+      const { value, t } = atom()
+      if (known) {
+        if (name !== 'displayName' && !/^(true|false)$/i.test(value))
+          report(t, '« ' + name + ' » attend "true" ou "false".')
+        attributes[name] = value
+      }
+    } while (eat(','))
+    if (is('{')) report(at(), '« ] » attendu avant le corps de la routine.')
+    else need(']')
+    return attributes
+  }
   function statement() {
     const t = at(),
       s = t.v
@@ -334,7 +363,8 @@ function parse(src, lists, file, globals = [], configs = defaultConfigs) {
           } while (eat(','))
         need(')')
       }
-      const node = { kind: 'routine', name, t, events, visible: [...scope.keys()] }
+      const attributes = routineAttributes()
+      const node = { kind: 'routine', name, t, events, attributes, visible: [...scope.keys()] }
       symbols.push(node)
       const old = routine
       routine = name
@@ -483,6 +513,7 @@ function parse(src, lists, file, globals = [], configs = defaultConfigs) {
     lists,
     configs,
     settings,
+    attributeHints,
     source: src,
     valid: !issues.some((a) => a.severity === 'error'),
   }

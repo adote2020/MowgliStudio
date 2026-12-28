@@ -1,0 +1,3 @@
+ROUTINE verif_category ON (Web.Request, Web.Response, EmbeddedObject) [enabled="true", displayName="verif category", prerun="false"] {
+    DEBUG("bonjour")
+}

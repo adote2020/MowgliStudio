@@ -15,10 +15,10 @@ import { tags } from '@lezer/highlight'
 import { setDiagnostics } from '@codemirror/lint'
 import { autocompletion, snippetCompletion, acceptCompletion } from '@codemirror/autocomplete'
 import { keywords, types, index, signatures, triggers, help, match } from './catalog.js'
-import { analyze, lex, ROOT_POLICY } from './language.js'
+import { analyze, lex, ROOT_POLICY, attributeNames } from './language.js'
 
 const language = StreamLanguage.define({
-  startState: () => ({ prev: '', depth: 0 }),
+  startState: () => ({ prev: '', depth: 0, header: false }),
   token(stream, state) {
     if (stream.eatSpace()) return null
     const prev = state.prev
@@ -33,16 +33,20 @@ const language = StreamLanguage.define({
     }
     if (stream.match(/^[a-zA-Z_]\w*/)) {
       const name = (state.prev = stream.current())
+      if (name === 'ROUTINE') state.header = true
       if (prev === 'ROUTINE') return 'def'
+      if (state.header && (prev === '[' || prev === ',') && attributeNames.includes(name))
+        return 'propertyName'
       if (keywords.includes(name)) return 'keyword'
       if (types.has(name)) return 'typeName'
       if (prev === '.' || stream.peek() === '.' || index.has(name)) return 'propertyName'
       return 'variableName'
     }
     const ch = (state.prev = stream.next())
+    if (ch === '{' || ch === ']') state.header = false
     if (ch === '{') state.depth++
     if (ch === '}') state.depth = Math.max(0, state.depth - 1)
-    return /[(){}]/.test(ch) ? 'bracket' : null
+    return '(){}[]'.includes(ch) ? 'bracket' : null
   },
   indent: (state, text, context) => (state.depth - Number(/^\s*}/.test(text))) * context.unit,
   languageData: {
@@ -122,10 +126,23 @@ function complete(context) {
   }
   if (/(?:#|\/\/)[^"]*$/.test(tail) || tail.replace(/\\"/g, '').split('"').length % 2 === 0) return null
   const last = context.matchBefore(/[\p{L}\p{M}\p{N}_.-]*/u)
-  if (!last.text && !context.explicit) return null
+  if (!last.text && !context.explicit && !/[\[,]\s*$/.test(tail)) return null
   const projectState = context.state.facet(project).current
   const globals = projectState.policy?.globals || []
   const { configs } = projectState
+  const parsed = analyze(before, lists, globals, configs)
+  if (parsed.attributeHints) {
+    const values = { enabled: 'true', displayName: 'Nom', prerun: 'false' }
+    const hasValue = /^\s*=/.test(
+      context.state.sliceDoc(context.pos, context.state.doc.lineAt(context.pos).to),
+    )
+    const options = parsed.attributeHints.map((label) => {
+      const item = { label, type: 'property', detail: 'Attribut de routine' }
+      return hasValue ? item : snippetCompletion(label + '="#{' + values[label] + '}"', item)
+    })
+    return { from: last.from, options }
+  }
+  if (!last.text && !context.explicit) return null
   const expected = index.get(before.match(/\b(MWG\.\w+)\s*\(\s*(?:MWG\.)?\w*$/)?.[1])?.map((s) => s.args[0])
   const configOptions = configs
     .filter((c) => !expected || expected.includes(c.type))
@@ -136,8 +153,7 @@ function complete(context) {
       info: 'Configuration · ' + (c.description || c.id),
       boost: expected ? 45 : 0,
     }))
-  const parsed = analyze(before, lists, globals, configs),
-    vars = [...globals, ...parsed.symbols.filter((a) => a.kind === 'declare')]
+  const vars = [...globals, ...parsed.symbols.filter((a) => a.kind === 'declare')]
   const dot = last.text.lastIndexOf('.'),
     prefix = last.text.slice(0, dot)
   let from = last.from,

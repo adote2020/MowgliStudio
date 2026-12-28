@@ -4,7 +4,7 @@
 
 ## Ouvrir et tester
 
-Ouvrir [dist/index.html](dist/index.html) dans Chrome ou Edge. Le fichier contient l’application, les polices et les références de signatures. Pour le déplacer sur un autre ordinateur, seul ce fichier est nécessaire.
+[Télécharger le projet complet au format ZIP](https://github.com/adote2020/MowgliStudio/archive/refs/heads/main.zip), extraire l’archive et ouvrir [dist/index.html](dist/index.html) dans Chrome ou Edge. Le fichier contient l’application, les polices et les références de signatures. Pour le déplacer sur un autre ordinateur, seul ce fichier est nécessaire.
 
 1. Le fichier **filtrage-web.mwg** contient une règle de démonstration. Avec les valeurs initiales, la branche du domaine de confiance appelle `MWG.Allow`.
 2. Dans **Simulateur**, saisir `https://example.org/doc`, puis **Simuler** ou **Ctrl+Entrée**. La règle appelle `MWG.Block`. Cliquer sur une ligne de la console pour retrouver l’instruction. **Variables** affiche les dernières valeurs observées.
@@ -157,6 +157,18 @@ Importer [audit.mwg](exemples/root-policy/audit.mwg) puis [test.mwg](exemples/ro
 - Une règle lit et modifie une globale directement par son nom. La redéclaration et une affectation de type incompatible produisent une erreur. Les actions, les conditions et les routines se placent dans les fichiers de règles.
 - Pour partir d’une liste existante, choisir **Insérer une liste** puis **Déclaration**. Par exemple, `VECTOR<STRING> sites = Domaine_Blacklist` initialise une copie de la liste. Une routine peut ensuite écrire `sites = Add(sites, MWG.Url.Host)`. Pour une MAP, utiliser par exemple `MAP<STRING,STRING> roles = MWG.GetMapByName("Rôles proxy")` puis `roles = Set(roles, "IT", "autorisé")`. Les changements de la simulation ne modifient pas les listes SSE enregistrées.
 - La complétion signale les variables de Root Policy. Les panneaux **Variables** et **Débogage** les identifient par la mention **Globale**. Un clic sur une erreur d’initialisation ouvre la ligne concernée dans Root Policy.
+
+## Attributs de routine
+
+Les attributs facultatifs se placent entre les déclencheurs et l’accolade. L’éditeur propose les noms disponibles entre crochets avec **Ctrl+Espace**.
+
+```mowgli
+ROUTINE verif_category ON (Web.Request, Web.Response, EmbeddedObject) [enabled="true", displayName="verif category", prerun="false"] {
+    DEBUG("bonjour")
+}
+```
+
+`enabled` et `prerun` acceptent les valeurs `"true"` et `"false"`. Le nom affiché `displayName` apparaît au survol dans le plan. Pour appeler cette routine, utilisez `CALL "verif_category"`. Le simulateur conserve les attributs comme métadonnées et continue de suivre les déclencheurs et les appels explicites.
 
 ## Appeler une routine du projet
 
