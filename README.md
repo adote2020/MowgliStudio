@@ -2,6 +2,10 @@
 
 Éditeur Web indépendant, en français, pour le langage de politique MOWGLI de Skyhigh SSE. Aucun compte, serveur ou appel au proxy n’est nécessaire.
 
+**[Ouvrir Mowgli Studio en ligne](https://adote2020.github.io/MowgliStudio/)**
+
+Le site enregistre les règles dans le navigateur de chaque utilisateur. Pour passer du fichier local au site ou changer de poste, utilisez **Fichier → Exporter le projet…** depuis l’ancienne version, puis **Fichier → Importer un projet…** dans la nouvelle. Les projets ne se synchronisent pas automatiquement.
+
 ## Ouvrir et tester
 
 [Télécharger le projet complet au format ZIP](https://github.com/adote2020/MowgliStudio/archive/refs/heads/main.zip), extraire l’archive et ouvrir [dist/index.html](dist/index.html) dans Chrome ou Edge. Le fichier contient l’application, les polices et les références de signatures. Pour le déplacer sur un autre ordinateur, seul ce fichier est nécessaire.
