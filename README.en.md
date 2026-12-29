@@ -190,9 +190,31 @@ VECTOR<STRING> sites
 Use **File → Import file…** to import [audit.mwg](exemples/root-policy/audit.mwg), then [test.mwg](exemples/root-policy/test.mwg). Simulate **test.mwg**. Each call to `Audit` increments `compteur` and appends the domain to `sites`. After two calls, the console shows `2` and a vector containing the same domain twice. Run the simulation again to verify that the counter starts at zero.
 
 - Studio evaluates declarations in order, once per simulation, before the active file runs. They can use the HTTP context, SSE lists and previously declared variables. Click **Simulate** in the Root Policy tab to check initialization alone.
-- Rules can read and write a global variable by name. Redeclaring it or assigning a value of an incompatible type produces an error. Put actions, conditions and routines in rule files.
+- Rules can read and write a global variable by name. Keep actions, assignments and routines in rule files.
 - To start from an existing list, choose **Insert a list** and then **Declaration**. For example, `VECTOR<STRING> sites = list_DomaineBlacklist` initializes a copy of the list. A routine can then run `sites = Add(sites, MWG.Url.Host)`. For a MAP, use `MAP<STRING,STRING> roles = MWG.GetMapByName("Proxy roles")` followed by `roles = Set(roles, "IT", "allowed")`. Changes during simulation leave the saved SSE lists intact.
 - Autocomplete identifies Root Policy variables. **Variables** and **Debug** mark them as **Global**. Click an initialization error to open the corresponding line in Root Policy.
+
+### Conditional global declarations
+
+Use `IF`, `ELSE IF` and `ELSE` in **Root Policy** to declare variables or lists. Conditions can be nested. The simulator evaluates only the declarations in the selected branch, so it skips copying lists from the other branch. Mutually exclusive branches can declare the same name with the same type.
+
+```mowgli
+MWG.URL currentURL = MWG.Url()
+IF MWG.Host(currentURL) == "www.google.com" THEN {
+    STRING protocol = "https"
+    STRING double_separator = "//"
+}
+```
+
+In a rule, check the variable with `Valid` before using it. The editor knows its type even when the variable is absent from the current simulation.
+
+```mowgli
+IF Valid(protocol) THEN {
+    DEBUG(protocol + ":" + double_separator)
+}
+```
+
+With `https://www.google.com`, the console prints `https://`. With `https://example.org`, both strings are absent from **Variables**. For an exact URL comparison, use `currentURL.ToString == "https://www.google.com/"` because the simulator adds a trailing slash to a domain with no path.
 
 ## Routine attributes
 
@@ -352,6 +374,10 @@ ROUTINE VerifAcces ON ANY {
 ### Temporary simulation variables
 
 `MWG.SetUserDefinedVar` creates a variable or replaces its value. Its name is a case-sensitive string. Routines run through `CALL` or `INCLUDE` and subsequent rules in the ruleset share these variables during the same simulation. Each new run starts with an empty store.
+
+Inside `MWG.UserDefinedVar(`, type part of a name or press **Ctrl+Space**. **Enter** or **Tab** inserts the key with its quotes. Each suggestion shows the value type, file and line of the write. If several rules write to the same key, highlight the suggestion to see the other locations.
+
+Autocomplete checks all project rules, including files in closed tabs. It recognizes quoted names and concatenations of fixed strings. You can still enter names computed at runtime. A suggestion does not guarantee that the rule that sets the variable has already run.
 
 ```mowgli
 MWG.SetUserDefinedVar("demo.doAllow", TRUE)

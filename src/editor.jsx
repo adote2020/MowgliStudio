@@ -18,6 +18,7 @@ import { setDiagnostics } from '@codemirror/lint'
 import { autocompletion, snippetCompletion, acceptCompletion } from '@codemirror/autocomplete'
 import { keywords, types, index, signatures, triggers, help, match } from './catalog.js'
 import { analyze, lex, ROOT_POLICY, attributeNames, rulesetVariables } from './language.js'
+import { completeUserDefined } from './userDefinedCompletion.js'
 
 const language = StreamLanguage.define({
   startState: () => ({ prev: '', depth: 0, header: false }),
@@ -97,12 +98,14 @@ function complete(context) {
   const before = context.state.sliceDoc(0, context.pos)
   const tail = before.split('\n').pop()
   const lists = context.state.facet(resources)
+  const projectState = context.state.facet(project).current
+  const userDefined = completeUserDefined(context, before, projectState)
+  if (userDefined) return userDefined
   const invocation = tail.match(/\b(CALL|INCLUDE)(?:\s*\(\s*|\s+)(?:"([^"]*)|(\w*))$/)
   if (invocation && !/(?:#|\/\/)/.test(tail.slice(0, invocation.index))) {
     const quoted = invocation[2] !== undefined
     const hasEnd = quoted && context.state.sliceDoc(context.pos, context.pos + 1) === '"'
-    const p = context.state.facet(project).current
-    const refs = invocation[1] === 'INCLUDE' ? p.includes.refs : p.routineRefs
+    const refs = invocation[1] === 'INCLUDE' ? projectState.includes.refs : projectState.routineRefs
     const options = refs.map(({ name, file, line }) => ({
       label: name,
       type: 'function',
@@ -133,7 +136,6 @@ function complete(context) {
   if (/(?:#|\/\/)[^"]*$/.test(tail) || tail.replace(/\\"/g, '').split('"').length % 2 === 0) return null
   const last = context.matchBefore(/[\p{L}\p{M}\p{N}_.-]*/u)
   if (!last.text && !context.explicit && !/[\[,]\s*$/.test(tail)) return null
-  const projectState = context.state.facet(project).current
   const globals = projectState.policy?.globals || []
   const { configs } = projectState
   const shared = rulesetVariables(projectState, context.pos)
@@ -208,6 +210,7 @@ function complete(context) {
         label: s.name,
         type: 'variable',
         detail: globals.includes(s) ? s.type + ' · Root Policy' : s.file ? s.type + ' · Ruleset · ' + s.file : s.type,
+        info: s.conditional ? tr('Déclaration conditionnelle') + ' · Valid(' + s.name + ')' : undefined,
         boost: 15,
       })),
       ...keywords
@@ -284,7 +287,8 @@ const info = hoverTooltip(
           ' ' +
           global.name +
           tr('\nGlobale · Root Policy · ligne ') +
-          (p.policy || p).line(global.t.from),
+          (p.policy || p).line(global.t.from) +
+          (global.conditional ? '\n' + tr('Déclaration conditionnelle') + ' · Valid(' + global.name + ')' : ''),
       )
     const shared = rulesetVariables(p, pos).find((s) => s.name === token?.v)
     if (shared)
@@ -401,7 +405,13 @@ export function CodeEditor({ file, program, onChange, onCursor, editor, cache, w
             indentUnit.of('    '),
             wrap.of([]),
             debug.of([]),
-            autocompletion({ override: [complete], activateOnTyping: true, maxRenderedOptions: 30 }),
+            autocompletion({
+              override: [complete],
+              activateOnTyping: true,
+              activateOnCompletion: (c) =>
+                c.type === 'function' && (c.label === 'UserDefinedVar' || c.label === 'MWG.UserDefinedVar'),
+              maxRenderedOptions: 30,
+            }),
             listConfig.of(resources.of(lists)),
             project.of(active),
             EditorView.updateListener.of((u) => {

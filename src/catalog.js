@@ -48,6 +48,7 @@ export const help = {
   EndsWith: 'Vérifie le suffixe de la chaîne.',
   StartsWith: 'Vérifie le préfixe de la chaîne.',
   ToString: 'Convertit la valeur en chaîne de caractères.',
+  Valid: 'Vérifie si la valeur est valide. En simulation, Valid(nom) renvoie FALSE si la déclaration globale a été ignorée.',
   ToLower: 'Convertit en minuscules.',
   Find: 'Renvoie la position de la première occurrence ou −1.',
   Add: 'Renvoie une copie du vecteur avec un élément supplémentaire.',

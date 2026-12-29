@@ -322,6 +322,18 @@ function parse(src, lists, file, globals = [], configs = defaultConfigs, binding
       scope = parent
     }
   }
+  function policyDeclarations(body) {
+    const declarations = new Map()
+    for (const node of body) {
+      if (node.kind === 'declare') declarations.set(node.name, node)
+      else if (node.kind === 'if') {
+        for (const decl of node.declarations) declarations.set(decl.name, decl)
+      } else {
+        report(node.t, tr('Root Policy accepte les déclarations globales et les conditions IF qui en contiennent.'))
+      }
+    }
+    return declarations
+  }
   let attributeHints
   function routineAttributes(header) {
     const attributes = {}
@@ -394,7 +406,22 @@ function parse(src, lists, file, globals = [], configs = defaultConfigs, binding
       const cond = expression()
       check(cond.t, cond.type, 'BOOLEAN')
       need('THEN')
-      return { kind: 'if', t, cond, yes: block(), no: eat('ELSE') ? block() : [] }
+      const node = { kind: 'if', t, cond, yes: block(), no: eat('ELSE') ? block() : [] }
+      if (file === ROOT_POLICY) {
+        // Les deux branches ont été analysées séparément. Publier leurs types après le IF.
+        const declarations = policyDeclarations(node.yes)
+        for (const [name, decl] of policyDeclarations(node.no)) {
+          const other = declarations.get(name)
+          if (other) check(decl.t, decl.type, other.type)
+          else declarations.set(name, decl)
+        }
+        node.declarations = [...declarations.values()]
+        for (const decl of node.declarations) {
+          decl.conditional = true
+          scope.set(decl.name, decl.type)
+        }
+      }
+      return node
     }
     if (eat('LOOP') || eat('FOR')) {
       let name
@@ -519,12 +546,8 @@ function parse(src, lists, file, globals = [], configs = defaultConfigs, binding
     if (!(e instanceof RangeError)) throw e
     report(at(), tr('Imbrication trop profonde.'))
   }
-  if (file === ROOT_POLICY) {
-    for (const n of roots) {
-      if (n.kind !== 'declare')
-        report(n.t, tr('Root Policy accepte uniquement les déclarations de variables et de listes globales.'))
-    }
-  } else if (!roots.length && !issues.length) report(at(), tr('Aucune instruction à valider.'))
+  if (file === ROOT_POLICY) globals = [...policyDeclarations(roots).values()]
+  else if (!roots.length && !issues.length) report(at(), tr('Aucune instruction à valider.'))
   const lines = [0]
   for (let j = 0; j < src.length; j++) if (src[j] === '\n') lines.push(j + 1)
   const line = (p) => {
@@ -544,7 +567,7 @@ function parse(src, lists, file, globals = [], configs = defaultConfigs, binding
   return {
     file,
     bindings,
-    globals: file === ROOT_POLICY ? roots.filter((n) => n.kind === 'declare') : globals,
+    globals,
     roots,
     issues,
     symbols,
@@ -682,6 +705,33 @@ function rulesetScopes(layout) {
   return scopes
 }
 
+// Ne proposer que les clés connues sans exécuter les règles.
+function staticKey(node) {
+  const pending = [node], parts = []
+  while (pending.length) {
+    const part = pending.pop()
+    if (part.type !== 'STRING') return
+    if (part.kind === 'binary' && part.op === '+') pending.push(part.b, part.a)
+    else if (part.kind === 'literal' && typeof part.value === 'string') parts.push(part.value)
+    else return
+  }
+  return parts.join('')
+}
+
+function userDefinedRefs(programs) {
+  const refs = new Map()
+  for (const program of programs) {
+    for (const call of program.calls) {
+      if (call.name !== 'MWG.SetUserDefinedVar' || call.type !== 'VOID' || call.args.length !== 2) continue
+      const name = staticKey(call.args[0])
+      if (!name) continue
+      if (!refs.has(name)) refs.set(name, [])
+      refs.get(name).push({ file: program.file, line: program.line(call.from), type: call.args[1].type })
+    }
+  }
+  return refs
+}
+
 function link(entry, programs, allRules = false, ruleset, members = ruleset?.members) {
   const routines = new Map()
   function register(program, node) {
@@ -755,6 +805,7 @@ function link(entry, programs, allRules = false, ruleset, members = ruleset?.mem
     valid: !issues.some((i) => i.severity === 'error'),
     resolveRoutine,
     routineRefs,
+    userDefinedRefs: () => userDefinedRefs(programs),
     includes,
     rootPrograms,
     ruleset,

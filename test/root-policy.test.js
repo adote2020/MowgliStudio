@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { analyzeProject, ROOT_POLICY } from '../src/language.js'
+import { analyzePolicy, analyzeProject, ROOT_POLICY } from '../src/language.js'
+import { ruleEvents } from '../src/ruleSettings.js'
 import { makeList } from '../src/lists.js'
 import { simulate } from '../src/runtime.js'
 import { defaults } from '../src/samples.js'
@@ -25,6 +26,98 @@ const lists = [
 const project = (policy, src, files = {}) =>
   analyzeProject({ [main]: src, ...files, [ROOT_POLICY]: policy }, main, lists)
 const values = (step) => Object.fromEntries(step.vars.map((v) => [v.name, v.value]))
+
+test('Root Policy expose les types du IF mais initialise uniquement la branche exécutée', () => {
+  const policy = [
+    'MWG.URL currentURL = MWG.Url()',
+    'IF (currentURL.ToString == "https://www.google.com/") THEN {',
+    '  STRING protocol = "https"',
+    '  STRING double_separator = "//"',
+    '  VECTOR<STRING> blacklist = list_DomaineBlacklist',
+    '}',
+    'IF Valid(protocol) THEN STRING prefix = protocol + ":" + double_separator',
+  ].join('\n')
+  const p = project(policy, 'IF Valid(prefix) THEN MWG.Allow(prefix) ELSE MWG.Block("absent")')
+  assert.deepEqual(p.issues, [])
+  assert.deepEqual(p.globals.filter((g) => g.conditional).map((g) => g.name),
+    ['protocol', 'double_separator', 'blacklist', 'prefix'])
+  const yes = simulate(p, { ...defaults, url: 'https://www.google.com' })
+  assert.equal(yes.reason, 'https://')
+  assert.equal(values(yes).blacklist, '["interdit.fr"]')
+  assert.ok(yes.vars.every((v) => v.global))
+  const no = simulate(p, defaults)
+  assert.equal(no.reason, 'absent')
+  assert.deepEqual(values(no), { currentURL: defaults.url })
+  assert.ok(no.history.every((s) => s.vars.every((v) => v.name === 'currentURL')))
+  assert.match(no.history.find((s) => s.condition === 'Valid(prefix)').tests[0].text, /globale absente/)
+})
+
+test('Les expressions des déclarations ignorées ne sont jamais évaluées, même en simulation isolée', () => {
+  const files = { [ROOT_POLICY]: 'IF FALSE THEN {\n NUMBER crash = 1 / 0\n' +
+    ' VECTOR<STRING> absent = MWG.StringListByName("inconnue")\n} ELSE { BOOLEAN ok = FALSE }' }
+  const p = analyzeProject(files, ROOT_POLICY)
+  assert.deepEqual(p.issues, [])
+  const result = simulate(p, defaults)
+  assert.equal(result.decision, 'neutral', result.reason)
+  assert.deepEqual(values(result), { ok: 'FALSE' })
+})
+
+test('IF imbriqués et ELSE IF peuvent déclarer le même nom avec le même type', () => {
+  const p = project('IF MWG.CommandName == "GET" THEN { IF TRUE THEN STRING choix="get" } ' +
+    'ELSE IF MWG.CommandName == "POST" THEN STRING choix="post" ELSE STRING choix="autre"\n' +
+    'STRING copie = choix', 'MWG.Allow(copie)')
+  assert.deepEqual(p.issues, [])
+  assert.deepEqual(p.globals.map((g) => g.name), ['choix', 'copie'])
+  for (const [method, expected] of [['GET', 'get'], ['POST', 'post'], ['PUT', 'autre']])
+    assert.equal(simulate(p, { ...defaults, method }).reason, expected)
+})
+
+test('Une globale conditionnelle reste modifiable dans CALL, INCLUDE et le Ruleset', () => {
+  const files = {
+    [ROOT_POLICY]: 'IF TRUE THEN NUMBER n = 0',
+    [main]: 'ROUTINE Test ON ANY { CALL "Ajout" INCLUDE "Enfant" }',
+    'appel.mwg': 'ROUTINE Ajout ON () { n = n + 1 }',
+    'enfant.mwg': 'ROUTINE Enfant ON ANY { n = n + 2 }',
+    'suite.mwg': 'ROUTINE Suite ON ANY { MWG.Allow(ToString(n)) }',
+  }
+  const group = { name: 'Test', events: ruleEvents, enabled: true, members: [main, 'suite.mwg'] }
+  const p = analyzePolicy(files, lists, new Map(), undefined, group)
+  assert.deepEqual(p.issues, [])
+  const result = simulate(p, defaults)
+  assert.equal(result.reason, '3')
+  assert.equal(result.history.filter((s) => s.file === ROOT_POLICY && s.changed === 'n').length, 1)
+  assert.equal(values(simulate(project(files[ROOT_POLICY], files[main], files), defaults)).n, '3')
+})
+
+test('Une globale ignorée ne peut être ni lue ni créée par simple affectation', () => {
+  for (const code of ['DEBUG(x)', 'x = 42']) {
+    const p = project('IF FALSE THEN NUMBER x = 1', 'ROUTINE Test ON ANY {\n' + code + '\n}')
+    assert.deepEqual(p.issues, [])
+    const r = simulate(p, defaults)
+    assert.equal(r.decision, 'unknown')
+    assert.match(r.reason, /x.*Root Policy/)
+    assert.equal(r.line, 2)
+    assert.deepEqual(values(r), {})
+  }
+  const guarded = project('IF FALSE THEN NUMBER x', 'IF Valid(x) AND x > 0 THEN MWG.Block("non")')
+  assert.equal(simulate(guarded, defaults).decision, 'neutral')
+})
+
+test('Les conditions ne contournent pas les restrictions de Root Policy ni les portées locales', () => {
+  for (const bad of [
+    'IF 1 THEN NUMBER x',
+    'IF TRUE THEN NUMBER x ELSE STRING x',
+    'IF TRUE THEN { NUMBER x NUMBER x }',
+    'IF TRUE THEN NUMBER x NUMBER x',
+    'IF TRUE THEN NUMBER x ELSE NUMBER y = x',
+    'IF TRUE THEN NUMBER x ELSE { IF FALSE THEN MWG.Allow("non") }',
+    'IF FALSE THEN { CALL "Autre" }',
+    'IF TRUE THEN { NUMBER x = 1 x = 2 }',
+    'IF TRUE THEN LOOP 2 { NUMBER x }',
+  ]) assert.equal(project(bad, 'DEBUG(1)').valid, false, bad)
+  assert.equal(project('IF TRUE THEN NUMBER x', 'STRING x').valid, false)
+  assert.equal(project('', 'IF TRUE THEN NUMBER local DEBUG(local)').valid, false)
+})
 
 test('Initialisation unique, chaînes, nombres et listes partagés après deux CALL imbriqués', () => {
   const p = project(

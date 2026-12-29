@@ -1,4 +1,5 @@
 import { tr } from './i18n.js'
+import { ROOT_POLICY } from './language.js'
 import { address, inRange, regexMatches, smartMatch, lookups, resolveList, listValue } from './lists.js'
 import { simulatedCategories } from './urlCategories.js'
 import { isEnabled, skippedRuleset } from './ruleSettings.js'
@@ -370,6 +371,8 @@ function explain(program, root, values) {
     } else if (n.op === 'NOT') {
       visit(n.x)
       tests.push({ expression: source(n), text: 'NOT ' + quoted(values.get(n.x)), value })
+    } else if (n.kind === 'call' && n.name === 'Valid' && !values.has(n.args[0])) {
+      tests.push({ expression: source(n), text: source(n) + tr(' · variable globale absente'), value })
     } else {
       const text =
         n.kind === 'binary'
@@ -396,7 +399,8 @@ export function simulate(program, ctx) {
   const { resolveRoutine, includes, ruleset } = program
   let pending = []
   const globalNames = new Set(program.globals.map((s) => s.name))
-  const shared = new Set(globalNames)
+  // Les noms sont connus à l’analyse, mais seules les déclarations exécutées sont partagées.
+  const shared = new Set()
   // Une seule mémoire par transaction, indépendante des portées de CALL, INCLUDE et des Rulesets.
   const userDefined = new Map()
   function withUserDefined(values) {
@@ -462,12 +466,17 @@ export function simulate(program, ctx) {
     evaluating?.set(node, v)
     return v
   }
+  function requireGlobal(name) {
+    if (globalNames.has(name) && !env.has(name))
+      throw Error(tr('Variable globale « ') + name + tr(' » absente. Sa déclaration dans Root Policy n’a pas été exécutée.'))
+  }
   function compute(node) {
     tick(node)
     const { kind, op, name, args } = node
     if (kind === 'literal') return node.value
     if (kind === 'setting') return new Setting(node.config.id)
     if (kind === 'var') {
+      requireGlobal(name)
       if (!env.has(name))
         throw Error(
           tr('Variable « ') + name + tr(' » non initialisée') +
@@ -510,6 +519,8 @@ export function simulate(program, ctx) {
         }
       }
     }
+    if (name === 'Valid' && args[0]?.kind === 'var' && globalNames.has(args[0].name) && !env.has(args[0].name))
+      return false
     const params = args.map(evaluate)
     current = program.line(node.t.from)
     if (name === 'RoutineName') {
@@ -599,7 +610,9 @@ export function simulate(program, ctx) {
     return v
   }
   function save(n, value) {
-    if (n.kind === 'declare' && program.bindings?.exported.has(n.t.from)) shared.add(n.name)
+    if (n.kind !== 'declare') requireGlobal(n.name)
+    if (n.kind === 'declare' && (globalNames.has(n.name) || program.bindings?.exported.has(n.t.from)))
+      shared.add(n.name)
     if (n.sorted && Array.isArray(value)) value = sortVector([...value], true)
     const str = display(value) ?? tr('invalide')
     if (str.length > 100000) throw Error(tr('Valeur trop volumineuse.'))
@@ -754,7 +767,9 @@ export function simulate(program, ctx) {
           const failed = tests.findLast((t) => t.value === false)
           const why = failed ? failed.text + (failed.expression === failed.text ? ' → FALSE' : '') : ''
           trace(title + (ok ? '' : ' · ' + shorten(why, 90)), step, ok ? 'step' : 'condition')
-          result = block(ok ? n.yes : n.no)
+          const branchBody = ok ? n.yes : n.no
+          // Dans Root Policy, le bloc retenu initialise directement la portée globale.
+          result = program.file === ROOT_POLICY ? run(branchBody) : block(branchBody)
           break
         }
         case 'loop': {

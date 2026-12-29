@@ -182,9 +182,31 @@ VECTOR<STRING> sites
 Importer [audit.mwg](exemples/root-policy/audit.mwg) puis [test.mwg](exemples/root-policy/test.mwg) avec **Fichier → Importer un fichier…**. Simuler **test.mwg**. La routine Audit incrémente le compteur et ajoute le domaine à chaque appel. Après les deux appels, la console affiche `2` et le vecteur contenant deux fois le domaine. Relancer la simulation pour vérifier que le compteur repart de zéro.
 
 - Les déclarations sont évaluées dans l’ordre, une seule fois par simulation, avant le code du fichier actif. Elles peuvent utiliser le contexte HTTP, les listes SSE et les variables déclarées plus haut. **Simuler** dans l’onglet Root Policy permet de vérifier uniquement l’initialisation.
-- Une règle lit et modifie une globale directement par son nom. La redéclaration et une affectation de type incompatible produisent une erreur. Les actions, les conditions et les routines se placent dans les fichiers de règles.
+- Une règle lit et modifie une globale directement par son nom. Les actions, les affectations et les routines restent dans les fichiers de règles.
 - Pour partir d’une liste existante, choisir **Insérer une liste** puis **Déclaration**. Par exemple, `VECTOR<STRING> sites = list_DomaineBlacklist` initialise une copie de la liste. Une routine peut ensuite écrire `sites = Add(sites, MWG.Url.Host)`. Pour une MAP, utiliser par exemple `MAP<STRING,STRING> roles = MWG.GetMapByName("Rôles proxy")` puis `roles = Set(roles, "IT", "autorisé")`. Les changements de la simulation ne modifient pas les listes SSE enregistrées.
 - La complétion signale les variables de Root Policy. Les panneaux **Variables** et **Débogage** les identifient par la mention **Globale**. Un clic sur une erreur d’initialisation ouvre la ligne concernée dans Root Policy.
+
+### Déclarations globales conditionnelles
+
+Dans **Root Policy**, utilisez `IF`, `ELSE IF` et `ELSE` pour déclarer des variables ou des listes. Les conditions peuvent être imbriquées. Le simulateur évalue uniquement les déclarations de la branche retenue. Il ne copie donc aucune liste de la branche ignorée. Deux branches exclusives peuvent déclarer le même nom avec le même type.
+
+```mowgli
+MWG.URL currentURL = MWG.Url()
+IF MWG.Host(currentURL) == "www.google.com" THEN {
+    STRING protocol = "https"
+    STRING double_separator = "//"
+}
+```
+
+Dans une règle, vérifiez la présence de la variable avec `Valid` avant de l’utiliser. L’éditeur connaît son type même si elle est absente de la simulation en cours.
+
+```mowgli
+IF Valid(protocol) THEN {
+    DEBUG(protocol + ":" + double_separator)
+}
+```
+
+Avec `https://www.google.com`, la console affiche `https://`. Avec `https://example.org`, les deux chaînes sont absentes du panneau **Variables**. Pour comparer l’URL complète, utilisez `currentURL.ToString == "https://www.google.com/"` car le simulateur ajoute la barre oblique finale à un domaine sans chemin.
 
 ## Attributs de routine
 
@@ -342,6 +364,10 @@ ROUTINE VerifAcces ON ANY {
 ### Variables temporaires de simulation
 
 `MWG.SetUserDefinedVar` crée une variable ou remplace sa valeur. Son nom est une chaîne sensible à la casse. Les routines exécutées par `CALL` ou `INCLUDE` et les règles suivantes du Ruleset partagent ces variables pendant la même simulation. Chaque nouvelle simulation démarre avec une mémoire vide.
+
+Dans `MWG.UserDefinedVar(`, tapez une partie du nom ou utilisez **Ctrl+Espace**. **Entrée** ou **Tab** insère la clé avec ses guillemets. Chaque suggestion indique le type, le fichier et la ligne de l’écriture. Si plusieurs règles écrivent la même clé, sélectionnez sa suggestion pour voir les autres emplacements.
+
+L’autocomplétion parcourt toutes les règles du projet, même les onglets fermés. Elle reconnaît les noms écrits entre guillemets et les concaténations de chaînes fixes. Les noms calculés à l’exécution restent utilisables. Une suggestion ne garantit pas que la règle qui crée la variable a déjà été exécutée.
 
 ```mowgli
 MWG.SetUserDefinedVar("demo.doAllow", TRUE)
