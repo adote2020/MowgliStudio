@@ -423,11 +423,14 @@ function* interpret(program, ctx, control) {
   const globalNames = new Set(program.globals.map((s) => s.name))
   // Les noms sont connus à l’analyse, mais seules les déclarations exécutées sont partagées.
   const shared = new Set()
-  // Une seule mémoire par transaction, indépendante des portées de CALL, INCLUDE et des Rulesets.
+  // Une simulation représente une connexion. Ses deux mémoires sont indépendantes
+  // et restent accessibles dans les CALL, les INCLUDE et les règles suivantes.
   const userDefined = new Map()
+  const connection = new Map()
   const directories = new Map()
-  function withUserDefined(values) {
+  function withTemporaryVariables(values) {
     for (const entry of userDefined.values()) values.push(entry.info)
+    for (const entry of connection.values()) values.push(entry.info)
     return values
   }
   let routines = new Map(),
@@ -452,11 +455,11 @@ function* interpret(program, ctx, control) {
       values.push(item)
       vars.set(name, item)
     }
-    withUserDefined(values)
+    withTemporaryVariables(values)
     return { title, file: program.file, line: current, routine: frames.join(' → '), vars: values, ...extra }
   }
   function snapshot(title, extra = {}, terminal = false) {
-    if (!terminal && (history.length >= 1000 || cells + env.size + userDefined.size > 40000)) {
+    if (!terminal && (history.length >= 1000 || cells + env.size + userDefined.size + connection.size > 40000)) {
       omitted++
       return
     }
@@ -473,6 +476,7 @@ function* interpret(program, ctx, control) {
       instruction: program.source.slice(n.t.from, n.t.from + 500).split('\n', 1)[0].trim(),
       changed: previous?.changed,
       changedUserDefined: previous?.changedUserDefined,
+      changedConnection: previous?.changedConnection,
     })
     // Afficher la pause même si la trace est pleine, sans décaler les indices des journaux.
     yield {
@@ -561,18 +565,33 @@ function* interpret(program, ctx, control) {
       // Comme pour INCLUDE, une règle .mwg sans en-tête prend le nom du fichier.
       return frames.at(-1) ?? program.file?.match(/^(.*)\.mwg$/i)?.[1] ?? ''
     }
-    if (name === 'MWG.SetUserDefinedVar') {
+    if (name === 'MWG.SetUserDefinedVar' || name === 'MWG.ConnectionVariablesAdd') {
       const [key, value] = params
       const text = display(value)
       if (text.length > 100000) throw Error(tr('Valeur trop volumineuse.'))
       // Remplacer l'entrée entière pour préserver les étapes antérieures du débogueur.
-      const info = { name: key, type: args[1].type, value: shorten(text), userDefined: true }
-      userDefined.set(key, { variant: new InternalVariant(info.type, value), info })
+      const info = { name: key, type: args[1].type, value: shorten(text) }
+      const isConnection = name === 'MWG.ConnectionVariablesAdd'
+      if (isConnection) {
+        info.connection = true
+        connection.set(key, { value, info })
+      } else {
+        info.userDefined = true
+        userDefined.set(key, { variant: new InternalVariant(info.type, value), info })
+      }
       const title = name + '(' + quoted(key) + ', ' + quoted(value) + ')'
-      trace(title, snapshot(title, { changedUserDefined: key }))
+      trace(title, snapshot(title, isConnection ? { changedConnection: key } : { changedUserDefined: key }))
       return
     }
     if (name === 'MWG.UserDefinedVar') return userDefined.get(params[0])?.variant
+    if (name === 'MWG.ConnectionVariablesGet') return connection.get(params[0])?.value ?? ''
+    if (name === 'MWG.ConnectionVariablesHave') return connection.has(params[0])
+    if (name === 'MWG.ConnectionVariablesRemove') {
+      connection.delete(params[0])
+      const title = name + '(' + quoted(params[0]) + ')'
+      trace(title, snapshot(title))
+      return
+    }
     if (args[0]?.type === 'MWG.InternalVariant' && name.startsWith('To'))
       return convertVariant(node.type, params[0])
     if (name === 'DEBUG') {
@@ -760,7 +779,7 @@ function* interpret(program, ctx, control) {
       lastRoutine = { title, file: program.file, line: current }
       if (snapshot(title) === undefined && frames.length === 1) {
         // Conserver la fin de la dernière routine, même si les boucles ont saturé la trace.
-        lastRoutine.vars = withUserDefined([...env.keys()].map((name) => vars.get(name)))
+        lastRoutine.vars = withTemporaryVariables([...env.keys()].map((name) => vars.get(name)))
       }
     }
     // Une exception ou une décision terminale conserve le contexte exact de l’arrêt.
@@ -838,10 +857,12 @@ function* interpret(program, ctx, control) {
         case 'assign':
           save(n, n.x ? evaluate(n.x) : blank(n.type))
           break
-        case 'exec':
+        case 'exec': {
+          const before = history.length + omitted
           evaluate(n.x)
-          if (n.x.name !== 'DEBUG' && n.x.name !== 'MWG.SetUserDefinedVar') snapshot(n.x.name)
+          if (history.length + omitted === before) snapshot(n.x.name)
           break
+        }
         case 'END': {
           if (n.target === 0) break
           if (typeof n.target === 'string' && !frames.includes(n.target))
@@ -930,7 +951,7 @@ function* interpret(program, ctx, control) {
     decision,
     reason,
     logs,
-    vars: withUserDefined([...vars.values()]),
+    vars: withTemporaryVariables([...vars.values()]),
     file: program.file,
     line: current,
     steps,

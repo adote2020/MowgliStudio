@@ -3,6 +3,28 @@ import React from 'react'
 import { ChevronFirst, ChevronLast, ChevronLeft, ChevronRight, Play, StepForward, Square } from 'lucide-react'
 import { decisions, Icon } from './panels.jsx'
 
+export function variableKey(v) {
+  return (v.connection ? 'connection:' : v.userDefined ? 'udv:' : 'var:') + v.name
+}
+
+function isChanged(v, step) {
+  if (v.connection) return v.name === step.changedConnection
+  if (v.userDefined) return v.name === step.changedUserDefined
+  return v.name === step.changed
+}
+
+export function VariableType({ variable: v }) {
+  return (
+    <small>
+      {v.type}
+      {v.global && <span className="globalTag">{tr('Globale')}</span>}
+      {v.ruleset && <span className="globalTag">Ruleset</span>}
+      {v.userDefined && <span className="globalTag" title="MWG.UserDefinedVar">UDV</span>}
+      {v.connection && <span className="globalTag" title="MWG.ConnectionVariablesGet">{tr('Connexion')}</span>}
+    </small>
+  )
+}
+
 export function Debugger({ result, index, select, simulate, stepForward, stop }) {
   const forward = (
     <button className="debugAction accent" onClick={stepForward} aria-label={tr('Pas à pas')} title={tr('Pas à pas') + ' (F10)'}>
@@ -111,16 +133,11 @@ export function Debugger({ result, index, select, simulate, stepForward, stop })
           {step.vars.length ? (
             step.vars.map((v) => (
               <div
-                key={v.userDefined ? 'udv:' + v.name : v.name}
-                className={'snapshotVar ' + (v.name === (v.userDefined ? step.changedUserDefined : step.changed) ? 'changed' : '')}
+                key={variableKey(v)}
+                className={'snapshotVar ' + (isChanged(v, step) ? 'changed' : '')}
               >
                 <code>{v.name}</code>
-                <small>
-                  {v.type}
-                  {v.global && <span className="globalTag">{tr('Globale')}</span>}
-                  {v.ruleset && <span className="globalTag">Ruleset</span>}
-                  {v.userDefined && <span className="globalTag" title="MWG.UserDefinedVar">UDV</span>}
-                </small>
+                <VariableType variable={v} />
                 <code>{v.type === 'STRING' ? JSON.stringify(v.value) : v.value}</code>
               </div>
             ))

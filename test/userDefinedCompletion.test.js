@@ -28,6 +28,22 @@ function suggest(source, files = sources, cache = new Map(), group) {
 }
 const labels = (r) => r.options.map((o) => o.label).sort()
 
+test('Les clés de connexion sont proposées séparément des UDV dans Get, Have et Remove', () => {
+  const files = {
+    ...sources,
+    'azure.mwg': 'MWG.ConnectionVariablesAdd("usergroups_" + "azure", MWG.UserGroups.ToString)',
+    'autres.mwg': '// MWG.ConnectionVariablesAdd("faux","x")\nMWG.ConnectionVariablesAdd(MWG.Username(),"x")',
+  }
+  for (const fn of ['Get', 'Have', 'Remove']) {
+    const result = suggest('MWG.ConnectionVariables' + fn + '("gr|")', files)
+    assert.deepEqual(labels(result), ['usergroups_azure'])
+    assert.equal(result.apply('usergroups_azure'), 'MWG.ConnectionVariables' + fn + '("usergroups_azure")')
+    assert.match(result.options[0].detail, /STRING · azure.mwg · L. 1/)
+  }
+  assert.deepEqual(labels(suggest('MWG.UserDefinedVar(|)', files)), ['demo.allowBy', 'demo.doAllow'])
+  assert.deepEqual(labels(suggest('MWG.ConnectionVariablesAdd("x", "|")', files)), [])
+})
+
 test('Les règles du projet contribuent aux suggestions même hors du Ruleset actif', () => {
   const group = { name: 'Test', events: ruleEvents, enabled: true, members: ['init.mwg', active] }
   const result = suggest('MWG.SetUserDefinedVar("locale", 1)\nDEBUG(MWG.UserDefinedVar(|))\nINCLUDE "Enfant"',

@@ -718,11 +718,11 @@ function staticKey(node) {
   return parts.join('')
 }
 
-function userDefinedRefs(programs) {
+function temporaryRefs(programs, writer) {
   const refs = new Map()
   for (const program of programs) {
     for (const call of program.calls) {
-      if (call.name !== 'MWG.SetUserDefinedVar' || call.type !== 'VOID' || call.args.length !== 2) continue
+      if (call.name !== writer || call.type !== 'VOID' || call.args.length !== 2) continue
       const name = staticKey(call.args[0])
       if (!name) continue
       if (!refs.has(name)) refs.set(name, [])
@@ -805,7 +805,8 @@ function link(entry, programs, allRules = false, ruleset, members = ruleset?.mem
     valid: !issues.some((i) => i.severity === 'error'),
     resolveRoutine,
     routineRefs,
-    userDefinedRefs: () => userDefinedRefs(programs),
+    userDefinedRefs: () => temporaryRefs(programs, 'MWG.SetUserDefinedVar'),
+    connectionRefs: () => temporaryRefs(programs, 'MWG.ConnectionVariablesAdd'),
     includes,
     rootPrograms,
     ruleset,

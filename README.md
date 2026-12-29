@@ -420,6 +420,26 @@ La console affiche `Test` puis `FALSE`. Dans **Variables** et **Débogage**, le 
 
 `MWG.UserDefinedVar` renvoie un `MWG.InternalVariant`. Utilisez par exemple `ToBoolean`, `ToString`, `ToNumber` ou `ToStringVector` pour retrouver le type attendu. Dans Studio, `Valid(MWG.UserDefinedVar("demo.doAllow"))` vaut `FALSE` si la clé est absente et `TRUE` si elle contient le booléen `FALSE`.
 
+### Variables de connexion
+
+Studio simule une connexion par exécution. `MWG.ConnectionVariablesAdd` crée ou remplace une valeur de type `STRING`. Pour stocker les groupes Azure, convertissez le vecteur avec `.ToString`.
+
+```mowgli
+VECTOR<STRING> groupes = MWG.GetUserAzureGroups(MWG.AzureDirLookupSetting, "thierry")
+MWG.ConnectionVariablesAdd("usergroups_azure", groupes.ToString)
+IF MWG.ConnectionVariablesHave("usergroups_azure") THEN {
+    STRING memorise = MWG.ConnectionVariablesGet("usergroups_azure")
+    DEBUG(memorise)
+}
+MWG.ConnectionVariablesRemove("usergroups_azure")
+```
+
+Les clés sont sensibles à la casse. Dans le simulateur, `Get` renvoie `""` si la clé est absente. `Have` permet de distinguer une clé absente d’une clé contenant une chaîne vide. `Remove` supprime la clé si elle existe.
+
+Les règles du Ruleset, les routines appelées par `CALL` et les enfants `INCLUDE` partagent ces valeurs jusqu’à la fin de la simulation. Les pauses conservent les valeurs. Une nouvelle simulation démarre avec une mémoire vide. Une clé de connexion et une clé `MWG.UserDefinedVar` de même nom sont indépendantes.
+
+Le badge **Connexion** distingue ces valeurs dans **Variables** et **Débogage**. Sélectionnez une écriture dans la console pour retrouver sa valeur à cette étape. **Ctrl+Espace** dans `Get`, `Have` ou `Remove` propose les clés fixes des appels à `MWG.ConnectionVariablesAdd` du projet.
+
 ### Simuler le poste client et les données SCP
 
 Dans **Simulateur**, saisir `poste.example.org` dans **Client Hostname**, juste sous l’adresse IP client. Dans **SCP Client Info**, coller un objet JSON ou cliquer sur **Insérer un exemple** lorsque le champ est vide. L’exemple contient 18 clés fictives, dont `"systemname": "desktop-demo"`. Pour un chemin Windows, doubler les antislashs dans le JSON, par exemple `"c:\\program files\\app"`.

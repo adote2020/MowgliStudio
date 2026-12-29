@@ -7,7 +7,7 @@ const quoteKey = (name) => '"' + name.replace(/["\\\x00-\x1f]/g, (ch) =>
 ) + '"'
 
 export function completeUserDefined(context, before, project) {
-  const match = /\bMWG\s*\.\s*UserDefinedVar\s*\(\s*(?:"((?:[^"\\\n]|\\.)*)|([\w.-]*))$/.exec(before)
+  const match = /\bMWG\s*\.\s*(UserDefinedVar|ConnectionVariables(?:Get|Have|Remove))\s*\(\s*(?:"((?:[^"\\\n]|\\.)*)|([\w.-]*))$/.exec(before)
   if (!match) return null
 
   // Ne pas activer les suggestions sur du code cité dans une chaîne ou un commentaire.
@@ -15,8 +15,9 @@ export function completeUserDefined(context, before, project) {
   const head = lex(before.slice(start, match.index + 3))
   if (head.at(-2)?.v !== 'MWG' || head.at(-2).from !== match.index - start) return null
 
-  const quoted = match[1] !== undefined
-  const prefix = match[1] ?? match[2]
+  const [, reader, quotedPrefix, barePrefix] = match
+  const quoted = quotedPrefix !== undefined
+  const prefix = quotedPrefix ?? barePrefix
   const from = context.pos - prefix.length - Number(quoted)
   const rest = context.state.sliceDoc(context.pos, context.state.doc.lineAt(context.pos).to)
   // Remplacer toute la clé, même si le curseur est au milieu de guillemets déjà appariés.
@@ -24,7 +25,8 @@ export function completeUserDefined(context, before, project) {
   const to = context.pos + (suffix?.[0].length ?? 0)
   const query = prefix.toLowerCase()
   const options = []
-  for (const [name, writes] of project.userDefinedRefs()) {
+  const refs = reader === 'UserDefinedVar' ? project.userDefinedRefs() : project.connectionRefs()
+  for (const [name, writes] of refs) {
     const apply = quoteKey(name)
     if (!name.toLowerCase().includes(query) && !apply.slice(1, -1).toLowerCase().includes(query)) continue
     const origins = writes.map(({ type, file, line }) => type + ' · ' + file + tr(' · L. ') + line)

@@ -66,7 +66,7 @@ import { examples, defaults } from './samples.js'
 import { analyzeProject, analyzePolicy, analyzeStandalone, ROOT_POLICY } from './language.js'
 import { createSimulation } from './runtime.js'
 import { movePoints, restoreBreakpoints, togglePoint } from './breakpoints.js'
-import { Debugger } from './Debugger.jsx'
+import { Debugger, VariableType, variableKey } from './Debugger.jsx'
 import { ListManager } from './ListManager.jsx'
 import { ConfigurationManager } from './ConfigurationManager.jsx'
 import { defaultConfigs } from './configuration.js'
@@ -1367,14 +1367,9 @@ function Workspace({ existing, importedName, replace }) {
                   {page === 'Variables' &&
                     (variables?.length ? (
                       variables.map((v) => (
-                        <div className="log variable" key={v.userDefined ? 'udv:' + v.name : v.name}>
+                        <div className="log variable" key={variableKey(v)}>
                           <b>{v.name}</b>
-                          <small>
-                            {v.type}
-                            {v.global && <span className="globalTag">{tr('Globale')}</span>}
-                            {v.ruleset && <span className="globalTag">Ruleset</span>}
-                            {v.userDefined && <span className="globalTag" title="MWG.UserDefinedVar">UDV</span>}
-                          </small>
+                          <VariableType variable={v} />
                           <span>{v.value}</span>
                         </div>
                       ))
@@ -1585,7 +1580,7 @@ function Workspace({ existing, importedName, replace }) {
                   ))}
               {dialog === 'À propos' && (
                 <>
-                  <b>Mowgli Studio · 0.18.1</b>
+                  <b>Mowgli Studio · 0.18.2</b>
                   <p>
                     {tr('IDE indépendant pour le langage de politique Skyhigh SSE. Les fichiers et les paramètres sont enregistrés dans ce navigateur. Utilisez Fichier → Exporter le projet pour les partager ou les sauvegarder.')}
                   </p>

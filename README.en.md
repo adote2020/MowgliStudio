@@ -430,6 +430,26 @@ The console prints `Test`, then `FALSE`. The **UDV** badge identifies these valu
 
 `MWG.UserDefinedVar` returns an `MWG.InternalVariant`. Use a conversion such as `ToBoolean`, `ToString`, `ToNumber` or `ToStringVector` to retrieve the expected type. In Studio, `Valid(MWG.UserDefinedVar("demo.doAllow"))` returns `FALSE` for a missing key and `TRUE` for a key containing the boolean value `FALSE`.
 
+### Connection variables
+
+Studio simulates one connection per run. `MWG.ConnectionVariablesAdd` creates or replaces a `STRING` value. To store Azure groups, convert the vector with `.ToString`.
+
+```mowgli
+VECTOR<STRING> groups = MWG.GetUserAzureGroups(MWG.AzureDirLookupSetting, "thierry")
+MWG.ConnectionVariablesAdd("usergroups_azure", groups.ToString)
+IF MWG.ConnectionVariablesHave("usergroups_azure") THEN {
+    STRING stored = MWG.ConnectionVariablesGet("usergroups_azure")
+    DEBUG(stored)
+}
+MWG.ConnectionVariablesRemove("usergroups_azure")
+```
+
+Keys are case-sensitive. In the simulator, `Get` returns `""` for a missing key. Use `Have` to distinguish a missing key from a stored empty string. `Remove` deletes a key if it exists.
+
+Ruleset members, routines called with `CALL` and children executed by `INCLUDE` share these values across pauses until the simulation ends. Each new run starts with an empty store. A connection key and an `MWG.UserDefinedVar` key of the same name are independent.
+
+The **Connection** badge identifies these values in **Variables** and **Debug**. Select a write in the console to inspect its value at that step. Press **Ctrl+Space** in `Get`, `Have` or `Remove` for keys from fixed names in `MWG.ConnectionVariablesAdd` calls across the project.
+
 ### Simulate the client computer and SCP data
 
 In **Simulator**, enter `poste.example.org` in **Client Hostname**, just below the client IP address. Paste a JSON object into **SCP Client Info** or click **Insert example** when the field is empty. The sample contains 18 keys with fictional values, including `"systemname": "desktop-demo"`. Double the backslashes in Windows paths inside JSON, for example `"c:\\program files\\app"`.

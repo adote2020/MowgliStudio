@@ -100,8 +100,8 @@ function complete(context) {
   const tail = before.split('\n').pop()
   const lists = context.state.facet(resources)
   const projectState = context.state.facet(project).current
-  const userDefined = completeUserDefined(context, before, projectState)
-  if (userDefined) return userDefined
+  const temporary = completeUserDefined(context, before, projectState)
+  if (temporary) return temporary
   const invocation = tail.match(/\b(CALL|INCLUDE)(?:\s*\(\s*|\s+)(?:"([^"]*)|(\w*))$/)
   if (invocation && !/(?:#|\/\/)/.test(tail.slice(0, invocation.index))) {
     const quoted = invocation[2] !== undefined
@@ -431,7 +431,7 @@ export function CodeEditor({ file, program, onChange, onCursor, editor, cache, w
               override: [complete],
               activateOnTyping: true,
               activateOnCompletion: (c) =>
-                c.type === 'function' && (c.label === 'UserDefinedVar' || c.label === 'MWG.UserDefinedVar'),
+                c.type === 'function' && /^(?:MWG\.)?(?:UserDefinedVar|ConnectionVariables(?:Get|Have|Remove))$/.test(c.label),
               maxRenderedOptions: 30,
             }),
             listConfig.of(resources.of(lists)),
