@@ -1,4 +1,5 @@
 import { tr } from './i18n.js'
+import { azureType, exampleDirectory, indexDirectory, withDirectory } from './azureDirectory.js'
 import { index, keywords, types, signatures } from './catalog.js'
 
 export const internal = 'MWG.InternalSetting'
@@ -70,7 +71,7 @@ const template = (name) => ({
   description: descriptions[name],
 })
 export const defaultConfigs = [
-  ...Object.keys(descriptions).map(template),
+  ...Object.keys(descriptions).map(template).map(withDirectory),
   ...Object.entries(examples).flatMap(([key, names]) =>
     names.map((name) => ({
       ...template(key),
@@ -104,14 +105,22 @@ export function makeConfig(draft, all, original) {
   if (all.some((c) => c.id === id && c.id !== original)) throw Error(tr('Cet identifiant existe déjà.'))
   const existing = all.find((c) => c.id === original)
   const resource = existing?.id === id && existing.type === draft.type ? existing.resource : undefined
-  return { id, type: draft.type, description: draft.description.trim(), ...(resource ? { resource } : {}) }
+  const config = { id, type: draft.type, description: draft.description.trim(), ...(resource ? { resource } : {}) }
+  if (draft.type === azureType) {
+    config.azureGroups = withDirectory(draft).azureGroups
+    indexDirectory(config.azureGroups)
+  }
+  return config
 }
 export function configUses(config) {
   const uses = signatures.filter((s) => s.args[0] === config.type)
+  const username = config.type === azureType ? Object.keys(config.azureGroups ?? exampleDirectory)[0] : null
   return uses
     .map((s) => ({
       ...s,
-      code: s.name + '(' + [config.id, ...s.args.slice(1).map((_, i) => 'arg' + (i + 2))].join(', ') + ')',
+      code: s.name === 'MWG.GetUserAzureGroups'
+        ? s.name + '(' + config.id + ', ' + JSON.stringify(username ?? 'thierry') + ')'
+        : s.name + '(' + [config.id, ...s.args.slice(1).map((_, i) => 'arg' + (i + 2))].join(', ') + ')',
     }))
     .sort((a, b) => a.args.length - b.args.length)
 }

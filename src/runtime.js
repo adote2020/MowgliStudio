@@ -1,4 +1,5 @@
 import { tr } from './i18n.js'
+import { indexDirectory, userKey, withDirectory } from './azureDirectory.js'
 import { ROOT_POLICY } from './language.js'
 import { address, inRange, regexMatches, smartMatch, lookups, resolveList, listValue } from './lists.js'
 import { simulatedCategories } from './urlCategories.js'
@@ -424,6 +425,7 @@ function* interpret(program, ctx, control) {
   const shared = new Set()
   // Une seule mémoire par transaction, indépendante des portées de CALL, INCLUDE et des Rulesets.
   const userDefined = new Map()
+  const directories = new Map()
   function withUserDefined(values) {
     for (const entry of userDefined.values()) values.push(entry.info)
     return values
@@ -589,6 +591,15 @@ function* interpret(program, ctx, control) {
     if (config instanceof Setting) {
       if (name === 'MWG.ToMWGSetting') return config
       lastSetting = config
+      if (name === 'MWG.GetUserAzureGroups') {
+        if (!directories.has(config.id)) {
+          const setting = program.configs.find((item) => item.id === config.id)
+          directories.set(config.id, indexDirectory(withDirectory(setting).azureGroups))
+        }
+        const groups = directories.get(config.id).get(userKey(params[1]))
+        if (!groups) trace(tr('Utilisateur Azure AD introuvable') + ' · ' + params[1], undefined, 'warn')
+        return groups ? [...groups] : []
+      }
       if (name === 'MWG.UrlCategories') return fixture(node, params, () => api[name](...params))
       if (activations.has(name)) {
         const title = tr('Simulation locale · ') + name + ' · ' + config.id

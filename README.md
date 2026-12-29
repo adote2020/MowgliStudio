@@ -150,6 +150,30 @@ Les activations prises en charge, comme `MWG.EnableContentInspection(MWG.EnableC
 
 Les déclarations de configuration sont conservées dans le navigateur. Les exports de code contiennent leurs références uniquement. Vérifier les noms et la disponibilité des objets sur SSE avant tout déploiement. Ne pas enregistrer de secrets ni de clés privées dans Studio.
 
+### Simuler les groupes Azure AD
+
+Dans **Configuration**, recherchez `azure` et ouvrez **AzureDirLookupSetting**. L’annuaire JSON contient cinq comptes fictifs. Chaque clé est un nom d’utilisateur et chaque valeur est un tableau de chaînes. Cliquez sur **Ajouter un utilisateur**, remplacez le nom sélectionné, renseignez ses groupes entre les crochets et cliquez sur **Enregistrer**. Vous pouvez aussi remplacer le JSON entier.
+
+```json
+{
+  "thierry": ["Employés", "IT", "Accès VPN"],
+  "lea": ["Finance"],
+  "invité": []
+}
+```
+
+```mowgli
+VECTOR<STRING> vect = MWG.GetUserAzureGroups(MWG.AzureDirLookupSetting, "thierry")
+DEBUG(vect)
+IF Contains(vect, "Accès VPN") THEN {
+    MWG.Allow("Accès VPN autorisé")
+}
+```
+
+La recherche ignore la casse du nom. Un compte inconnu renvoie `[]` avec un avertissement. Un compte enregistré sans groupe renvoie `[]` sans avertissement. Pour tester le compte du simulateur, remplacez `"thierry"` par `MWG.Username()`. La lecture conserve les groupes de la transaction. Utilisez `MWG.SetUserGroups(vect)` pour les remplacer explicitement.
+
+Chaque objet de type `MWG.AzureDirLookupSetting` dispose de son propre annuaire. Les données restent dans le navigateur et figurent dans les exports de projet. Utilisez des données fictives. Le simulateur ne contacte pas Microsoft Graph.
+
 ## Débogage et sortie console
 
 Cliquez dans la marge à gauche d’un numéro de ligne ou appuyez sur **F9** sur la ligne courante. Un point rouge apparaît. Cliquez sur **Simuler** pour suspendre l’exécution **avant** l’instruction marquée. Les commentaires, les lignes vides et les branches ignorées ne provoquent aucun arrêt.

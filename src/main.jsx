@@ -70,6 +70,7 @@ import { Debugger } from './Debugger.jsx'
 import { ListManager } from './ListManager.jsx'
 import { ConfigurationManager } from './ConfigurationManager.jsx'
 import { defaultConfigs } from './configuration.js'
+import { withDirectory } from './azureDirectory.js'
 import { fontSizes, installProject, projectExtension } from './project.js'
 import { ProjectTransfer } from './ProjectTransfer.jsx'
 import { ChildRuleForm, childTitle } from './ChildRuleForm.jsx'
@@ -249,7 +250,7 @@ function Workspace({ existing, importedName, replace }) {
   const [scope, setScope] = useState(null)
   const [lists, setLists] = useState(() => upgradeLists(existing?.lists || []))
   const [incoming, setIncoming] = useState(null)
-  const [configs, setConfigs] = useState(existing?.configs ?? defaultConfigs)
+  const [configs, setConfigs] = useState(() => existing?.configs?.map(withDirectory) ?? defaultConfigs)
   const manageConfigs = () => modal('Configuration')
   const [initialList, chooseList] = useState(null)
   const [settings, configure] = useState(
@@ -1584,7 +1585,7 @@ function Workspace({ existing, importedName, replace }) {
                   ))}
               {dialog === 'À propos' && (
                 <>
-                  <b>Mowgli Studio · 0.18.0</b>
+                  <b>Mowgli Studio · 0.18.1</b>
                   <p>
                     {tr('IDE indépendant pour le langage de politique Skyhigh SSE. Les fichiers et les paramètres sont enregistrés dans ce navigateur. Utilisez Fichier → Exporter le projet pour les partager ou les sauvegarder.')}
                   </p>

@@ -156,6 +156,30 @@ The trace records supported activation calls such as `MWG.EnableContentInspectio
 
 Your browser stores configuration declarations. Exported code contains only references to them. Check that the objects exist in SSE under the expected names before deployment. Keep secrets and private keys out of Studio.
 
+### Simulating Azure AD groups
+
+In **Configuration**, search for `azure` and open **AzureDirLookupSetting**. The JSON directory contains five fictional accounts. Each key is a username and each value is an array of strings. Click **Add user**, replace the selected name, enter the groups between the brackets and click **Save**. You can also replace the entire JSON object.
+
+```json
+{
+  "thierry": ["Employés", "IT", "Accès VPN"],
+  "lea": ["Finance"],
+  "invité": []
+}
+```
+
+```mowgli
+VECTOR<STRING> vect = MWG.GetUserAzureGroups(MWG.AzureDirLookupSetting, "thierry")
+DEBUG(vect)
+IF Contains(vect, "Accès VPN") THEN {
+    MWG.Allow("VPN access allowed")
+}
+```
+
+Username matching is case-insensitive. An unknown user returns `[]` with a warning. A known user with no groups returns `[]` without a warning. To test the simulated account, replace `"thierry"` with `MWG.Username()`. The lookup leaves the transaction’s groups unchanged. Use `MWG.SetUserGroups(vect)` to replace them explicitly.
+
+Each `MWG.AzureDirLookupSetting` object has its own directory. The browser stores these entries and project exports include them. Use fictional data. The simulator makes no Microsoft Graph requests.
+
 ## Debugging and console output
 
 Click the gutter to the left of a line number or press **F9** on the current line. A red dot appears. Click **Simulate** to pause **before** the marked statement. Comments, blank lines and skipped branches do not trigger a pause.

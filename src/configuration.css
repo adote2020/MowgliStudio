@@ -23,6 +23,27 @@
 .configManager .configForm .actions {
   margin: 0;
 }
+.azureDirectory {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+  font-size: 12px;
+}
+.azureDirectory .row {
+  flex-wrap: wrap;
+}
+.azureDirectory button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.configForm .azureDirectory textarea {
+  height: 13em;
+  font: 12px/1.55 Jet, monospace;
+}
+.azureDirectory textarea[aria-invalid='true'] {
+  border-color: var(--red);
+}
 .configForm .usages summary {
   font-size: 12px;
   color: var(--muted);

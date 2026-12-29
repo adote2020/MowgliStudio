@@ -1,5 +1,6 @@
 import { tr } from './i18n.js'
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useMemo, useRef } from 'react'
+import { azureType, exampleDirectory, formatDirectory, parseDirectory, userKey } from './azureDirectory.js'
 import { SlidersHorizontal, Plus, Search, Save, Trash2, ArrowDownToLine, RotateCcw } from 'lucide-react'
 import { Modal, Icon, Select } from './panels.jsx'
 import { configDescription, configId, configUses, makeConfig, defaultConfigs, settingTypes, internal } from './configuration.js'
@@ -14,7 +15,21 @@ export function ConfigurationManager({ configs, commit, close, insert }) {
   const [error, setError] = useState('')
   const [deleting, confirmDelete] = useState(false)
   const current = configs.find((c) => c.id === selected)
-  const dirty = JSON.stringify(draft) !== JSON.stringify(current || empty)
+  const [json, setJson] = useState(null)
+  const editor = useRef(null)
+  const azure = draft.type === azureType
+  const savedJson = useMemo(() => azure ? formatDirectory(draft.azureGroups ?? exampleDirectory) : '',
+    [azure, draft.azureGroups])
+  const text = json ?? savedJson
+  const directory = useMemo(() => {
+    if (!azure) return null
+    try {
+      return { data: parseDirectory(text) }
+    } catch (err) {
+      return { error: err.message }
+    }
+  }, [azure, text])
+  const dirty = (azure && text !== savedJson) || JSON.stringify(draft) !== JSON.stringify(current || empty)
   const preset = defaultConfigs.find((c) => c.id === selected && c.type === current?.type)
   const missing = defaultConfigs.filter((c) => !configs.some((a) => a.id === c.id))
   const visible = configs.filter((c) =>
@@ -34,6 +49,7 @@ export function ConfigurationManager({ configs, commit, close, insert }) {
     return () => window.removeEventListener('keydown', key)
   })
   function open(c) {
+    setJson(null)
     confirmDelete(false)
     setError('')
     select(c?.id)
@@ -43,10 +59,26 @@ export function ConfigurationManager({ configs, commit, close, insert }) {
     setError('')
     setDraft({ ...draft, ...change })
   }
+  function addUser() {
+    const names = new Set(Object.keys(directory.data).map(userKey))
+    const base = tr('nouvel.utilisateur')
+    let name = base
+    for (let n = 2; names.has(name); n++) name = base + n
+    const next = formatDirectory({ ...directory.data, [name]: [] })
+    setJson(next)
+    const start = next.lastIndexOf(JSON.stringify(name)) + 1
+    requestAnimationFrame(() => {
+      if (!editor.current) return
+      editor.current.focus()
+      editor.current.setSelectionRange(start, start + name.length)
+      editor.current.scrollTop = editor.current.scrollHeight
+    })
+  }
   function save(e) {
     e.preventDefault()
+    if (directory?.error) return
     try {
-      const item = makeConfig(draft, configs, selected)
+      const item = makeConfig(azure ? { ...draft, azureGroups: directory.data } : draft, configs, selected)
       commit(current ? configs.map((c) => (c === current ? item : c)) : [item, ...configs])
       search('')
       open(item)
@@ -176,6 +208,33 @@ export function ConfigurationManager({ configs, commit, close, insert }) {
               onChange={(e) => update({ description: e.target.value })}
             />
           </label>
+          {azure && (
+            <section className="azureDirectory">
+              <div className="row">
+                <label htmlFor="azureGroups">{tr('Annuaire Azure AD local (JSON)')}</label>
+                <div className="spacer" />
+                <button type="button" className="accent" disabled={!!directory.error} onClick={addUser}>
+                  <Plus size={14} /> {tr('Ajouter un utilisateur')}
+                </button>
+              </div>
+              <textarea
+                ref={editor}
+                id="azureGroups"
+                spellCheck={false}
+                aria-describedby="azureHint"
+                aria-invalid={!!directory.error}
+                value={text}
+                onChange={(e) => {
+                  setError('')
+                  setJson(e.target.value)
+                }}
+              />
+              {directory.error && <small role="alert" className="error">{directory.error}</small>}
+              <small id="azureHint">
+                {tr('Chaque nom est associé à une liste de groupes. Ces données fictives sont incluses dans le projet exporté. Aucune requête Graph API.')}
+              </small>
+            </section>
+          )}
           {dirty && (
             <div className="listID">
               <code>{configId(draft.id)}</code>
@@ -196,7 +255,7 @@ export function ConfigurationManager({ configs, commit, close, insert }) {
                 {tr('Annuler')}
               </button>
             )}
-            <button className="primary" disabled={!dirty || deleting}>
+            <button className="primary" disabled={!dirty || deleting || !!directory?.error}>
               <Save />
               {tr('Enregistrer')}
             </button>

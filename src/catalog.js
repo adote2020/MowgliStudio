@@ -26,6 +26,7 @@ export const help = {
   'MWG.CommandName': 'Commande de la requête, par exemple GET ou CONNECT.',
   'MWG.Username': 'Identifiant de l’utilisateur courant.',
   'MWG.UserGroups': 'Renvoie les groupes AD de l’utilisateur pour la transaction en cours.',
+  'MWG.GetUserAzureGroups': 'Renvoie les groupes de l’utilisateur dans l’annuaire Azure AD local de l’objet sélectionné.',
   'MWG.SetUserGroups': 'Remplace les groupes de l’utilisateur jusqu’à la fin de la simulation.',
   'MWG.SetUserDefinedVar': 'Crée ou remplace une variable temporaire partagée par les règles de la simulation en cours.',
   'MWG.UserDefinedVar': 'Lit une variable temporaire. Testez sa présence avec Valid et convertissez la valeur avec ToBoolean, ToString ou ToNumber.',
