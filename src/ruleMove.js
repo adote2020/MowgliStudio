@@ -1,10 +1,11 @@
+import { tr } from './i18n.js'
 import { includeEdit, applyEdit } from './childRule.js'
 import { lex } from './language.js'
 
 // Une occurrence précise, et non le nom du fichier, identifie le lien à modifier.
 function statement({ parent, instruction: n }) {
   if (!parent.node.body.includes(n))
-    throw Error('Déplacez cet INCLUDE dans le code pour préserver la condition ou la boucle.')
+    throw Error(tr('Déplacez cet INCLUDE dans le code pour préserver la condition ou la boucle.'))
   const source = parent.program.source
   const start = source.lastIndexOf('\n', n.t.from - 1) + 1
   const next = source.indexOf('\n', n.x.end)
@@ -53,13 +54,13 @@ function reachable(edges, source, destination) {
 function validParent(target, group, validInGroup) {
   const p = target.program
   if (!p.valid && lex(p.source, p.lists).length > 1 && !(group && validInGroup?.(p.file, group)))
-    throw Error('Corrigez les erreurs de ' + p.file + ' avant le déplacement.')
+    throw Error(tr('Corrigez les erreurs de ') + p.file + tr(' avant le déplacement.'))
 }
 
 function insertAt(order, file, anchor, position) {
   if (file === anchor)
-    throw Error('Dans un même fichier, l’ordre des routines racines suit leurs déclarations.')
-  if (anchor && !order.includes(anchor)) throw Error('La destination a changé. Recommencez le déplacement.')
+    throw Error(tr('Dans un même fichier, l’ordre des routines racines suit leurs déclarations.'))
+  if (anchor && !order.includes(anchor)) throw Error(tr('La destination a changé. Recommencez le déplacement.'))
   const names = order.filter((f) => f !== file)
   const index = anchor ? names.indexOf(anchor) + Number(position === 'after') : names.length
   names.splice(index, 0, file)
@@ -75,16 +76,16 @@ function orderRoot(files, file, anchor, position) {
 
 // Préparer toutes les modifications avant de toucher au stockage ou à CodeMirror.
 export function moveRule(files, includes, row, anchor, position, options = {}) {
-  if (!row?.target || (position !== 'root' && !anchor?.target)) throw Error('Règle introuvable.')
+  if (!row?.target || (position !== 'root' && !anchor?.target)) throw Error(tr('Règle introuvable.'))
   if (row === anchor) return files
   if (row.ambiguous || (position === 'inside' && anchor.ambiguous))
-    throw Error('Ce fichier regroupe plusieurs routines. Précisez le lien INCLUDE dans le code.')
+    throw Error(tr('Ce fichier regroupe plusieurs routines. Précisez le lien INCLUDE dans le code.'))
   const { edges, lookup } = includes
   const old = row.incoming
   const dest = position === 'root' ? null : position === 'inside' ? anchor.target : anchor.incoming?.parent
   const edits = new Map()
   function edit(program, change) {
-    if (program.raw !== files[program.file]) throw Error('Le projet a changé. Recommencez le déplacement.')
+    if (program.raw !== files[program.file]) throw Error(tr('Le projet a changé. Recommencez le déplacement.'))
     if (!edits.has(program)) edits.set(program, [])
     edits.get(program).push(change)
   }
@@ -94,10 +95,10 @@ export function moveRule(files, includes, row, anchor, position, options = {}) {
   }
   if (dest) {
     validParent(dest, options.to, options.validInGroup)
-    if (reachable(edges, row.target, dest)) throw Error('Déplacement impossible : inclusion circulaire.')
+    if (reachable(edges, row.target, dest)) throw Error(tr('Déplacement impossible : inclusion circulaire.'))
     const siblings = edges.get(dest) || []
     if (siblings.some((e) => e.child === row.target && e.n !== old?.instruction))
-      throw Error('Cette règle est déjà incluse dans ce parent.')
+      throw Error(tr('Cette règle est déjà incluse dans ce parent.'))
     if (old?.parent === dest) {
       const current = siblings.findIndex((e) => e.n === old.instruction)
       const idx =
@@ -108,7 +109,7 @@ export function moveRule(files, includes, row, anchor, position, options = {}) {
     }
     const names = [old?.instruction.x.value, row.target.node.name, row.file]
     const name = names.find((v) => v && lookup(v, dest.program) === row.target)
-    if (!name) throw Error('Le nom de cette règle est ambigu dans la destination.')
+    if (!name) throw Error(tr('Le nom de cette règle est ambigu dans la destination.'))
     const command = 'INCLUDE ' + JSON.stringify(name) + (old ? statement(old).comment : '')
     const change =
       position === 'inside'
@@ -118,7 +119,7 @@ export function moveRule(files, includes, row, anchor, position, options = {}) {
   } else {
     for (const links of edges.values()) {
       if (links.some((e) => e.child === row.target && e.n !== old?.instruction))
-        throw Error('Cette règle est encore incluse dans un autre parent.')
+        throw Error(tr('Cette règle est encore incluse dans un autre parent.'))
     }
   }
 
@@ -137,18 +138,18 @@ export function moveRule(files, includes, row, anchor, position, options = {}) {
 export function moveExplorerRule(files, groups, includes, source, destination, position, validInGroup) {
   const { row, group: from } = source
   const { row: anchor, group: to } = destination
-  if (!row?.target || (position !== 'root' && !anchor?.target)) throw Error('Règle introuvable.')
+  if (!row?.target || (position !== 'root' && !anchor?.target)) throw Error(tr('Règle introuvable.'))
   if (row === anchor && from === to) return { files, groups }
   const file = row.file
   const root = position === 'root' || (position !== 'inside' && !anchor.incoming)
   if ((from && !groups.includes(from)) || (to && !groups.includes(to)))
-    throw Error('Le Ruleset a changé. Recommencez le déplacement.')
-  if (row === anchor) throw Error('Cette règle est déjà présente dans les deux Rulesets.')
+    throw Error(tr('Le Ruleset a changé. Recommencez le déplacement.'))
+  if (row === anchor) throw Error(tr('Cette règle est déjà présente dans les deux Rulesets.'))
   if (root && from !== to && to?.members.includes(file) && !row.incoming)
-    throw Error('Cette règle appartient déjà au Ruleset « ' + to.name + ' ».')
+    throw Error(tr('Cette règle appartient déjà au Ruleset « ') + to.name + ' ».')
   const otherRoot = includes.roots.some((r) => r !== row && r.file === file)
   if (row.incoming && root && otherRoot)
-    throw Error('Ce fichier contient déjà une règle racine. Séparez les routines avant le déplacement.')
+    throw Error(tr('Ce fichier contient déjà une règle racine. Séparez les routines avant le déplacement.'))
 
   let nextFiles = files
   if (row.incoming || !root) {

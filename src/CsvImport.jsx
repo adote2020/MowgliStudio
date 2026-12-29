@@ -1,3 +1,4 @@
+import { tr } from './i18n.js'
 import React, { useEffect, useMemo, useState } from 'react'
 import { FileSpreadsheet, ArrowLeft, Upload } from 'lucide-react'
 import { Select } from './panels.jsx'
@@ -33,7 +34,7 @@ export function CsvImport({ file, draft, canChooseType, apply, cancel }) {
         }
       })
       .catch(() => {
-        if (active) setError('Lecture impossible. Utilisez un fichier CSV encodé en UTF-8.')
+        if (active) setError(tr('Lecture impossible. Utilisez un fichier CSV encodé en UTF-8.'))
       })
     return () => {
       active = false
@@ -61,11 +62,11 @@ export function CsvImport({ file, draft, canChooseType, apply, cancel }) {
     <div className="listForm importView">
       <div className="row">
         <FileSpreadsheet className="accent" size={18} />
-        <b>Importer un CSV</b>
+        <b>{tr('Importer un CSV')}</b>
         <div className="spacer" />
         <button className="textBtn" onClick={cancel}>
           <ArrowLeft />
-          Retour
+          {tr('Retour')}
         </button>
       </div>
       <div className="csvFile">
@@ -76,10 +77,11 @@ export function CsvImport({ file, draft, canChooseType, apply, cancel }) {
       </div>
       <div className="csvOptions">
         <label>
-          Séparateur
+          {tr('Séparateur')}
           <Select
             value={Object.keys(separators).find((k) => separators[k] === separator)}
             options={Object.keys(separators)}
+            labelFor={tr}
             onChange={(label) => {
               setSeparator(separators[label])
               setHeader(null)
@@ -88,15 +90,16 @@ export function CsvImport({ file, draft, canChooseType, apply, cancel }) {
         </label>
         {canChooseType && (
           <label>
-            Type de liste
+            {tr('Type de liste')}
             <Select options={[...listTypes.keys()]} value={kind} onChange={setKind} />
           </label>
         )}
         {hasData && (
           <label>
-            Contenu existant
+            {tr('Contenu existant')}
             <Select
               options={['Ajouter les lignes', 'Remplacer le contenu']}
+              labelFor={tr}
               value={append ? 'Ajouter les lignes' : 'Remplacer le contenu'}
               onChange={(v) => setAppend(v === 'Ajouter les lignes')}
             />
@@ -105,21 +108,21 @@ export function CsvImport({ file, draft, canChooseType, apply, cancel }) {
       </div>
       <label className="csvCheck">
         <input type="checkbox" checked={skip} onChange={(e) => setHeader(e.target.checked)} />
-        La première ligne contient les en-têtes
+        {tr('La première ligne contient les en-têtes')}
       </label>
       {problem ? (
         <div className="csvProblem error" role="alert">
           {problem}
         </div>
       ) : !prepared.preview ? (
-        <p>Lecture du fichier…</p>
+        <p>{tr('Lecture du fichier…')}</p>
       ) : (
         <>
           <div className="row">
-            <b>Aperçu</b>
+            <b>{tr('Aperçu')}</b>
             <div className="spacer" />
             <small>
-              {prepared.count} {prepared.count === 1 ? 'entrée' : 'entrées'} à importer
+              {prepared.count} {prepared.count === 1 ? tr('entrée') : tr('entrées')} {tr('à importer')}
             </small>
           </div>
           <div className="csvPreview">
@@ -127,7 +130,7 @@ export function CsvImport({ file, draft, canChooseType, apply, cancel }) {
               <thead>
                 <tr>
                   {prepared.columns.map((c) => (
-                    <th key={c}>{c}</th>
+                    <th key={c}>{tr(c)}</th>
                   ))}
                 </tr>
               </thead>
@@ -135,23 +138,22 @@ export function CsvImport({ file, draft, canChooseType, apply, cancel }) {
                 {prepared.preview.map((row) => (
                   <tr key={row.line}>
                     {row.fields.map((v, i) => (
-                      <td key={i}>{v || <small>Vide</small>}</td>
+                      <td key={i}>{v || <small>{tr('Vide')}</small>}</td>
                     ))}
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-          {prepared.count > 5 && <small>Seules les cinq premières entrées sont affichées.</small>}
+          {prepared.count > 5 && <small>{tr('Seules les cinq premières entrées sont affichées.')}</small>}
           <small>
-            {hasData && !append ? 'Les entrées actuelles seront remplacées dans le brouillon. ' : ''}Cliquez
-            ensuite sur « Enregistrer » pour sauvegarder la liste.
+            {hasData && !append ? tr('Les entrées actuelles seront remplacées dans le brouillon. ') : ''}{tr('Cliquez ensuite sur « Enregistrer » pour sauvegarder la liste.')}
           </small>
         </>
       )}
       <div className="actions">
         <button className="secondary" onClick={cancel}>
-          Annuler
+          {tr('Annuler')}
         </button>
         <button
           className="primary"
@@ -159,7 +161,7 @@ export function CsvImport({ file, draft, canChooseType, apply, cancel }) {
           onClick={() => apply({ ...prepared.changes, name, kind }, prepared.count)}
         >
           <Upload />
-          Appliquer au brouillon
+          {tr('Appliquer au brouillon')}
         </button>
       </div>
     </div>

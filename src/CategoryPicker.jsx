@@ -1,3 +1,4 @@
+import { tr } from './i18n.js'
 import React, { useState } from 'react'
 import { ChevronRight, ListChecks, Search, X } from 'lucide-react'
 import { categoryGroups, filterCategories, toggleCategories, urlCategories } from './urlCategories.js'
@@ -25,7 +26,7 @@ export function CategoryPicker({ values, onChange, simulation = false, media = f
   const catalog = media ? mediaGroups : categoryGroups
   const total = catalog.reduce((n, [, items]) => n + items.length, 0)
   const caption = media ? mediaCaption : String
-  const search = media ? 'Rechercher un groupe ou un type MIME' : 'Rechercher un groupe ou une catégorie'
+  const search = media ? tr('Rechercher un groupe ou un type MIME') : tr('Rechercher un groupe ou une catégorie')
   const selected = new Set(values)
   const legacy = [...selected].filter((value) => media ? typeof value === 'string' : !urlCategories.has(value))
   const groups = filterCategories(query, catalog, media ? mediaLabel : String)
@@ -41,13 +42,13 @@ export function CategoryPicker({ values, onChange, simulation = false, media = f
       <div key={group} className="chosenGroup">
         <b className={old ? 'warn' : ''}>{group}</b>
         {old && !simulation && (
-          <small>Ces anciennes valeurs sont conservées tant que vous ne les retirez pas.</small>
+          <small>{tr('Ces anciennes valeurs sont conservées tant que vous ne les retirez pas.')}</small>
         )}
         {chosen.map((item) => (
           <button
             key={item}
             type="button"
-            aria-label={'Retirer ' + caption(item)}
+            aria-label={tr('Retirer ') + caption(item)}
             onClick={() => toggle([item], false)}
           >
             <span>{caption(item)}</span>
@@ -58,9 +59,9 @@ export function CategoryPicker({ values, onChange, simulation = false, media = f
     )
   }
   return (
-    <section className="categoryPicker" aria-label={media ? 'Catalogue des MediaTypes' : 'Catalogue des catégories URL'}>
+    <section className="categoryPicker" aria-label={media ? tr('Catalogue des MediaTypes') : tr('Catalogue des catégories URL')}>
       <div className="categoryToolbar">
-        <b>{simulation ? 'Catalogue Skyhigh' : media ? 'Types de média' : 'Catégories URL'}</b>
+        <b>{simulation ? tr('Catalogue Skyhigh') : media ? tr('Types de média') : tr('Catégories URL')}</b>
         <span className="input">
           <Search size={14} />
           <input
@@ -79,14 +80,14 @@ export function CategoryPicker({ values, onChange, simulation = false, media = f
             {visible.length > 0 && (
               <label>
                 <CategoryCheck items={visible} selected={selected} toggle={toggle} />
-                {filtering ? 'Tous les résultats' : 'Tout sélectionner'}
+                {filtering ? tr('Tous les résultats') : tr('Tout sélectionner')}
               </label>
             )}
-            {!visible.length && 'Aucun résultat'}
+            {!visible.length && tr('Aucun résultat')}
             <span className="count">{visible.length}</span>
           </div>
           <div className="categoryScroll" key={query}>
-            {!visible.length && <p>Essayez un autre mot ou effacez la recherche.</p>}
+            {!visible.length && <p>{tr('Essayez un autre mot ou effacez la recherche.')}</p>}
             {groups.map(([group, items]) => {
               const open = filtering || expanded.includes(group)
               const count = items.filter((item) => selected.has(item)).length
@@ -94,7 +95,7 @@ export function CategoryPicker({ values, onChange, simulation = false, media = f
                 <div key={group}>
                   <div className="categoryGroup">
                     <CategoryCheck
-                      label={'Groupe ' + group}
+                      label={tr('Groupe ') + group}
                       items={items}
                       selected={selected}
                       toggle={toggle}
@@ -129,11 +130,11 @@ export function CategoryPicker({ values, onChange, simulation = false, media = f
         <div className="categoryPane">
           <div className="categoryHead">
             <span aria-live="polite">
-              Sélection · {selected.size - legacy.length} / {total}
+              {tr('Sélection ·')} {selected.size - legacy.length} / {total}
             </span>
             {selected.size > 0 && (
               <button className="textBtn" type="button" onClick={() => onChange([])}>
-                Tout retirer
+                {tr('Tout retirer')}
               </button>
             )}
           </div>
@@ -141,11 +142,11 @@ export function CategoryPicker({ values, onChange, simulation = false, media = f
             {!selected.size && (
               <div className="categoryEmpty">
                 <ListChecks size={26} />
-                <b>{media ? 'Aucun type de média sélectionné' : 'Aucune catégorie sélectionnée'}</b>
-                <span>Cochez un groupe entier ou dépliez-le pour choisir ses entrées.</span>
+                <b>{media ? tr('Aucun type de média sélectionné') : tr('Aucune catégorie sélectionnée')}</b>
+                <span>{tr('Cochez un groupe entier ou dépliez-le pour choisir ses entrées.')}</span>
               </div>
             )}
-            {selection('Hors catalogue · ' + legacy.length, legacy, true)}
+            {selection(tr('Hors catalogue · ') + legacy.length, legacy, true)}
             {catalog.map(([group, items]) => selection(group, items))}
           </div>
         </div>

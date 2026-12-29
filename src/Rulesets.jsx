@@ -1,3 +1,4 @@
+import { tr } from './i18n.js'
 import React, { useState } from 'react'
 import {
   ArrowDown,
@@ -32,8 +33,8 @@ export function RuleCheck({ row, label, change }) {
       ref={(el) => {
         if (el) el.indeterminate = some && !all
       }}
-      title={all ? 'Désactiver ' + label : 'Activer ' + label}
-      aria-label={'Activer ' + label}
+      title={all ? tr('Désactiver ') + label : tr('Activer ') + label}
+      aria-label={tr('Activer ') + label}
       onChange={(e) => change(row, { enabled: e.target.checked })}
     />
   )
@@ -68,19 +69,19 @@ export function RuleCriteria({ program, row, change }) {
         <Select aria-label="Routine" value={node.name} options={nodes.map((n) => n.name)} onChange={choose} />
       )}
       <div className="row">
-        <b>Déclencheurs</b>
+        <b>{tr('Déclencheurs')}</b>
         <button
           className="textBtn"
-          title="Tous les déclencheurs, y compris Error"
+          title={tr('Tous les déclencheurs, y compris Error')}
           onClick={() => update(['ANY'])}
         >
           ON ANY
         </button>
       </div>
       <Events events={events} change={update} />
-      {!events.length && <small>ON () · Appel par CALL uniquement</small>}
-      {events.includes('Error') && <small>Le déclencheur Error est conservé.</small>}
-      {!node && <small>Modifier un critère crée l’en-tête de la routine.</small>}
+      {!events.length && <small>{tr('ON () · Appel par CALL uniquement')}</small>}
+      {events.includes('Error') && <small>{tr('Le déclencheur Error est conservé.')}</small>}
+      {!node && <small>{tr('Modifier un critère crée l’en-tête de la routine.')}</small>}
     </div>
   )
 }
@@ -115,15 +116,15 @@ export function MemberForm({ group, programs, save, close }) {
   return (
     <form className="modalBody childRule" onSubmit={submit}>
       <p>
-        La règle sera ajoutée à la fin de <strong>{group.name}</strong>.
+        {tr('La règle sera ajoutée à la fin de')} <strong>{group.name}</strong>.
       </p>
       <label>
-        Nom de la règle
+        {tr('Nom de la règle')}
         <input
           autoFocus
           required
           value={name}
-          placeholder="Ex. Contrôle des téléchargements"
+          placeholder={tr('Ex. Contrôle des téléchargements')}
           onChange={(e) => {
             setName(e.target.value)
             report('')
@@ -132,16 +133,16 @@ export function MemberForm({ group, programs, save, close }) {
       </label>
       <Criteria enabled={enabled} enable={enable} events={events} change={change} />
       {!group.enabled ? (
-        <small className="warn">Ce Ruleset est désactivé.</small>
+        <small className="warn">{tr('Ce Ruleset est désactivé.')}</small>
       ) : (
         !events.some((event) => group.events.includes(event)) && (
-          <small className="warn">Aucun déclencheur commun avec le Ruleset.</small>
+          <small className="warn">{tr('Aucun déclencheur commun avec le Ruleset.')}</small>
         )
       )}
       {plan.file && (
         <div className="includePreview">
           <p>
-            Fichier <strong>{plan.file}</strong>
+            {tr('Fichier')} <strong>{plan.file}</strong>
           </p>
           <pre>{plan.code}</pre>
         </div>
@@ -153,10 +154,10 @@ export function MemberForm({ group, programs, save, close }) {
       )}
       <div className="actions">
         <button type="button" className="secondary" onClick={close}>
-          Annuler
+          {tr('Annuler')}
         </button>
         <button type="submit" className="primary" disabled={!plan.file}>
-          Créer la règle
+          {tr('Créer la règle')}
         </button>
       </div>
     </form>
@@ -189,27 +190,27 @@ export function RulesetForm({ initial, groups, roots, save, close }) {
       }}
     >
       <label>
-        Nom du Ruleset
+        {tr('Nom du Ruleset')}
         <input
           autoFocus
           required
           value={name}
           onChange={(e) => setName(e.target.value)}
-          placeholder="Ex. Contrôles de navigation"
+          placeholder={tr('Ex. Contrôles de navigation')}
         />
       </label>
       {duplicate && (
         <span className="error" role="alert">
-          Ce nom de Ruleset existe déjà.
+          {tr('Ce nom de Ruleset existe déjà.')}
         </span>
       )}
       <Criteria enabled={enabled} enable={enable} events={events} change={change} />
       {!events.length && (
-        <small className="warn">Aucun déclencheur sélectionné. Ce Ruleset ne s’exécutera pas.</small>
+        <small className="warn">{tr('Aucun déclencheur sélectionné. Ce Ruleset ne s’exécutera pas.')}</small>
       )}
       <div className="memberColumns">
         <section>
-          <b>Règles du projet</b>
+          <b>{tr('Règles du projet')}</b>
           <div>
             {[...options].map((file) => (
               <label key={file}>
@@ -225,54 +226,54 @@ export function RulesetForm({ initial, groups, roots, save, close }) {
         </section>
         <section>
           <b>
-            Ordre d’exécution <span className="count">{members.length}</span>
+            {tr('Ordre d’exécution')} <span className="count">{members.length}</span>
           </b>
           <div>
             {!members.length && (
-              <p>Vous pouvez enregistrer ce Ruleset vide et créer sa première règle ensuite.</p>
+              <p>{tr('Vous pouvez enregistrer ce Ruleset vide et créer sa première règle ensuite.')}</p>
             )}
             {members.map((file, i) => (
               <div key={file} className="memberRow">
                 <small>{i + 1}</small>
                 <span>
                   {file}
-                  {!options.has(file) && <small className="warn"> · via INCLUDE uniquement</small>}
+                  {!options.has(file) && <small className="warn"> {tr('· via INCLUDE uniquement')}</small>}
                 </span>
-                <Icon icon={ArrowUp} title={'Monter ' + file} disabled={!i} onClick={() => move(i, -1)} />
+                <Icon icon={ArrowUp} title={tr('Monter ') + file} disabled={!i} onClick={() => move(i, -1)} />
                 <Icon
                   icon={ArrowDown}
-                  title={'Descendre ' + file}
+                  title={tr('Descendre ') + file}
                   disabled={i === members.length - 1}
                   onClick={() => move(i, 1)}
                 />
-                <Icon icon={X} title={'Retirer ' + file} onClick={() => remove(file)} />
+                <Icon icon={X} title={tr('Retirer ') + file} onClick={() => remove(file)} />
               </div>
             ))}
           </div>
         </section>
       </div>
       <small>
-        Les enfants suivent leur parent via INCLUDE. Seules les règles sans Ruleset apparaissent dans {standaloneTitle}.
+        {tr('Les enfants suivent leur parent via INCLUDE. Seules les règles sans Ruleset apparaissent dans')} {standaloneTitle}.
       </small>
       {deleting ? (
         <div className="removeList">
-          <p>Supprimer le Ruleset « {initial.name} » en conservant tous les fichiers ?</p>
+          <p>{tr('Supprimer le Ruleset «')} {initial.name} {tr('» en conservant tous les fichiers ?')}</p>
           <button type="button" className="secondary" onClick={() => confirmDelete(false)}>
-            Annuler
+            {tr('Annuler')}
           </button>
           <button type="button" className="secondary error" onClick={() => save(null)}>
-            Supprimer le Ruleset
+            {tr('Supprimer le Ruleset')}
           </button>
         </div>
       ) : (
         <div className="actions">
-          {initial && <Icon icon={Trash2} title="Supprimer le Ruleset" onClick={() => confirmDelete(true)} />}
+          {initial && <Icon icon={Trash2} title={tr('Supprimer le Ruleset')} onClick={() => confirmDelete(true)} />}
           <div className="spacer" />
           <button type="button" className="secondary" onClick={close}>
-            Annuler
+            {tr('Annuler')}
           </button>
           <button type="submit" className="primary" disabled={!valid}>
-            {initial ? 'Enregistrer' : rulesetTitle}
+            {tr(initial ? 'Enregistrer' : rulesetTitle)}
           </button>
         </div>
       )}
@@ -289,7 +290,7 @@ function Group({ group, roots, edit, create, context, toggle, run, render, activ
         <button
           className="icon"
           aria-expanded={open}
-          aria-label={(open ? 'Réduire ' : 'Développer ') + group.name}
+          aria-label={(open ? tr('Réduire ') : tr('Développer ')) + group.name}
           onClick={() => expand(!open)}
         >
           {open ? <ChevronDown /> : <ChevronRight />}
@@ -297,23 +298,23 @@ function Group({ group, roots, edit, create, context, toggle, run, render, activ
         <input
           className="ruleCheck"
           type="checkbox"
-          aria-label={'Activer le Ruleset ' + group.name}
+          aria-label={tr('Activer le Ruleset ') + group.name}
           checked={group.enabled}
           onChange={() => toggle(group)}
         />
         <button
           className={'groupName' + (active === group.name ? ' chosen' : '')}
-          title={group.name + ' · ON ' + eventText(group.events) + '\nDéposer ici pour ajouter une règle à la fin du Ruleset'}
+          title={group.name + ' · ON ' + eventText(group.events) + tr('\nDéposer ici pour ajouter une règle à la fin du Ruleset')}
           onClick={() => expand(!open)}
           aria-haspopup="menu"
           onContextMenu={(e) => context(e, group, expand)}
         >
           <span>{group.name}</span>
         </button>
-        <Icon icon={Pencil} title={'Modifier le Ruleset ' + group.name} onClick={() => edit(group)} />
+        <Icon icon={Pencil} title={tr('Modifier le Ruleset ') + group.name} onClick={() => edit(group)} />
         <Icon
           icon={Play}
-          title={'Simuler le Ruleset ' + group.name}
+          title={tr('Simuler le Ruleset ') + group.name}
           disabled={!rows.length}
           onClick={() => run(group)}
         />
@@ -323,7 +324,7 @@ function Group({ group, roots, edit, create, context, toggle, run, render, activ
           {rows.map((row) => render(row, group))}
           {!rows.length && (
             <button className="textBtn" {...dropZone(null, expand, group)} onClick={() => create(group, expand)}>
-              <Plus size={14} /> Créer une règle…
+              <Plus size={14} /> {tr('Créer une règle…')}
             </button>
           )}
         </div>
@@ -344,7 +345,7 @@ export function Rulesets({ groups, ...props }) {
         </button>
         <Icon
           icon={Plus}
-          title={rulesetTitle}
+          title={tr(rulesetTitle)}
           onClick={() => {
             expand(true)
             props.edit(null)

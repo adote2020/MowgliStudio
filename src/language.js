@@ -1,3 +1,4 @@
+import { currentLanguage, tr } from './i18n.js'
 import { types, index, match, triggers, keywords, split } from './catalog.js'
 import { listTypes, lookups, listError, listIDs } from './lists.js'
 import { defaultConfigs, settingTypes, configId } from './configuration.js'
@@ -83,10 +84,10 @@ function parse(src, lists, file, globals = [], configs = defaultConfigs, binding
     throw 'syntax'
   }
   function need(s) {
-    return eat(s) || fail('« ' + s + ' » attendu.')
+    return eat(s) || fail('« ' + s + tr(' » attendu.'))
   }
   function id() {
-    if (!/^[A-Za-z_]/.test(at().v) || keywords.includes(at().v)) fail('Identifiant attendu.')
+    if (!/^[A-Za-z_]/.test(at().v) || keywords.includes(at().v)) fail(tr('Identifiant attendu.'))
     return next()
   }
   function qualified() {
@@ -95,18 +96,18 @@ function parse(src, lists, file, globals = [], configs = defaultConfigs, binding
     return s
   }
   function check(t, got, want) {
-    if (got !== '?' && want !== '?' && got !== want) report(t, 'Type ' + want + ' attendu, ' + got + ' reçu.')
+    if (got !== '?' && want !== '?' && got !== want) report(t, 'Type ' + want + tr(' attendu, ') + got + tr(' reçu.'))
   }
   function type() {
     const t = at(),
       name = qualified()
-    if (!types.has(name)) report(t, 'Type inconnu « ' + name + ' ».')
+    if (!types.has(name)) report(t, tr('Type inconnu « ') + name + ' ».')
     if (name !== 'MAP' && name !== 'VECTOR') return name
     need('<')
     let item = type(),
       sorted = false
     if (name === 'MAP') {
-      if (!['STRING', 'NUMBER'].includes(item)) report(t, 'Clé de MAP attendue en STRING ou NUMBER.')
+      if (!['STRING', 'NUMBER'].includes(item)) report(t, tr('Clé de MAP attendue en STRING ou NUMBER.'))
       need(',')
       item += ',' + type()
     } else if (eat(',')) {
@@ -128,7 +129,7 @@ function parse(src, lists, file, globals = [], configs = defaultConfigs, binding
       need(')')
     }
     let choices = [name]
-    if (name === 'DEBUG' && subject) report(t, 'Utilisez DEBUG(valeur) comme instruction autonome.')
+    if (name === 'DEBUG' && subject) report(t, tr('Utilisez DEBUG(valeur) comme instruction autonome.'))
     if (subject) {
       const ns = subject.type.split('.')[0]
       choices = [ns + '.' + name, name].filter((n) => index.has(n))
@@ -137,7 +138,7 @@ function parse(src, lists, file, globals = [], configs = defaultConfigs, binding
       .flatMap((n) => index.get(n) || [])
       .filter((sig) => subject || !sig.memberExample)
     const actual = args.map((a) => a.type)
-    if (actual.includes('VOID')) report(t, 'Une procédure ne renvoie aucune valeur.')
+    if (actual.includes('VOID')) report(t, tr('Une procédure ne renvoie aucune valeur.'))
     let result = '?'
     for (const sig of candidates) {
       const r = match(sig, actual)
@@ -147,17 +148,17 @@ function parse(src, lists, file, globals = [], configs = defaultConfigs, binding
         break
       }
     }
-    if (!candidates.length) report(t, 'Identifiant inconnu « ' + name + ' ».')
+    if (!candidates.length) report(t, tr('Identifiant inconnu « ') + name + ' ».')
     else if (result === '?' && !actual.includes('?')) {
       report(
         t,
-        'Appel incompatible (' +
+        tr('Appel incompatible (') +
           actual.join(', ') +
-          '). Attendu : ' +
+          tr('). Attendu : ') +
           candidates
             .slice(0, 3)
             .map((s) => s.label)
-            .join(' ou ') +
+            .join(tr(' ou ')) +
           '.',
       )
     }
@@ -187,10 +188,10 @@ function parse(src, lists, file, globals = [], configs = defaultConfigs, binding
     }
     if (s.startsWith('"')) {
       next()
-      if (!/^"(?:\\.|[^"\\])*"$/.test(s)) report(t, 'Chaîne non terminée.')
+      if (!/^"(?:\\.|[^"\\])*"$/.test(s)) report(t, tr('Chaîne non terminée.'))
       const value = s.slice(1, -1).replace(/\\(x[\da-fA-F]{2}|.)/g, (_, a) => {
         if (a.length === 3) return String.fromCharCode(parseInt(a.slice(1), 16))
-        if (!'nrt"\\'.includes(a)) report(t, 'Séquence d’échappement invalide.')
+        if (!'nrt"\\'.includes(a)) report(t, tr('Séquence d’échappement invalide.'))
         return { n: '\n', r: '\r', t: '\t' }[a] ?? a
       })
       return { kind: 'literal', value, type: 'STRING', t }
@@ -222,7 +223,7 @@ function parse(src, lists, file, globals = [], configs = defaultConfigs, binding
         from: t.from,
         to: at(-1).to,
         severity: 'error',
-        message: '« MWG.InteralSetting » est mal orthographié. Utilisez MWG.InternalSetting.',
+        message: tr('« MWG.InteralSetting » est mal orthographié. Utilisez MWG.InternalSetting.'),
         replacement: 'MWG.InternalSetting',
       })
       return { kind: 'external', type: '?', t }
@@ -247,7 +248,7 @@ function parse(src, lists, file, globals = [], configs = defaultConfigs, binding
       if (p < 3) check(t, a.type, 'BOOLEAN')
       if (p > 3 && !(op === '+' && a.type === 'STRING')) check(t, a.type, 'NUMBER')
       if (p === 3 && !['==', '!='].includes(op) && !['NUMBER', 'BOOLEAN', 'STRING', '?'].includes(a.type))
-        report(t, 'Comparaison incompatible.')
+        report(t, tr('Comparaison incompatible.'))
       a = { kind: 'binary', op, a, b, type: p <= 3 ? 'BOOLEAN' : a.type, t, start, end: at(-1).to }
     }
     return a
@@ -266,7 +267,7 @@ function parse(src, lists, file, globals = [], configs = defaultConfigs, binding
         need(']')
         for (const item of items) {
           if (item.kind !== 'literal' || item.type !== 'STRING')
-            report(item.t, 'Libellé de catégorie entre guillemets attendu.')
+            report(item.t, tr('Libellé de catégorie entre guillemets attendu.'))
         }
         return { kind: 'vector', items, type: typeName, t }
       }
@@ -279,7 +280,7 @@ function parse(src, lists, file, globals = [], configs = defaultConfigs, binding
           return setting(t, config)
         }
       }
-      report(t, 'Ressource SSE externe, indisponible en simulation.', 'warning')
+      report(t, tr('Ressource SSE externe, indisponible en simulation.'), 'warning')
       return { kind: 'external', type: typeName, t }
     }
     if (map && is('(')) {
@@ -309,7 +310,7 @@ function parse(src, lists, file, globals = [], configs = defaultConfigs, binding
   }
   function block(required = false) {
     const braced = !!eat('{')
-    if (!braced && required) fail('« { » attendu.')
+    if (!braced && required) fail(tr('« { » attendu.'))
     const parent = scope
     scope = new Map(parent)
     try {
@@ -334,20 +335,20 @@ function parse(src, lists, file, globals = [], configs = defaultConfigs, binding
       const key = id()
       const name = key.v
       const known = attributeNames.includes(name)
-      if (name === 'enable') report(key, 'Attribut « enable » inconnu. Utilisez « enabled ».')
-      else if (!known) report(key, 'Attribut de routine inconnu « ' + name + ' ».')
-      else if (Object.hasOwn(attributes, name)) report(key, 'Attribut « ' + name + ' » déjà défini.')
+      if (name === 'enable') report(key, tr('Attribut « enable » inconnu. Utilisez « enabled ».'))
+      else if (!known) report(key, tr('Attribut de routine inconnu « ') + name + ' ».')
+      else if (Object.hasOwn(attributes, name)) report(key, tr('Attribut « ') + name + tr(' » déjà défini.'))
       need('=')
-      if (!at().v.startsWith('"')) fail('Valeur d’attribut attendue entre guillemets.')
+      if (!at().v.startsWith('"')) fail(tr('Valeur d’attribut attendue entre guillemets.'))
       const { value, t } = atom()
       if (known) {
         if (name !== 'displayName' && !/^(true|false)$/i.test(value))
-          report(t, '« ' + name + ' » attend "true" ou "false".')
+          report(t, '« ' + name + tr(' » attend "true" ou "false".'))
         attributes[name] = value
         if (name === 'enabled') header.enabled = t
       }
     } while (eat(','))
-    if (is('{')) report(at(), '« ] » attendu avant le corps de la routine.')
+    if (is('{')) report(at(), tr('« ] » attendu avant le corps de la routine.'))
     else need(']')
     return attributes
   }
@@ -355,11 +356,11 @@ function parse(src, lists, file, globals = [], configs = defaultConfigs, binding
     const t = at(),
       s = t.v
     if (eat('ROUTINE')) {
-      if (loop) report(t, 'Déclaration de routine dans une boucle non prise en charge.')
+      if (loop) report(t, tr('Déclaration de routine dans une boucle non prise en charge.'))
       const n = id(),
         name = n.v
-      if (!/^[A-Za-z]/.test(name)) report(n, 'Le nom doit commencer par une lettre.')
-      if (symbols.some((a) => a.kind === 'routine' && a.name === name)) report(n, 'Routine déjà déclarée.')
+      if (!/^[A-Za-z]/.test(name)) report(n, tr('Le nom doit commencer par une lettre.'))
+      if (symbols.some((a) => a.kind === 'routine' && a.name === name)) report(n, tr('Routine déjà déclarée.'))
       need('ON')
       const header = { from: at().from }
       const events = []
@@ -370,7 +371,7 @@ function parse(src, lists, file, globals = [], configs = defaultConfigs, binding
           do {
             const start = at(),
               event = qualified()
-            if (!triggers.includes(event)) report(start, 'Déclencheur inconnu « ' + event + ' ».')
+            if (!triggers.includes(event)) report(start, tr('Déclencheur inconnu « ') + event + ' ».')
             events.push(event)
           } while (eat(','))
         need(')')
@@ -404,7 +405,7 @@ function parse(src, lists, file, globals = [], configs = defaultConfigs, binding
       const x = expression()
       if (name) {
         need('DO')
-        if (!scope.has(name)) report(t, 'Variable de boucle inconnue.')
+        if (!scope.has(name)) report(t, tr('Variable de boucle inconnue.'))
         else check(x.t, x.type, 'VECTOR<' + scope.get(name) + '>')
       } else check(x.t, x.type, 'NUMBER')
       loop++
@@ -415,7 +416,7 @@ function parse(src, lists, file, globals = [], configs = defaultConfigs, binding
       }
     }
     if (eat('CONTINUE') || eat('BREAK') || eat('EXIT')) {
-      if (s !== 'EXIT' && !loop) report(t, s + ' exige une boucle.')
+      if (s !== 'EXIT' && !loop) report(t, s + tr(' exige une boucle.'))
       return { kind: s, t }
     }
     if (eat('END')) {
@@ -428,10 +429,10 @@ function parse(src, lists, file, globals = [], configs = defaultConfigs, binding
       return { kind: 'END', target, t }
     }
     if (eat('INCLUDE')) {
-      if (!at().v.startsWith('"')) fail('INCLUDE attend un nom de règle entre guillemets.')
+      if (!at().v.startsWith('"')) fail(tr('INCLUDE attend un nom de règle entre guillemets.'))
       const x = atom()
       x.end = x.t.to
-      if (!x.value.trim()) report(x.t, 'Le nom de la règle enfant est vide.')
+      if (!x.value.trim()) report(x.t, tr('Le nom de la règle enfant est vide.'))
       const node = { kind: 'INCLUDE', x, t, owner: routine }
       invocations.push(node)
       return node
@@ -450,8 +451,8 @@ function parse(src, lists, file, globals = [], configs = defaultConfigs, binding
         report(
           t,
           ids.has(s)
-            ? 'La liste « ' + s + ' » est en lecture seule. Modifiez-la dans Listes SSE.'
-            : 'Variable non déclarée « ' + s + ' ».',
+            ? tr('La liste « ') + s + tr(' » est en lecture seule. Modifiez-la dans Listes SSE.')
+            : tr('Variable non déclarée « ') + s + ' ».',
         )
       const tp = scope.get(s) || '?'
       return { kind: 'assign', name: s, type: tp, x: init(tp), t }
@@ -469,14 +470,14 @@ function parse(src, lists, file, globals = [], configs = defaultConfigs, binding
       const tp = type(),
         nt = id(),
         name = nt.v
-      if (inherited.has(name)) report(nt, 'Variable globale « ' + name + ' » déjà déclarée dans Root Policy.')
+      if (inherited.has(name)) report(nt, tr('Variable globale « ') + name + tr(' » déjà déclarée dans Root Policy.'))
       else if (scope.has(name)) {
         const origin = bindings && rulesetVariables({ bindings }, t.from).find((s) => s.name === name)
         report(
           nt,
           origin
-            ? 'Variable « ' + name + ' » déjà déclarée dans ' + origin.file + ' (Ruleset).'
-            : 'Variable déjà déclarée « ' + name + ' ».',
+            ? tr('Variable « ') + name + tr(' » déjà déclarée dans ') + origin.file + ' (Ruleset).'
+            : tr('Variable déjà déclarée « ') + name + ' ».',
         )
       }
       const x = eat('=') ? init(tp) : null
@@ -486,7 +487,7 @@ function parse(src, lists, file, globals = [], configs = defaultConfigs, binding
       return node
     }
     const x = expression()
-    if (x.type !== 'VOID' && x.type !== '?') report(t, 'La valeur de retour doit être utilisée.')
+    if (x.type !== 'VOID' && x.type !== '?') report(t, tr('La valeur de retour doit être utilisée.'))
     return { kind: 'exec', x, t }
   }
   function sequence(nested) {
@@ -516,14 +517,14 @@ function parse(src, lists, file, globals = [], configs = defaultConfigs, binding
     roots.push(...sequence(false))
   } catch (e) {
     if (!(e instanceof RangeError)) throw e
-    report(at(), 'Imbrication trop profonde.')
+    report(at(), tr('Imbrication trop profonde.'))
   }
   if (file === ROOT_POLICY) {
     for (const n of roots) {
       if (n.kind !== 'declare')
-        report(n.t, 'Root Policy accepte uniquement les déclarations de variables et de listes globales.')
+        report(n.t, tr('Root Policy accepte uniquement les déclarations de variables et de listes globales.'))
     }
-  } else if (!roots.length && !issues.length) report(at(), 'Aucune instruction à valider.')
+  } else if (!roots.length && !issues.length) report(at(), tr('Aucune instruction à valider.'))
   const lines = [0]
   for (let j = 0; j < src.length; j++) if (src[j] === '\n') lines.push(j + 1)
   const line = (p) => {
@@ -573,6 +574,7 @@ function parsedPrograms(files, lists, cache, configs) {
     const raw = files[key]
     if (
       prev &&
+      prev.locale === currentLanguage() &&
       prev.raw === raw &&
       prev.lists === lists &&
       prev.policy === policy &&
@@ -581,7 +583,7 @@ function parsedPrograms(files, lists, cache, configs) {
       return prev
     // CodeMirror compte une seule position par fin de ligne, y compris pour les fichiers Windows.
     const tree = parse(raw.replace(/\r\n?/g, '\n'), lists, key, policy?.globals, configs)
-    const result = { ...tree, raw, policy }
+    const result = { ...tree, raw, policy, locale: currentLanguage() }
     cache.set(key, result)
     return result
   }
@@ -694,19 +696,19 @@ function link(entry, programs, allRules = false, ruleset, members = ruleset?.mem
   function resolveRoutine(name, caller, allowInvalid = false) {
     const matches = routines.get(name)
     if (!matches)
-      return { message: 'Routine « ' + name + ' » introuvable dans le projet.', severity: 'warning' }
+      return { message: tr('Routine « ') + name + tr(' » introuvable dans le projet.'), severity: 'warning' }
     const local = matches.find((m) => m.program.file === caller.file)
     if (!local && matches.length > 1)
       return {
         message:
-          'Routine « ' + name + ' » ambiguë dans ' + matches.map((m) => m.program.file).join(', ') + '.',
+          tr('Routine « ') + name + tr(' » ambiguë dans ') + matches.map((m) => m.program.file).join(', ') + '.',
         severity: 'error',
       }
     const target = local || matches[0]
     if (!allowInvalid && !local && !target.program.valid) {
       const problem = target.program.issues.find((i) => i.severity === 'error')
       return {
-        message: target.program.file + ' · ligne ' + problem.line + ' · ' + problem.message,
+        message: target.program.file + tr(' · ligne ') + problem.line + ' · ' + problem.message,
         severity: 'error',
       }
     }

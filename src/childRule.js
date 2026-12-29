@@ -1,3 +1,4 @@
+import { tr } from './i18n.js'
 import { keywords } from './catalog.js'
 import { ROOT_POLICY, lex } from './language.js'
 
@@ -44,13 +45,13 @@ export function applyEdit(program, change) {
 
 export function prepareChild(programs, parentFile, routineName, draft) {
   const p = programs.get(parentFile)
-  if (!p || parentFile === ROOT_POLICY) return { error: 'Choisissez un fichier de règles.' }
+  if (!p || parentFile === ROOT_POLICY) return { error: tr('Choisissez un fichier de règles.') }
   const routine = p.roots.find((n) => n.kind === 'routine' && n.name === routineName)
   if ((routineName && !routine) || (!p.valid && lex(p.source, p.lists).length > 1)) {
-    return { error: 'Corrigez les erreurs du fichier parent avant de créer une règle enfant.' }
+    return { error: tr('Corrigez les erreurs du fichier parent avant de créer une règle enfant.') }
   }
   if (!routine && p.roots.some((n) => n.kind === 'routine'))
-    return { error: 'Choisissez la routine parente.' }
+    return { error: tr('Choisissez la routine parente.') }
 
   const plan = prepareRule(programs, draft)
   if (!plan.file) return plan
@@ -80,11 +81,11 @@ export function prepareRule(programs, draft, events = 'ANY', enabled = true) {
     .replace(/\p{M}/gu, '')
     .replace(/[\s-]+/g, '_')
   if (!/^[A-Za-z]\w*$/.test(name) || keywords.includes(name)) {
-    return { error: 'Commencez par une lettre et utilisez un nom non réservé, sans caractères spéciaux.' }
+    return { error: tr('Commencez par une lettre et utilisez un nom non réservé, sans caractères spéciaux.') }
   }
   const file = name + '.mwg'
   if (Array.from(programs.keys()).some((f) => f.toLowerCase() === file.toLowerCase())) {
-    return { error: 'Le fichier ' + file + ' existe déjà.' }
+    return { error: tr('Le fichier ') + file + tr(' existe déjà.') }
   }
   for (const other of programs.values()) {
     if (
@@ -92,7 +93,7 @@ export function prepareRule(programs, draft, events = 'ANY', enabled = true) {
         (s) => s.kind === 'routine' && (s.name === name || [name, label].includes(s.attributes.displayName)),
       )
     ) {
-      return { error: 'Une règle du projet utilise déjà ce nom.' }
+      return { error: tr('Une règle du projet utilise déjà ce nom.') }
     }
   }
   const displayName = label === name ? '' : ', displayName=' + JSON.stringify(label)

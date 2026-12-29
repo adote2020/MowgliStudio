@@ -1,10 +1,18 @@
 # Mowgli Studio
 
-Éditeur Web indépendant, en français, pour le langage de politique MOWGLI de Skyhigh SSE. Aucun compte, serveur ou appel au proxy n’est nécessaire.
+Éditeur Web indépendant, en français et en anglais, pour le langage de politique MOWGLI de Skyhigh SSE. Aucun compte, serveur ou appel au proxy n’est nécessaire.
 
 **[Ouvrir Mowgli Studio en ligne](https://adote2020.github.io/MowgliStudio/)**
 
 Le site enregistre les règles dans le navigateur de chaque utilisateur. Pour passer du fichier local au site ou changer de poste, utilisez **Fichier → Exporter le projet…** depuis l’ancienne version, puis **Fichier → Importer un projet…** dans la nouvelle. Les projets ne se synchronisent pas automatiquement.
+
+## Choisir la langue / Choose your language
+
+Dans **Affichage → Paramètres → Langue**, choisissez **Français** ou **English**. La roue dentée de la barre latérale ouvre aussi les paramètres. Le changement est immédiat. Le français est la langue par défaut. Le navigateur mémorise votre choix séparément du projet, y compris lors d’un import.
+
+Le code, les noms de fichiers, les valeurs des listes et les libellés des catalogues Skyhigh restent inchangés. Les traces déjà produites gardent la langue de leur exécution. Relancez la simulation pour obtenir de nouvelles traces dans la langue choisie.
+
+Open **Affichage → Paramètres → Langue** or click the gear icon and select **English**. To switch back, choose **View → Settings → Language → Français**. The language changes immediately and is saved in this browser independently of your projects. Code, file names, list values and Skyhigh catalog entries stay unchanged. Run the simulation again to see new traces in the selected language.
 
 ## Ouvrir et tester
 
@@ -398,6 +406,7 @@ Version testée avec Node.js 22.23.5. Depuis ce répertoire, exécuter `npm ci`,
 | `src/editor.jsx` | Intégration de CodeMirror, coloration et assistance |
 | `src/samples.js` | Exemples et génération |
 | `src/main.jsx` et `src/panels.jsx` | Interface et sauvegarde locale |
+| `src/i18n.js` et `src/en.json` | Préférence de langue et traduction anglaise des libellés français |
 
 ## Références Skyhigh
 

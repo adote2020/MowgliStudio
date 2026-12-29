@@ -1,3 +1,4 @@
+import { tr } from './i18n.js'
 import React, { useEffect, useState } from 'react'
 import { Download, Upload, FolderOpen, TriangleAlert } from 'lucide-react'
 import { Modal } from './panels.jsx'
@@ -22,7 +23,7 @@ function Overview({ project }) {
     <>
       <dl className="projectSummary">
         <div>
-          <dt>Fichiers de règles</dt>
+          <dt>{tr('Fichiers de règles')}</dt>
           <dd>{rules.length}</dd>
         </div>
         <div>
@@ -31,14 +32,14 @@ function Overview({ project }) {
         </div>
         <div>
           <dt>Root Policy</dt>
-          <dd>{files[ROOT_POLICY].trim() ? 'Incluse' : 'Vide'}</dd>
+          <dd>{files[ROOT_POLICY].trim() ? tr('Incluse') : tr('Vide')}</dd>
         </div>
         <div>
-          <dt>Listes SSE</dt>
+          <dt>{tr('Listes SSE')}</dt>
           <dd>{lists.length}</dd>
         </div>
         <div>
-          <dt>Objets de configuration</dt>
+          <dt>{tr('Objets de configuration')}</dt>
           <dd>{configs.length}</dd>
         </div>
         <div>
@@ -48,12 +49,12 @@ function Overview({ project }) {
           </dd>
         </div>
         <div>
-          <dt>Fichier actif</dt>
+          <dt>{tr('Fichier actif')}</dt>
           <dd title={file}>{file}</dd>
         </div>
       </dl>
       <details className="projectFiles">
-        <summary>Voir les fichiers, les Rulesets et les listes</summary>
+        <summary>{tr('Voir les fichiers, les Rulesets et les listes')}</summary>
         <ul>
           {rules.map((name) => (
             <li key={name}>{name}</li>
@@ -97,7 +98,7 @@ export function ProjectTransfer({ current, source, replace, close }) {
         const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
         setProject(importProject(text))
       } catch (e) {
-        if (!cancelled) setError(e.message || 'Impossible de lire ce projet.')
+        if (!cancelled) setError(e.message || tr('Impossible de lire ce projet.'))
       }
     }
     read()
@@ -112,7 +113,7 @@ export function ProjectTransfer({ current, source, replace, close }) {
         if (project) replace(project, source.name)
       } else {
         const base = name.trim().replace(/(?:\.mowgli)?\.json$/i, '')
-        if (!base || /[\\/:*?"<>|]/.test(base)) throw Error('Choisissez un nom de fichier valide.')
+        if (!base || /[\\/:*?"<>|]/.test(base)) throw Error(tr('Choisissez un nom de fichier valide.'))
         download(current, base)
         close()
       }
@@ -121,7 +122,7 @@ export function ProjectTransfer({ current, source, replace, close }) {
     }
   }
   return (
-    <Modal title={source ? 'Importer un projet' : 'Exporter le projet'} close={close}>
+    <Modal title={source ? tr('Importer un projet') : tr('Exporter le projet')} close={close}>
       <form className="modalBody projectTransfer" onSubmit={submit}>
         {source ? (
           <div className="projectName">
@@ -130,63 +131,61 @@ export function ProjectTransfer({ current, source, replace, close }) {
           </div>
         ) : (
           <label>
-            Nom du fichier
+            {tr('Nom du fichier')}
             <span className="projectName">
               <input autoFocus required value={name} onChange={(e) => setName(e.target.value)} />
               <code>{projectExtension}</code>
             </span>
           </label>
         )}
-        {source && !project && !error && <p>Vérification du projet…</p>}
+        {source && !project && !error && <p>{tr('Vérification du projet…')}</p>}
         {(!source || project) && <Overview project={project || current} />}
         {source && project && (
           <>
             <p>
-              <strong>Le projet actuel sera remplacé</strong>, y compris les fichiers fermés, les listes, les
-              objets, les paramètres de simulation et les préférences de l’éditeur.
+              <strong>{tr('Le projet actuel sera remplacé')}</strong>{tr(', y compris les fichiers fermés, les listes, les objets, les paramètres de simulation et les préférences de l’éditeur.')}
             </p>
             <button
               type="button"
               className="textBtn"
               onClick={() => {
-                download(current, defaultName() + '-sauvegarde')
+                download(current, defaultName() + tr('-sauvegarde'))
                 setBackup(true)
               }}
             >
               <Download />
               {backup
-                ? 'Télécharger à nouveau la sauvegarde'
-                : 'Exporter le projet actuel avant de continuer'}
+                ? tr('Télécharger à nouveau la sauvegarde')
+                : tr('Exporter le projet actuel avant de continuer')}
             </button>
           </>
         )}
         {!source && (
           <p className="projectWarning">
             <TriangleAlert size={16} />
-            Le fichier est en clair. Vérifiez les données sensibles avant de le partager, notamment les
-            en-têtes HTTP et les valeurs de test JSON.
+            {tr('Le fichier est en clair. Vérifiez les données sensibles avant de le partager, notamment les en-têtes HTTP et les valeurs de test JSON.')}
           </p>
         )}
         {error && (
           <p className="error" role="alert">
-            {error} {source && 'Le projet actuel est intact.'}
+            {error} {source && tr('Le projet actuel est intact.')}
           </p>
         )}
         <div className="actions">
           <button type="button" className="secondary" onClick={close}>
-            {source && error && !project ? 'Fermer' : 'Annuler'}
+            {source && error && !project ? tr('Fermer') : tr('Annuler')}
           </button>
           {(!source || project) && (
             <button className="primary" type="submit">
               {source ? (
                 <>
                   <Upload />
-                  Remplacer le projet
+                  {tr('Remplacer le projet')}
                 </>
               ) : (
                 <>
                   <Download />
-                  Exporter
+                  {tr('Exporter')}
                 </>
               )}
             </button>

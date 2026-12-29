@@ -1,3 +1,4 @@
+import { tr } from './i18n.js'
 import React from 'react'
 import { ChevronFirst, ChevronLast, ChevronLeft, ChevronRight, Play } from 'lucide-react'
 import { Icon } from './panels.jsx'
@@ -6,10 +7,10 @@ export function Debugger({ result, index, select, simulate }) {
   if (!result)
     return (
       <div className="debugEmpty">
-        Lancez une simulation pour examiner les étapes et les variables.
+        {tr('Lancez une simulation pour examiner les étapes et les variables.')}
         <button className="secondary" onClick={simulate}>
           <Play />
-          Simuler
+          {tr('Simuler')}
         </button>
       </div>
     )
@@ -27,24 +28,24 @@ export function Debugger({ result, index, select, simulate }) {
   return (
     <div className="debugger">
       <div className="stepNav">
-        <Icon title="Première étape" icon={ChevronFirst} disabled={!index} onClick={() => select(0)} />
+        <Icon title={tr('Première étape')} icon={ChevronFirst} disabled={!index} onClick={() => select(0)} />
         <Icon
-          title="Étape précédente"
+          title={tr('Étape précédente')}
           icon={ChevronLeft}
           disabled={!index}
           onClick={() => select(index - 1)}
         />
         <span>
-          Étape {index + 1} / {history.length}
+          {tr('Étape')} {index + 1} / {history.length}
         </span>
         <Icon
-          title="Étape suivante"
+          title={tr('Étape suivante')}
           icon={ChevronRight}
           disabled={index === last}
           onClick={() => select(index + 1)}
         />
         <Icon
-          title="Dernière étape"
+          title={tr('Dernière étape')}
           icon={ChevronLast}
           disabled={index === last}
           onClick={() => select(last)}
@@ -54,17 +55,17 @@ export function Debugger({ result, index, select, simulate }) {
           min={0}
           max={last}
           value={index}
-          aria-label="Étape de simulation"
+          aria-label={tr('Étape de simulation')}
           onChange={(e) => select(Number(e.target.value))}
         />
         {step.line > 0 && (
           <button className="accent" onClick={() => select(index)}>
-            Ligne {step.line}
+            {tr('Ligne')} {step.line}
           </button>
         )}
       </div>
       {!!omitted && (
-        <small className="warn">{omitted} étapes omises. Le dernier état reste accessible.</small>
+        <small className="warn">{omitted} {tr('étapes omises. Le dernier état reste accessible.')}</small>
       )}
       <div className="stepContent" key={index}>
         <div>
@@ -85,21 +86,21 @@ export function Debugger({ result, index, select, simulate }) {
           ))}
         </div>
         <div>
-          <small>Variables à cette étape</small>
+          <small>{tr('Variables à cette étape')}</small>
           {step.vars.length ? (
             step.vars.map((v) => (
               <div key={v.name} className={'snapshotVar ' + (v.name === step.changed ? 'changed' : '')}>
                 <code>{v.name}</code>
                 <small>
                   {v.type}
-                  {v.global && <span className="globalTag">Globale</span>}
+                  {v.global && <span className="globalTag">{tr('Globale')}</span>}
                   {v.ruleset && <span className="globalTag">Ruleset</span>}
                 </small>
                 <code>{v.type === 'STRING' ? JSON.stringify(v.value) : v.value}</code>
               </div>
             ))
           ) : (
-            <p>Aucune variable en cours.</p>
+            <p>{tr('Aucune variable en cours.')}</p>
           )}
         </div>
       </div>

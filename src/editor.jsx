@@ -1,3 +1,5 @@
+import { tr } from './i18n.js'
+import { configDescription } from './configuration.js'
 import React, { useLayoutEffect, useRef } from 'react'
 import { EditorState, Compartment, Facet, Transaction } from '@codemirror/state'
 import { listTypes, lookups, listIDs } from './lists.js'
@@ -65,27 +67,29 @@ const colors = HighlightStyle.define([
   { tag: tags.number, color: 'var(--gold)' },
   { tag: tags.bracket, color: 'var(--brace)' },
 ])
-const snippets = [
-  snippetCompletion('ROUTINE #{Nom} ON (#{Web.Request}) {\n\t#{code}\n}', {
-    label: 'ROUTINE',
-    type: 'keyword',
-    detail: 'Nouvelle routine',
-  }),
-  snippetCompletion('IF #{condition} THEN {\n\t#{code}\n}', {
-    label: 'IF',
-    type: 'keyword',
-    detail: 'Condition',
-  }),
-  snippetCompletion('LOOP #{10} {\n\t#{code}\n}', { label: 'LOOP', type: 'keyword' }),
-  snippetCompletion('FOR #{item} IN #{liste} DO {\n\t#{code}\n}', { label: 'FOR', type: 'keyword' }),
-]
+function makeSnippets() {
+  return [
+    snippetCompletion('ROUTINE #{' + tr('Nom') + '} ON (#{Web.Request}) {\n\t#{code}\n}', {
+      label: 'ROUTINE',
+      type: 'keyword',
+      detail: tr('Nouvelle routine'),
+    }),
+    snippetCompletion('IF #{condition} THEN {\n\t#{code}\n}', {
+      label: 'IF',
+      type: 'keyword',
+      detail: 'Condition',
+    }),
+    snippetCompletion('LOOP #{10} {\n\t#{code}\n}', { label: 'LOOP', type: 'keyword' }),
+    snippetCompletion('FOR #{item} IN #{' + tr('liste') + '} DO {\n\t#{code}\n}', { label: 'FOR', type: 'keyword' }),
+  ]
+}
 const details = (list) =>
   list
     .slice(0, 5)
     .map((x) => x.label)
     .join('\n') +
   (list.length > 5 ? '\n+ ' + (list.length - 5) + ' signatures' : '') +
-  (help[list[0]?.name] ? '\n' + help[list[0].name] : '')
+  (help[list[0]?.name] ? '\n' + tr(help[list[0].name]) : '')
 const resources = Facet.define({ combine: (values) => values[0] || [] })
 const listConfig = new Compartment()
 const project = Facet.define({ combine: (values) => values[0] })
@@ -102,7 +106,7 @@ function complete(context) {
     const options = refs.map(({ name, file, line }) => ({
       label: name,
       type: 'function',
-      detail: file + ' · L. ' + line,
+      detail: file + tr(' · L. ') + line,
       apply: (quoted ? '' : '"') + JSON.stringify(name).slice(1, -1) + (hasEnd ? '' : '"'),
     }))
     if (options.length) return { from: context.pos - (invocation[2] ?? invocation[3]).length, options }
@@ -135,12 +139,12 @@ function complete(context) {
   const shared = rulesetVariables(projectState, context.pos)
   const parsed = analyze(before, lists, globals, configs, projectState.bindings)
   if (parsed.attributeHints) {
-    const values = { enabled: 'true', displayName: 'Nom', prerun: 'false' }
+    const values = { enabled: 'true', displayName: tr('Nom'), prerun: 'false' }
     const hasValue = /^\s*=/.test(
       context.state.sliceDoc(context.pos, context.state.doc.lineAt(context.pos).to),
     )
     const options = parsed.attributeHints.map((label) => {
-      const item = { label, type: 'property', detail: 'Attribut de routine' }
+      const item = { label, type: 'property', detail: tr('Attribut de routine') }
       return hasValue ? item : snippetCompletion(label + '="#{' + values[label] + '}"', item)
     })
     return { from: last.from, options }
@@ -153,7 +157,7 @@ function complete(context) {
       label: c.id,
       type: 'constant',
       detail: c.type,
-      info: 'Configuration · ' + (c.description || c.id),
+      info: 'Configuration · ' + (configDescription(c) || c.id),
       boost: expected ? 45 : 0,
     }))
   const vars = [
@@ -189,13 +193,14 @@ function complete(context) {
     if (prefix === 'Web')
       options.push(...triggers.slice(0, 2).map((t) => ({ label: t.slice(4), type: 'event' })))
   } else {
+    const snippets = makeSnippets()
     options = [
       ...snippets,
       ...configOptions.filter((c) => !types.has(c.label) || expected),
       ...lists.map((l) => ({
         label: l.id,
         detail: listTypes.get(l.kind).type,
-        info: 'Liste SSE · ' + l.name + ' · ' + l.values.length + ' entrée(s)',
+        info: tr('Liste SSE · ') + l.name + ' · ' + l.values.length + tr(' entrée(s)'),
         type: 'constant',
         boost: 20,
       })),
@@ -222,7 +227,7 @@ function option(label, list, receiver) {
   const base = {
     label,
     type: list[0].result === 'VOID' ? 'method' : 'function',
-    detail: label === 'DEBUG' ? 'Studio · local' : list[0].result === 'VOID' ? 'Procédure' : list[0].result,
+    detail: label === 'DEBUG' ? 'Studio · local' : list[0].result === 'VOID' ? tr('Procédure') : list[0].result,
     info: details(list),
   }
   if (receiver && list[0].memberExample) return { ...base, apply: label + '()' }
@@ -251,24 +256,24 @@ const info = hoverTooltip(
         if (child?.node)
           return tooltip(
             invocation.t.from,
-            'Règle enfant · ' +
+            tr('Règle enfant · ') +
               child.node.name +
               '\n' +
               child.program.file +
-              ' · ligne ' +
+              tr(' · ligne ') +
               child.program.line(child.node.t.from) +
-              '\nExécutée en fin de routine.',
+              tr('\nExécutée en fin de routine.'),
           )
       }
       const ref = p.routineRefs.find((r) => r.name === invocation.x.value)
       if (ref)
-        return tooltip(invocation.t.from, 'ROUTINE ' + ref.name + '\n' + ref.file + ' · ligne ' + ref.line)
+        return tooltip(invocation.t.from, 'ROUTINE ' + ref.name + '\n' + ref.file + tr(' · ligne ') + ref.line)
     }
     const object = p.settings.find((s) => s.from <= pos && pos < s.to)?.config
     if (object)
       return tooltip(
         pos,
-        object.id + ' · ' + object.type + '\nConfiguration · ' + (object.description || 'Objet du projet'),
+        object.id + ' · ' + object.type + '\nConfiguration · ' + (configDescription(object) || tr('Objet du projet')),
       )
     const token = lex(p.source, lists).find((t) => t.from <= pos && pos < t.to)
     const global = p.globals.find((s) => s.name === token?.v)
@@ -278,26 +283,26 @@ const info = hoverTooltip(
         global.type +
           ' ' +
           global.name +
-          '\nGlobale · Root Policy · ligne ' +
+          tr('\nGlobale · Root Policy · ligne ') +
           (p.policy || p).line(global.t.from),
       )
     const shared = rulesetVariables(p, pos).find((s) => s.name === token?.v)
     if (shared)
       return tooltip(
         token.from,
-        shared.type + ' ' + shared.name + '\nRuleset · ' + shared.file + ' · ligne ' + shared.line,
+        shared.type + ' ' + shared.name + '\nRuleset · ' + shared.file + tr(' · ligne ') + shared.line,
       )
     const resource = lists.find((l) => listIDs(l).includes(token?.v))
     if (resource)
       return tooltip(
         token.from,
-        'Liste SSE · ' +
+        tr('Liste SSE · ') +
           resource.name +
           '\n' +
           listTypes.get(resource.kind).type +
           ' · ' +
           resource.values.length +
-          ' entrée(s)',
+          tr(' entrée(s)'),
       )
     const name = view.state.wordAt(pos)
     const call = p.calls
@@ -355,7 +360,21 @@ function syncDocument(state, source) {
 }
 const wrap = new Compartment()
 const debug = new Compartment()
-export function CodeEditor({ file, program, onChange, onCursor, editor, cache, wrapLines, debugLine }) {
+const editorLocale = new Compartment()
+const frenchPhrases = {
+  Find: 'Rechercher', Replace: 'Remplacer', next: 'Suivant', previous: 'Précédent',
+  all: 'Tout', 'match case': 'Respecter la casse', regexp: 'Expression régulière',
+  'by word': 'Mot entier', replace: 'Remplacer', 'replace all': 'Tout remplacer',
+  close: 'Fermer', 'Go to line': 'Aller à la ligne', go: 'Aller',
+  'current match': 'Occurrence actuelle', 'on line': 'à la ligne',
+  'replaced match on line $': 'Occurrence remplacée à la ligne $',
+  'replaced $ matches': '$ occurrences remplacées', 'Selection deleted': 'Sélection supprimée',
+  'Control character': 'Caractère de contrôle', Completions: 'Suggestions',
+  'No diagnostics': 'Aucun diagnostic', 'Fold line': 'Replier la ligne',
+  'Unfold line': 'Déplier la ligne', unfold: 'Déplier', 'folded code': 'Code replié',
+  'Folded lines': 'Lignes repliées de', 'Unfolded lines': 'Lignes dépliées de', to: 'à',
+}
+export function CodeEditor({ file, program, onChange, onCursor, editor, cache, wrapLines, debugLine, locale }) {
   const { source, lists } = program
   const host = useRef(null),
     active = useRef(program),
@@ -371,14 +390,9 @@ export function CodeEditor({ file, program, onChange, onCursor, editor, cache, w
       : EditorState.create({
           doc: source,
           extensions: [
-            EditorView.contentAttributes.of({ 'aria-label': 'Éditeur MOWGLI', spellcheck: 'false' }),
+            editorLocale.of([]),
             keymap.of([{ key: 'Tab', run: acceptCompletion }, indentWithTab]),
             basicSetup,
-            file === ROOT_POLICY
-              ? placeholder(
-                  'Déclarez ici les valeurs partagées par toutes les routines.\nElles sont réinitialisées à chaque simulation.\n\nNUMBER compteur = 0\nSTRING domaine = MWG.Url.Host\nVECTOR<STRING> sites = "example.org", "example.net"',
-                )
-              : [],
             language,
             syntaxHighlighting(colors),
             info,
@@ -411,6 +425,16 @@ export function CodeEditor({ file, program, onChange, onCursor, editor, cache, w
     }
   }, [file])
   useLayoutEffect(() => {
+    const extensions = [
+      EditorView.contentAttributes.of({ 'aria-label': tr('Éditeur MOWGLI'), spellcheck: 'false' }),
+      EditorState.phrases.of(locale === 'fr' ? frenchPhrases : {}),
+    ]
+    if (file === ROOT_POLICY) extensions.push(placeholder(
+      tr('Déclarez ici les valeurs partagées par toutes les routines.\nElles sont réinitialisées à chaque simulation.\n\nNUMBER compteur = 0\nSTRING domaine = MWG.Url.Host\nVECTOR<STRING> sites = "example.org", "example.net"'),
+    ))
+    editor.current.dispatch({ effects: editorLocale.reconfigure(extensions) })
+  }, [file, locale])
+  useLayoutEffect(() => {
     editor.current.dispatch({ effects: listConfig.reconfigure(resources.of(lists)) })
   }, [lists, file])
   useLayoutEffect(() => {
@@ -427,7 +451,7 @@ export function CodeEditor({ file, program, onChange, onCursor, editor, cache, w
                   ...issue,
                   actions: [
                     {
-                      name: 'Remplacer par ' + issue.replacement,
+                      name: tr('Remplacer par ') + issue.replacement,
                       apply(view, from, to) {
                         view.dispatch({ changes: { from, to, insert: issue.replacement } })
                       },

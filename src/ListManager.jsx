@@ -1,3 +1,4 @@
+import { tr } from './i18n.js'
 import React, { useState, useEffect, useRef } from 'react'
 import {
   Database,
@@ -78,7 +79,7 @@ export function ListManager({ lists, initial, commit, insert, close }) {
     confirmDelete(false)
   }
   function mayLeave() {
-    return !dirty || window.confirm('Abandonner les modifications non enregistrées de cette liste ?')
+    return !dirty || window.confirm(tr('Abandonner les modifications non enregistrées de cette liste ?'))
   }
   function changeKind(next) {
     // Garder un brouillon distinct pour chaque catalogue et pour la saisie libre.
@@ -169,18 +170,18 @@ export function ListManager({ lists, initial, commit, insert, close }) {
     return () => window.removeEventListener('keydown', escape)
   })
   return (
-    <Modal title="Listes SSE" wide close={leave}>
+    <Modal title={tr('Listes SSE')} wide close={leave}>
       <div className="listManager">
         <div className="listNav">
           <button className="secondary full" onClick={() => open()}>
             <Plus />
-            Nouvelle liste
+            {tr('Nouvelle liste')}
           </button>
           <span className="input">
             <Search size={14} />
             <input
-              aria-label="Rechercher une liste"
-              placeholder="Rechercher…"
+              aria-label={tr('Rechercher une liste')}
+              placeholder={tr('Rechercher…')}
               value={filter}
               onChange={(e) => search(e.target.value)}
             />
@@ -205,8 +206,8 @@ export function ListManager({ lists, initial, commit, insert, close }) {
             {!filtered.length && (
               <p>
                 {lists.length
-                  ? 'Aucun résultat'
-                  : 'Les listes enregistrées ici seront disponibles dans tous les fichiers de ce navigateur.'}
+                  ? tr('Aucun résultat')
+                  : tr('Les listes enregistrées ici seront disponibles dans tous les fichiers de ce navigateur.')}
               </p>
             )}
           </div>
@@ -214,7 +215,7 @@ export function ListManager({ lists, initial, commit, insert, close }) {
         <input
           hidden
           ref={picker}
-          aria-label="Fichier CSV"
+          aria-label={tr('Fichier CSV')}
           type="file"
           accept=".csv,text/csv"
           onChange={chooseCsv}
@@ -231,36 +232,36 @@ export function ListManager({ lists, initial, commit, insert, close }) {
           <div className="listForm">
             <div className="row">
               <Database size={16} className="accent" />
-              <b>{current ? 'Modifier la liste' : 'Créer une liste'}</b>
+              <b>{current ? tr('Modifier la liste') : tr('Créer une liste')}</b>
               <div className="spacer" />
               {saved && (
                 <span className="good savedList">
                   <Check size={14} />
-                  Enregistrée
+                  {tr('Enregistrée')}
                 </span>
               )}
               {current && (
-                <Icon icon={Trash2} title="Supprimer la liste" onClick={() => confirmDelete(true)} />
+                <Icon icon={Trash2} title={tr('Supprimer la liste')} onClick={() => confirmDelete(true)} />
               )}
             </div>
             {deleting && (
               <div className="removeList">
-                <p>Supprimer « {current.name} » ? Les références dans le code resteront inchangées.</p>
+                <p>{tr('Supprimer «')} {current.name} {tr('» ? Les références dans le code resteront inchangées.')}</p>
                 <button className="secondary" onClick={() => confirmDelete(false)}>
-                  Annuler
+                  {tr('Annuler')}
                 </button>
                 <button className="secondary error" onClick={remove}>
-                  Supprimer
+                  {tr('Supprimer')}
                 </button>
               </div>
             )}
             <div className="listMeta">
               <label>
-                Nom de la liste
+                {tr('Nom de la liste')}
                 <input
                   autoFocus
                   spellCheck={false}
-                  placeholder="Ex. Domaines bloqués"
+                  placeholder={tr('Ex. Domaines bloqués')}
                   value={name}
                   onChange={(e) => change({ name: e.target.value })}
                 />
@@ -276,47 +277,46 @@ export function ListManager({ lists, initial, commit, insert, close }) {
               <code>{spec.type}</code>
             </div>
             {name && !listId && (
-              <small className="error">Ajoutez une lettre de A à Z, un chiffre ou un underscore.</small>
+              <small className="error">{tr('Ajoutez une lettre de A à Z, un chiffre ou un underscore.')}</small>
             )}
             {unchanged && listId !== listID(name) && (
               <small className="warn">
-                Ancien ID conservé pour éviter un conflit. Renommez la liste pour générer un nouvel ID.
+                {tr('Ancien ID conservé pour éviter un conflit. Renommez la liste pour générer un nouvel ID.')}
               </small>
             )}
             {collides && (
               <span role="alert" className="error">
-                L’ID « {listId} » est déjà utilisé.
+                {tr('L’ID «')} {listId} {tr('» est déjà utilisé.')}
               </span>
             )}
             {hasOtherContent && (
               <small className="warn">
-                Les autres saisies sont mises de côté. Revenez au type correspondant pour les retrouver avant
-                d’enregistrer.
+                {tr('Les autres saisies sont mises de côté. Revenez au type correspondant pour les retrouver avant d’enregistrer.')}
               </small>
             )}
             {current && listId !== current.id && (
-              <small className="warn">Le nouvel ID devra être reporté dans les règles existantes.</small>
+              <small className="warn">{tr('Le nouvel ID devra être reporté dans les règles existantes.')}</small>
             )}
             <div className="csvTools">
               <button type="button" className="secondary" onClick={() => picker.current.click()}>
                 <Upload />
-                Importer CSV
+                {tr('Importer CSV')}
               </button>
               <button
                 type="button"
                 className="secondary"
                 disabled={!listId || collides}
-                title="Télécharger les valeurs affichées au format CSV"
+                title={tr('Télécharger les valeurs affichées au format CSV')}
                 onClick={downloadCsv}
               >
                 <Download />
-                Exporter CSV
+                {tr('Exporter CSV')}
               </button>
             </div>
             {imported !== null && (
               <small role="status" className="good">
-                {imported} {imported === 1 ? 'entrée importée' : 'entrées importées'}.{' '}
-                {dirty ? 'Enregistrez pour conserver les modifications.' : 'Contenu inchangé.'}
+                {imported} {imported === 1 ? tr('entrée importée') : tr('entrées importées')}.{' '}
+                {dirty ? tr('Enregistrez pour conserver les modifications.') : tr('Contenu inchangé.')}
               </small>
             )}
             {kind === 'MediaType' ? (
@@ -338,7 +338,7 @@ export function ListManager({ lists, initial, commit, insert, close }) {
             ) : kind === 'MAP' ? (
               <div className="pairEditor">
                 <div className="row">
-                  <b>Dictionnaire</b>
+                  <b>{tr('Dictionnaire')}</b>
                   <span className="count">{length}</span>
                   <div className="spacer" />
                   <button
@@ -353,7 +353,7 @@ export function ListManager({ lists, initial, commit, insert, close }) {
                     }}
                   >
                     <Plus />
-                    Ajouter une entrée
+                    {tr('Ajouter une entrée')}
                   </button>
                 </div>
                 <div className="mapRows" ref={rowsRef}>
@@ -363,21 +363,21 @@ export function ListManager({ lists, initial, commit, insert, close }) {
                       <div className="row" key={i}>
                         <textarea
                           rows={1}
-                          aria-label={'Clé ' + (i + 1)}
-                          placeholder="Clé unique"
+                          aria-label={tr('Clé ') + (i + 1)}
+                          placeholder={tr('Clé unique')}
                           value={k}
                           onChange={(e) => updatePair(i, 0, e.target.value)}
                         />
                         <textarea
                           rows={1}
-                          aria-label={'Valeur ' + (i + 1)}
-                          placeholder="Valeur"
+                          aria-label={tr('Valeur ') + (i + 1)}
+                          placeholder={tr('Valeur')}
                           value={v}
                           onChange={(e) => updatePair(i, 1, e.target.value)}
                         />
                         <Icon
                           icon={Trash2}
-                          title={'Retirer la ligne ' + (i + 1)}
+                          title={tr('Retirer la ligne ') + (i + 1)}
                           onClick={() =>
                             change({
                               pairs: pairs.length === 1 ? [emptyPair()] : pairs.filter((_, j) => i !== j),
@@ -392,7 +392,7 @@ export function ListManager({ lists, initial, commit, insert, close }) {
                   <div className="row csvPages">
                     <Icon
                       icon={ChevronLeft}
-                      title="Page précédente"
+                      title={tr('Page précédente')}
                       disabled={!activePage}
                       onClick={() => setPage(activePage - 1)}
                     />
@@ -401,7 +401,7 @@ export function ListManager({ lists, initial, commit, insert, close }) {
                     </small>
                     <Icon
                       icon={ChevronRight}
-                      title="Page suivante"
+                      title={tr('Page suivante')}
                       disabled={activePage === lastPage}
                       onClick={() => setPage(activePage + 1)}
                     />
@@ -411,27 +411,27 @@ export function ListManager({ lists, initial, commit, insert, close }) {
             ) : (
               <label>
                 <span className="row">
-                  Valeurs <span className="count">{length}</span>
+                  {tr('Valeurs')} <span className="count">{length}</span>
                   <div className="spacer" />
-                  <small>Une valeur par ligne</small>
+                  <small>{tr('Une valeur par ligne')}</small>
                 </span>
                 <textarea
                   spellCheck={false}
-                  aria-label="Valeurs de la liste"
-                  placeholder={spec.placeholder}
+                  aria-label={tr('Valeurs de la liste')}
+                  placeholder={tr(spec.placeholder)}
                   value={content}
                   onChange={(e) => change({ content: e.target.value })}
                 />
               </label>
             )}
             {kind === 'IPRANGE' && (
-              <small>IPv4 ou IPv6 au format CIDR, adresse seule ou plage début-fin.</small>
+              <small>{tr('IPv4 ou IPv6 au format CIDR, adresse seule ou plage début-fin.')}</small>
             )}
             {kind === 'REGEX' && (
-              <small>La simulation utilise la syntaxe RE2 et compare la chaîne entière.</small>
+              <small>{tr('La simulation utilise la syntaxe RE2 et compare la chaîne entière.')}</small>
             )}
             {kind === 'SMARTMATCH' && (
-              <small>Simulation locale sur l’hôte, le chemin ou l’URL. Utilisez * comme joker.</small>
+              <small>{tr('Simulation locale sur l’hôte, le chemin ou l’URL. Utilisez * comme joker.')}</small>
             )}
             {error && (
               <span role="alert" className="error">
@@ -441,7 +441,7 @@ export function ListManager({ lists, initial, commit, insert, close }) {
             <div className="actions">
               {dirty && (
                 <button className="secondary" onClick={() => open(current, true)}>
-                  Annuler
+                  {tr('Annuler')}
                 </button>
               )}
               <button
@@ -450,22 +450,22 @@ export function ListManager({ lists, initial, commit, insert, close }) {
                 disabled={collides || !listId || (!!current && !dirty)}
               >
                 <Save />
-                Enregistrer
+                {tr('Enregistrer')}
               </button>
             </div>
             {current && !dirty && (
               <div className="usages">
-                <div className="sectionTitle">Insérer dans le code</div>
+                <div className="sectionTitle">{tr('Insérer dans le code')}</div>
                 {usages(current).map(([label, expr]) => {
                   const local = expr.includes('(') && index.get(expr.split('(')[0])?.[0]?.builtin
                   return (
                     <button
                       key={label}
-                      title={'Insérer · ' + expr}
+                      title={tr('Insérer · ') + expr}
                       onClick={() => insert(expr, label === 'Déclaration')}
                     >
                       <span>
-                        {label}
+                        {tr(label)}
                         {local && <small>Studio</small>}
                       </span>
                       <code>{expr}</code>
@@ -474,7 +474,7 @@ export function ListManager({ lists, initial, commit, insert, close }) {
                   )
                 })}
                 {(kind === 'MAP' || kind === 'SMARTMATCH') && (
-                  <small>Les appels marqués Studio sont des extensions locales.</small>
+                  <small>{tr('Les appels marqués Studio sont des extensions locales.')}</small>
                 )}
               </div>
             )}

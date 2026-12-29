@@ -1,3 +1,4 @@
+import { tr } from './i18n.js'
 import { address, inRange, regexMatches, smartMatch, lookups, resolveList, listValue } from './lists.js'
 import { simulatedCategories } from './urlCategories.js'
 import { isEnabled, skippedRuleset } from './ruleSettings.js'
@@ -59,7 +60,7 @@ function headers(input) {
   for (const s of input.split('\n')) {
     if (!s.trim()) continue
     const i = s.indexOf(':')
-    if (i <= 0) throw Error('En-tête incorrect. Format attendu : Nom: valeur')
+    if (i <= 0) throw Error(tr('En-tête incorrect. Format attendu : Nom: valeur'))
     const key = lower(s.slice(0, i).trim())
     values.set(key, [...(values.get(key) || []), s.slice(i + 1).trim()])
   }
@@ -74,7 +75,7 @@ function readFixtures(text, trace) {
   }
   // Un ancien brouillon ne peut plus être corrigé depuis le panneau de simulation.
   if (!fixtures || Array.isArray(fixtures) || typeof fixtures !== 'object') {
-    trace('Valeurs de test du projet ignorées · objet JSON invalide.', undefined, 'warn')
+    trace(tr('Valeurs de test du projet ignorées · objet JSON invalide.'), undefined, 'warn')
     fixtures = {}
   }
   function compatible(v, t) {
@@ -90,12 +91,12 @@ function readFixtures(text, trace) {
       const values = fixtures[name]
       if (!values || typeof values !== 'object' || !Object.hasOwn(values, id)) {
         if (fallback) return fallback()
-        throw Error(name + ' · aucun résultat de test disponible pour « ' + id + ' » dans ce projet.')
+        throw Error(name + tr(' · aucun résultat de test disponible pour « ') + id + tr(' » dans ce projet.'))
       }
       args = [id]
     }
     const unsupported = () => {
-      throw Error(name + ' · appel non simulé localement.')
+      throw Error(name + tr(' · appel non simulé localement.'))
     }
     if (!Object.hasOwn(fixtures, name) || type === 'VOID' || args.length > 1) unsupported()
     let value = fixtures[name]
@@ -109,8 +110,8 @@ function readFixtures(text, trace) {
         unsupported()
       value = value[args[0]]
     }
-    if (!compatible(value, type)) throw Error(name + ' · donnée SSE simulée de type ' + type + ' attendue.')
-    trace('Donnée SSE fournie · ' + name)
+    if (!compatible(value, type)) throw Error(name + tr(' · donnée SSE simulée de type ') + type + tr(' attendue.'))
+    trace(tr('Donnée SSE fournie · ') + name)
     return value
   }
 }
@@ -119,9 +120,9 @@ function localAPI(c, stop, trace) {
   try {
     url = new URL(c.url)
   } catch {
-    throw Error('URL invalide. Indiquez une URL complète.')
+    throw Error(tr('URL invalide. Indiquez une URL complète.'))
   }
-  if (!['http:', 'https:'].includes(url.protocol)) throw Error('Protocole HTTP ou HTTPS attendu.')
+  if (!['http:', 'https:'].includes(url.protocol)) throw Error(tr('Protocole HTTP ou HTTPS attendu.'))
   const basic = ['CONNECT', 'CERTVERIFY'].includes(c.method)
   const categories = simulatedCategories(c)
   // Un nom distinctif AD occupe une ligne entière, virgules comprises.
@@ -135,11 +136,11 @@ function localAPI(c, stop, trace) {
   if (!request.headers.has('host')) request.headers.set('host', [url.host])
   const initial = c.trigger === 'EmbeddedObject' ? c.initial : c.trigger
   const full = (x) => {
-    if (basic) throw Error('Contexte HTTP incomplet pour ' + c.method + '.')
+    if (basic) throw Error(tr('Contexte HTTP incomplet pour ') + c.method + '.')
     return x
   }
   const getResponse = () => {
-    if (initial !== 'Web.Response') throw Error('Réponse indisponible pour ce déclencheur.')
+    if (initial !== 'Web.Response') throw Error(tr('Réponse indisponible pour ce déclencheur.'))
     return response
   }
   const vec = (a, v) => sortVector(v, sorted.has(a))
@@ -159,15 +160,15 @@ function localAPI(c, stop, trace) {
     'MWG.Url': () => url,
     'MWG.UrlCategories': (_, target) => {
       if (target !== undefined && new URL(target).href !== url.href)
-        throw Error('Catégories indisponibles pour une autre URL que l’URL cible.')
+        throw Error(tr('Catégories indisponibles pour une autre URL que l’URL cible.'))
       if (!categories.length && !c.urlCategories)
-        throw Error('Renseignez « Catégories URL simulées » dans le simulateur.')
+        throw Error(tr('Renseignez « Catégories URL simulées » dans le simulateur.'))
       return [...categories]
     },
     'MWG.Category': (u) => {
-      if (u !== url) throw Error('Catégorie indisponible pour une autre URL que l’URL cible.')
+      if (u !== url) throw Error(tr('Catégorie indisponible pour une autre URL que l’URL cible.'))
       if (!categories.length)
-        throw Error('Catégorie URL simulée absente. Sélectionnez au moins une catégorie dans le simulateur.')
+        throw Error(tr('Catégorie URL simulée absente. Sélectionnez au moins une catégorie dans le simulateur.'))
       return categories[0]
     },
     'MWG.Host': (u) => u.hostname,
@@ -187,7 +188,7 @@ function localAPI(c, stop, trace) {
     'MWG.UserGroups': () => [...userGroups],
     'MWG.SetUserGroups': (groups) => {
       userGroups = [...groups]
-      trace('Groupes utilisateurs → ' + quoted(userGroups))
+      trace(tr('Groupes utilisateurs → ') + quoted(userGroups))
     },
     'MWG.ClientIP': () => address(c.ip).toString(),
     'Net.ToIP': (a) => address(a).toString(),
@@ -208,7 +209,7 @@ function localAPI(c, stop, trace) {
     'MWG.StatusCode': (r) => r.status,
     'MWG.SetHTTPStatusCode': (n) => {
       getResponse().status = n
-      trace('Statut HTTP → ' + n)
+      trace(tr('Statut HTTP → ') + n)
     },
     'MediaType.FromHeader': () =>
       full(
@@ -216,16 +217,16 @@ function localAPI(c, stop, trace) {
           '',
       ),
     'MWG.Add': (h, k, v) => {
-      if (!(h instanceof Map)) throw Error('Surcharge MWG.Add non simulée.')
+      if (!(h instanceof Map)) throw Error(tr('Surcharge MWG.Add non simulée.'))
       h.set(lower(k), [...(h.get(lower(k)) || [])].concat(v))
-      trace('En-tête ajouté · ' + k)
+      trace(tr('En-tête ajouté · ') + k)
     },
     'MWG.Remove': (h, k) => {
       h.delete(lower(k))
-      trace('En-tête retiré · ' + k)
+      trace(tr('En-tête retiré · ') + k)
     },
     'MWG.Block': (reason, rule) => stop('blocked', rule ?? reason),
-    'MWG.Exit': (reason) => stop('neutral', reason || 'Déclencheur interrompu par MWG.Exit'),
+    'MWG.Exit': (reason) => stop('neutral', reason || tr('Déclencheur interrompu par MWG.Exit')),
     'MWG.Allow': (reason) => stop('allowed', reason),
     'Math.Pi': () => Math.PI,
     'Math.E': () => Math.E,
@@ -319,7 +320,7 @@ function explain(program, root, values) {
   const source = (n) => shorten(program.source.slice(n.start, n.end), 500)
   function visit(n) {
     if (!values.has(n)) {
-      tests.push({ expression: source(n), text: 'Non évalué', skipped: true })
+      tests.push({ expression: source(n), text: tr('Non évalué'), skipped: true })
       return
     }
     const value = values.get(n)
@@ -350,7 +351,7 @@ export function simulate(program, ctx) {
     steps = 0,
     api,
     decision = 'neutral',
-    reason = 'Aucune décision explicite',
+    reason = tr('Aucune décision explicite'),
     visited = 0
   const { resolveRoutine, includes, ruleset } = program
   let pending = []
@@ -407,7 +408,7 @@ export function simulate(program, ctx) {
   }
   function tick(node) {
     current = program.line(node.t.from)
-    if (++steps > 25000) throw Error('Limite de 25 000 opérations atteinte.')
+    if (++steps > 25000) throw Error(tr('Limite de 25 000 opérations atteinte.'))
   }
   function evaluate(node) {
     const v = compute(node)
@@ -422,15 +423,15 @@ export function simulate(program, ctx) {
     if (kind === 'var') {
       if (!env.has(name))
         throw Error(
-          'Variable « ' + name + ' » non initialisée' +
-          (ruleset ? ' dans ce Ruleset. Vérifiez les déclencheurs et les règles ignorées.' : ' dans cette routine.'),
+          tr('Variable « ') + name + tr(' » non initialisée') +
+          (ruleset ? tr(' dans ce Ruleset. Vérifiez les déclencheurs et les règles ignorées.') : tr(' dans cette routine.')),
         )
       return env.get(name)
     }
     if (kind === 'list') return listValue(node.list)
     if (kind === 'vector') return node.items.map(evaluate)
     if (kind === 'map') return new Map(node.pairs.map((p) => p.map(evaluate)))
-    if (kind === 'external') throw Error('Ressource SSE externe indisponible.')
+    if (kind === 'external') throw Error(tr('Ressource SSE externe indisponible.'))
     if (kind === 'unary') return op === 'NOT' ? !evaluate(node.x) : -evaluate(node.x)
     if (kind === 'binary') {
       const a = evaluate(node.a)
@@ -446,7 +447,7 @@ export function simulate(program, ctx) {
         case '*':
           return a * b
         case '/':
-          if (b === 0) throw Error('Division par zéro.')
+          if (b === 0) throw Error(tr('Division par zéro.'))
           return a / b
         case '<':
           return a < b
@@ -471,7 +472,7 @@ export function simulate(program, ctx) {
       return
     }
     if (name === 'MWG.LAST_USED_config') {
-      if (!lastSetting) throw Error('Aucun objet de configuration utilisé dans cette simulation.')
+      if (!lastSetting) throw Error(tr('Aucun objet de configuration utilisé dans cette simulation.'))
       return lastSetting
     }
     const config = params[0]
@@ -480,7 +481,7 @@ export function simulate(program, ctx) {
       lastSetting = config
       if (name === 'MWG.UrlCategories') return fixture(node, params, () => api[name](...params))
       if (activations.has(name)) {
-        const title = 'Simulation locale · ' + name + ' · ' + config.id
+        const title = tr('Simulation locale · ') + name + ' · ' + config.id
         trace(title, snapshot(title))
         return
       }
@@ -494,10 +495,10 @@ export function simulate(program, ctx) {
       // Les données de test JSON de la version précédente restent utilisables.
       if (ctx.fixtures?.trim()) return fixture(node, params)
       throw Error(
-        'Liste ' +
+        tr('Liste ') +
           lookup.kind +
-          ' introuvable par ' +
-          (lookup.field === 'id' ? 'ID' : 'nom') +
+          tr(' introuvable par ') +
+          (lookup.field === 'id' ? 'ID' : tr('nom')) +
           ' · « ' +
           params[0] +
           ' ».',
@@ -517,7 +518,7 @@ export function simulate(program, ctx) {
       (name === 'Remove' && Array.isArray(params[1])) ||
       (name === 'Contains' && Array.isArray(params[1]))
     )
-      throw Error(name + ' · surcharge non simulée localement.')
+      throw Error(name + tr(' · surcharge non simulée localement.'))
     if (name === 'Get') {
       const [a, k] = params
       return (a instanceof Map ? a.get(k) : a[k]) ?? blank(node.type)
@@ -527,14 +528,14 @@ export function simulate(program, ctx) {
       ((typeof v === 'string' || Array.isArray(v)) && v.length > 100000) ||
       (node.type === 'JSON' && display(v)?.length > 100000)
     )
-      throw Error('Valeur trop volumineuse.')
+      throw Error(tr('Valeur trop volumineuse.'))
     return v
   }
   function save(n, value) {
     if (n.kind === 'declare' && program.bindings?.exported.has(n.t.from)) shared.add(n.name)
     if (n.sorted && Array.isArray(value)) value = sortVector([...value], true)
-    const str = display(value) ?? 'invalide'
-    if (str.length > 100000) throw Error('Valeur trop volumineuse.')
+    const str = display(value) ?? tr('invalide')
+    if (str.length > 100000) throw Error(tr('Valeur trop volumineuse.'))
     env.set(n.name, value)
     const info = { name: n.name, type: n.type, value: shorten(str) }
     if (globalNames.has(n.name)) info.global = true
@@ -553,11 +554,11 @@ export function simulate(program, ctx) {
         ? { program, node: routines.get(name) }
         : resolveRoutine(name, program)
     if (target.message) throw Error(target.message)
-    if (child && !target.program.valid) throw Error('Règle enfant invalide · ' + target.program.file)
+    if (child && !target.program.valid) throw Error(tr('Règle enfant invalide · ') + target.program.file)
     const title = n.kind + ' "' + name + '"'
     if (!isEnabled(target.node) || (child && !matchesTrigger(target.node))) {
       const skipped =
-        title + (isEnabled(target.node) ? ' · ignoré pour ' + ctx.trigger : ' · règle désactivée')
+        title + (isEnabled(target.node) ? tr(' · ignoré pour ') + ctx.trigger : tr(' · règle désactivée'))
       trace(skipped, snapshot(skipped))
       return
     }
@@ -586,7 +587,7 @@ export function simulate(program, ctx) {
     // En cas de blocage, de sortie ou d’erreur, garder la pile et la ligne de l’arrêt.
     ;({ program, env, vars, routines, current } = caller)
     if (!result) {
-      const back = 'Retour de ' + name
+      const back = tr('Retour de ') + name
       trace(back, snapshot(back))
     }
     return result
@@ -610,7 +611,7 @@ export function simulate(program, ctx) {
   }
   function runRoutine(n) {
     current = program.line(n.t.from)
-    if (frames.length >= 40) throw Error('Trop d’appels imbriqués.')
+    if (frames.length >= 40) throw Error(tr('Trop d’appels imbriqués.'))
     frames.push(n.name)
     visited++
     const title = 'Routine ' + n.name
@@ -629,7 +630,7 @@ export function simulate(program, ctx) {
     const result = routine ? runScope(body) : run(body)
     if (routine) {
       if (!result) current = program.line(routine.close)
-      const title = 'Fin de ' + routine.name
+      const title = tr('Fin de ') + routine.name
       lastRoutine = { title, file: program.file, line: current }
       if (snapshot(title) === undefined && frames.length === 1) {
         // Conserver la fin de la dernière routine, même si les boucles ont saturé la trace.
@@ -653,11 +654,11 @@ export function simulate(program, ctx) {
           routines.set(n.name, n)
           if (!includes.localChildren.has(n)) {
             if (!isEnabled(n)) {
-              const skipped = 'Routine ' + n.name + ' · désactivée'
+              const skipped = 'Routine ' + n.name + tr(' · désactivée')
               trace(skipped, snapshot(skipped))
             } else if (matchesTrigger(n)) result = runRoutine(n)
             else if (ruleset) {
-              const skipped = 'Routine ' + n.name + ' · ignorée pour ' + ctx.trigger
+              const skipped = 'Routine ' + n.name + tr(' · ignorée pour ') + ctx.trigger
               trace(skipped, snapshot(skipped))
             }
           }
@@ -675,8 +676,8 @@ export function simulate(program, ctx) {
           evaluating = undefined
           current = program.line(n.t.from)
           const tests = explain(program, n.cond, values)
-          const branch = ok ? 'THEN' : n.no.length ? 'ELSE' : 'Bloc ignoré'
-          const title = 'Condition ' + (ok ? 'vraie' : 'fausse')
+          const branch = ok ? 'THEN' : n.no.length ? 'ELSE' : tr('Bloc ignoré')
+          const title = tr(ok ? 'Condition vraie' : 'Condition fausse')
           const step = snapshot(title, {
             tests,
             branch,
@@ -692,8 +693,8 @@ export function simulate(program, ctx) {
         case 'loop': {
           const val = evaluate(n.x),
             count = n.name ? val.length : val
-          if (!Number.isSafeInteger(count) || count < 0) throw Error('Nombre d’itérations invalide.')
-          snapshot((n.name ? 'FOR' : 'LOOP') + ' · ' + count + ' itération(s)')
+          if (!Number.isSafeInteger(count) || count < 0) throw Error(tr('Nombre d’itérations invalide.'))
+          snapshot((n.name ? 'FOR' : 'LOOP') + ' · ' + count + tr(' itération(s)'))
           for (let j = 0; j < count; j++) {
             tick(n)
             if (n.name) save({ ...n, type: n.x.type.slice(7, -1) }, val[j])
@@ -714,13 +715,13 @@ export function simulate(program, ctx) {
         case 'END': {
           if (n.target === 0) break
           if (typeof n.target === 'string' && !frames.includes(n.target))
-            throw Error('Routine parente inconnue.')
-          const title = 'END (' + n.target + ') · fin de ' + (frames.at(-1) || program.file || 'la règle')
+            throw Error(tr('Routine parente inconnue.'))
+          const title = 'END (' + n.target + tr(') · fin de ') + (frames.at(-1) || program.file || tr('la règle'))
           trace(title, snapshot(title))
           return n
         }
         case 'EXIT':
-          stop('neutral', 'Déclencheur interrompu par EXIT')
+          stop('neutral', tr('Déclencheur interrompu par EXIT'))
           break
         default:
           return n
@@ -735,14 +736,14 @@ export function simulate(program, ctx) {
       if (skip) stop('neutral', title + ' · ' + skip)
       trace(title, snapshot(title))
     }
-    if (!program.valid) throw Error('Corrigez les erreurs avant la simulation.')
+    if (!program.valid) throw Error(tr('Corrigez les erreurs avant la simulation.'))
     api = localAPI(ctx, stop, trace)
     fixture = readFixtures(ctx.fixtures, trace)
     if (program.policy?.roots.length) {
       const entry = program
       program = entry.policy
       current = program.line(program.roots[0].t.from)
-      const title = 'Root Policy · Initialisation des variables globales'
+      const title = tr('Root Policy · Initialisation des variables globales')
       trace(title, snapshot(title))
       run(program.roots)
       program = entry
@@ -767,8 +768,8 @@ export function simulate(program, ctx) {
       roots.every((p) => p.roots.length && p.roots.every((n) => n.kind === 'routine'))
     )
       reason = roots.every((p) => p.roots.every((n) => !isEnabled(n) || includes.localChildren.has(n)))
-        ? 'Toutes les règles sont désactivées'
-        : 'Aucune routine pour ' + ctx.trigger
+        ? tr('Toutes les règles sont désactivées')
+        : tr('Aucune routine pour ') + ctx.trigger
   } catch (e) {
     if (e !== done) {
       decision = 'unknown'
@@ -786,7 +787,7 @@ export function simulate(program, ctx) {
     omitted--
   } else if (
     decision !== 'neutral' ||
-    reason !== 'Aucune décision explicite' ||
+    reason !== tr('Aucune décision explicite') ||
     !history.length ||
     omitted ||
     (env.size && !atRoutineEnd)
@@ -794,7 +795,7 @@ export function simulate(program, ctx) {
     snapshot(reason, { terminal: true }, true)
   }
   if (droppedLogs)
-    logs.push({ message: droppedLogs + ' messages supplémentaires non affichés.', type: 'warn' })
+    logs.push({ message: droppedLogs + tr(' messages supplémentaires non affichés.'), type: 'warn' })
   return {
     decision,
     reason,

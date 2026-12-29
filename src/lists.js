@@ -1,3 +1,4 @@
+import { tr } from './i18n.js'
 import { index, keywords, types } from './catalog.js'
 import { urlCategories } from './urlCategories.js'
 import { mediaCount, mediaSelection } from './mediaCatalog.js'
@@ -67,13 +68,13 @@ export function upgradeLists(lists) {
 }
 export function listError(list, lookup) {
   return (
-    'La liste « ' +
+    tr('La liste « ') +
     list.name +
-    ' » est de type ' +
+    tr(' » est de type ') +
     list.kind +
-    '. Type attendu : ' +
+    tr('. Type attendu : ') +
     lookup.kind +
-    '. Utilisez ' +
+    tr('. Utilisez ') +
     listTypes.get(list.kind).getter +
     '.'
   )
@@ -84,7 +85,7 @@ export function address(value) {
     value.includes('%') ||
     !(ip.IPv4.isValidFourPartDecimal(value) || ip.IPv6.isValid(value))
   )
-    throw Error('Adresse IPv4 ou IPv6 invalide.')
+    throw Error(tr('Adresse IPv4 ou IPv6 invalide.'))
   return ip.parse(value)
 }
 function asNumber(a) {
@@ -96,14 +97,14 @@ function range(text) {
     const first = address(parts[0]),
       last = address(parts[1])
     if (first.kind() !== last.kind() || asNumber(first) > asNumber(last))
-      throw Error('Bornes de plage incompatibles ou inversées.')
+      throw Error(tr('Bornes de plage incompatibles ou inversées.'))
     return (a) => a.kind() === first.kind() && asNumber(first) <= asNumber(a) && asNumber(a) <= asNumber(last)
   }
   const [base, len] = text.split('/')
   const start = address(base)
   const bits = start.kind() === 'ipv4' ? 32 : 128
   if (text.split('/').length > 2 || (len !== undefined && (!/^\d+$/.test(len) || Number(len) > bits)))
-    throw Error('Préfixe CIDR invalide.')
+    throw Error(tr('Préfixe CIDR invalide.'))
   return (a) => a.kind() === start.kind() && a.match(start, Number(len ?? bits))
 }
 export function inRange(value, text) {
@@ -128,12 +129,12 @@ export function smartMatch(url, patterns) {
 }
 export function parseValue(kind, raw) {
   if (kind === 'Category' && !urlCategories.has(raw))
-    throw Error('Catégorie « ' + raw + ' » absente du catalogue Skyhigh. Vérifiez le libellé et sa casse.')
+    throw Error(tr('Catégorie « ') + raw + tr(' » absente du catalogue Skyhigh. Vérifiez le libellé et sa casse.'))
   if (kind === 'MediaType' && !mediaCount(raw))
-    throw Error('Type de média « ' + raw + ' » absent du catalogue Skyhigh. Vérifiez le libellé et sa casse.')
+    throw Error(tr('Type de média « ') + raw + tr(' » absent du catalogue Skyhigh. Vérifiez le libellé et sa casse.'))
   if (kind === 'NUMBER') {
     if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(raw) || !Number.isFinite(Number(raw)))
-      throw Error('Nombre invalide.')
+      throw Error(tr('Nombre invalide.'))
     return Number(raw)
   }
   if (kind === 'IP') return address(raw).toString()
@@ -151,10 +152,10 @@ export function catalogValidator(kind, original = []) {
   return (value) => {
     const count = (used.get(value) ?? 0) + 1
     if (count > (retained.get(value) ?? 0)) {
-      if (kind === 'Category' && count > 1) throw Error('Catégorie en double « ' + value + ' ».')
+      if (kind === 'Category' && count > 1) throw Error(tr('Catégorie en double « ') + value + ' ».')
       parseValue(kind, value)
       if (kind === 'MediaType' && count > mediaCount(value))
-        throw Error('Type de média « ' + value + ' » répété plus de fois que dans le catalogue.')
+        throw Error(tr('Type de média « ') + value + tr(' » répété plus de fois que dans le catalogue.'))
     }
     used.set(value, count)
   }
@@ -169,18 +170,18 @@ export function makeList(
   const original = lists.find((l) => l.id === originalID)
   const current = original?.name === name ? original : null
   const id = current?.id ?? listID(name)
-  if (!name.trim()) throw Error('Donnez un nom à la liste.')
-  if (!id) throw Error('Le nom doit contenir au moins une lettre de A à Z, un chiffre ou un underscore.')
+  if (!name.trim()) throw Error(tr('Donnez un nom à la liste.'))
+  if (!id) throw Error(tr('Le nom doit contenir au moins une lettre de A à Z, un chiffre ou un underscore.'))
   if (!current && listCollision(lists, id, originalID))
-    throw Error('L’ID « ' + id + ' » est déjà utilisé. Choisissez un autre nom.')
-  if (!listTypes.has(kind)) throw Error('Type de liste inconnu.')
+    throw Error(tr('L’ID « ') + id + tr(' » est déjà utilisé. Choisissez un autre nom.'))
+  if (!listTypes.has(kind)) throw Error(tr('Type de liste inconnu.'))
   const values = []
   if (kind === 'MAP') {
     const seen = new Set()
     for (const [i, [key, value]] of pairs.entries()) {
       if (!key && !value) continue
-      if (!key.trim()) throw Error('Clé manquante à la ligne ' + (i + 1) + '.')
-      if (seen.has(key)) throw Error('Clé en double à la ligne ' + (i + 1) + ' · « ' + key + ' ».')
+      if (!key.trim()) throw Error(tr('Clé manquante à la ligne ') + (i + 1) + '.')
+      if (seen.has(key)) throw Error(tr('Clé en double à la ligne ') + (i + 1) + ' · « ' + key + ' ».')
       seen.add(key)
       values.push([key, value])
     }
@@ -194,7 +195,7 @@ export function makeList(
         if (validate && !restore) validate(value)
         values.push(validate ? value : parseValue(kind, value))
       } catch (e) {
-        throw Error('Ligne ' + (i + 1) + ' · ' + e.message)
+        throw Error(tr('Ligne ') + (i + 1) + ' · ' + e.message)
       }
     }
   }

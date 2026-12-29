@@ -1,3 +1,4 @@
+import { tr } from './i18n.js'
 import { catalogValidator, parseValue } from './lists.js'
 
 export const separators = { 'Point-virgule (;)': ';', 'Virgule (,)': ',', Tabulation: '\t' }
@@ -29,9 +30,9 @@ export function detectSeparator(text) {
 
 // Enregistrer la ligne physique de départ même pour une cellule citée sur plusieurs lignes.
 function readRows(text, separator) {
-  if (!Object.values(separators).includes(separator)) throw Error('Séparateur CSV inconnu.')
+  if (!Object.values(separators).includes(separator)) throw Error(tr('Séparateur CSV inconnu.'))
   const source = text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n')
-  if (source.includes('\0')) throw Error('Fichier illisible. Sélectionnez un CSV encodé en UTF-8.')
+  if (source.includes('\0')) throw Error(tr('Fichier illisible. Sélectionnez un CSV encodé en UTF-8.'))
   const rows = []
   let row = [],
     cell = '',
@@ -42,7 +43,7 @@ function readRows(text, separator) {
   for (let i = 0; i <= source.length; i++) {
     const ch = source[i]
     if (quoted) {
-      if (ch === undefined) throw Error('Ligne ' + start + ' · guillemet non fermé.')
+      if (ch === undefined) throw Error(tr('Ligne ') + start + tr(' · guillemet non fermé.'))
       if (ch === '"') {
         if (source[i + 1] === '"') {
           cell += '"'
@@ -66,9 +67,9 @@ function readRows(text, separator) {
       }
       cell = ''
       closed = false
-    } else if (closed) throw Error('Ligne ' + line + ' · caractère inattendu après le guillemet fermant.')
+    } else if (closed) throw Error(tr('Ligne ') + line + tr(' · caractère inattendu après le guillemet fermant.'))
     else if (ch === '"') {
-      if (cell.length) throw Error('Ligne ' + line + ' · guillemet inattendu dans un champ non délimité.')
+      if (cell.length) throw Error(tr('Ligne ') + line + tr(' · guillemet inattendu dans un champ non délimité.'))
       quoted = true
     } else cell += ch
   }
@@ -86,7 +87,7 @@ function headerType(fields) {
 
 export function inspectCsv(text, separator = detectSeparator(text)) {
   const rows = readRows(text, separator)
-  if (!rows.length) throw Error('Le fichier CSV est vide.')
+  if (!rows.length) throw Error(tr('Le fichier CSV est vide.'))
   return { rows, header: headerType(rows[0].fields), separator }
 }
 
@@ -95,12 +96,12 @@ export function prepareImport(csv, draft, { header = !!csv.header, append = fals
   const map = draft.kind === 'MAP'
   const width = map ? 2 : 1
   const data = csv.rows.slice(header ? 1 : 0)
-  if (!data.length) throw Error('Aucune donnée à importer. Vérifiez la présence de l’en-tête.')
+  if (!data.length) throw Error(tr('Aucune donnée à importer. Vérifiez la présence de l’en-tête.'))
   const seen = new Set()
   const pairs = append && map ? draft.pairs.filter(([k, v]) => k || v) : []
   for (const [k] of pairs) {
     if (!k.trim() || seen.has(k))
-      throw Error('Corrigez les clés du dictionnaire avant de compléter cette MAP.')
+      throw Error(tr('Corrigez les clés du dictionnaire avant de compléter cette MAP.'))
     seen.add(k)
   }
   const lines = append && !map && draft.content ? [draft.content.replace(/\n+$/, '')] : []
@@ -109,23 +110,23 @@ export function prepareImport(csv, draft, { header = !!csv.header, append = fals
   if (validate) existing.forEach(validate)
   for (const [index, { line, fields }] of csv.rows.entries()) {
     const fail = (reason) => {
-      throw Error('Ligne ' + line + ' · ' + reason)
+      throw Error(tr('Ligne ') + line + ' · ' + reason)
     }
     if (fields.length !== width)
       fail(
         map
-          ? 'Deux colonnes attendues (clé et valeur).'
-          : 'Une seule colonne attendue pour ' + draft.kind + '.',
+          ? tr('Deux colonnes attendues (clé et valeur).')
+          : tr('Une seule colonne attendue pour ') + draft.kind + '.',
       )
     if (header && index === 0) continue
     const [key, value] = fields
-    if (!key.trim()) fail(map ? 'Clé manquante.' : 'Valeur vide.')
+    if (!key.trim()) fail(map ? tr('Clé manquante.') : tr('Valeur vide.'))
     if (map) {
-      if (seen.has(key)) fail('Clé en double « ' + key + ' ».')
+      if (seen.has(key)) fail(tr('Clé en double « ') + key + ' ».')
       seen.add(key)
       pairs.push([key, value])
     } else {
-      if (key.includes('\n')) fail('Une entrée de liste simple doit tenir sur une seule ligne.')
+      if (key.includes('\n')) fail(tr('Une entrée de liste simple doit tenir sur une seule ligne.'))
       try {
         if (validate) validate(key.trim())
         else parseValue(draft.kind, draft.kind === 'STRING' ? key : key.trim())

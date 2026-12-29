@@ -636,7 +636,7 @@ aside {
   color: var(--accent);
 }
 .ruleRow[data-drop="inside"] .file::after {
-  content: '+ Enfant';
+  content: attr(data-child);
   white-space: nowrap;
   margin-left: auto;
   font-size: 11px;

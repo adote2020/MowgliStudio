@@ -1,3 +1,4 @@
+import { tr } from './i18n.js'
 import { keywords, triggers } from './catalog.js'
 import { applyEdit, parentRoutines, prepareRule } from './childRule.js'
 import { lex, ROOT_POLICY } from './language.js'
@@ -26,9 +27,9 @@ export const isEnabled = (node) => node.attributes?.enabled?.toLowerCase() !== '
 export function skippedRuleset(program, trigger) {
   const group = program.ruleset
   if (!group) return
-  if (!group.enabled) return 'désactivé'
-  if (!group.events.includes(trigger)) return 'ignoré pour ' + trigger
-  if (!program.rootPrograms.length) return 'aucune règle à la racine'
+  if (!group.enabled) return tr('désactivé')
+  if (!group.events.includes(trigger)) return tr('ignoré pour ') + trigger
+  if (!program.rootPrograms.length) return tr('aucune règle à la racine')
 }
 export const eventText = (events) => (events.includes('ANY') ? 'ANY' : '(' + events.join(', ') + ')')
 
@@ -40,7 +41,7 @@ export function toggleEvent(events, event, checked) {
 // Les positions proviennent de l’analyseur, y compris pour les attributs sur plusieurs lignes.
 export function headerChanges(programs, row, { enabled, events }) {
   const program = programs.get(row.file)
-  if (!program || row.file === ROOT_POLICY) throw Error('Règle introuvable.')
+  if (!program || row.file === ROOT_POLICY) throw Error(tr('Règle introuvable.'))
   const nodes = parentRoutines(program, row)
   const changes = []
   if (!nodes.length) {
@@ -49,7 +50,7 @@ export function headerChanges(programs, row, { enabled, events }) {
       program.symbols.some((s) => s.kind === 'routine') ||
       (!program.valid && lex(program.source, program.lists).length > 1)
     )
-      throw Error('Corrigez la déclaration de la routine dans ' + row.file + '.')
+      throw Error(tr('Corrigez la déclaration de la routine dans ') + row.file + '.')
     // Un fichier de code libre n’a pas encore d’en-tête à modifier.
     const base = row.file
       .replace(/\.mwg$/i, '')
@@ -107,7 +108,7 @@ export function prepareMember(programs, group, draft, events = group.events, ena
   for (const program of programs.values()) {
     if (program.invocations.some((n) => n.kind === 'INCLUDE' && aliases.has(n.x.value))) {
       return {
-        error: 'Ce nom est déjà utilisé par un INCLUDE dans ' + program.file + '. Choisissez un autre nom.',
+        error: tr('Ce nom est déjà utilisé par un INCLUDE dans ') + program.file + tr('. Choisissez un autre nom.'),
       }
     }
   }
@@ -125,7 +126,7 @@ export function updateMembership(groups, file, newName) {
 }
 
 export function restoreRulesets(groups, files) {
-  if (!Array.isArray(groups)) throw Error('Liste des Rulesets invalide.')
+  if (!Array.isArray(groups)) throw Error(tr('Liste des Rulesets invalide.'))
   const names = new Set()
   return groups.map((group, i) => {
     const { name, enabled, events, members } = group ?? {}
@@ -141,7 +142,7 @@ export function restoreRulesets(groups, files) {
       !members.every((f) => typeof f === 'string' && f !== ROOT_POLICY && Object.hasOwn(files, f)) ||
       new Set(members).size !== members.length
     )
-      throw Error('Ruleset n° ' + (i + 1) + ' invalide. Vérifiez le nom, les critères et les fichiers.')
+      throw Error(tr('Ruleset n° ') + (i + 1) + tr(' invalide. Vérifiez le nom, les critères et les fichiers.'))
     names.add(name.trim().toLowerCase())
     return { name, enabled, events, members }
   })

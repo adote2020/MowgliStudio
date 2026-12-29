@@ -1,3 +1,4 @@
+import { currentLanguage, languages, setLanguage, tr } from './i18n.js'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { undo, redo } from '@codemirror/commands'
@@ -96,15 +97,13 @@ function read() {
   }
 }
 const projectDialog = 'Transfert de projet'
-const clock = () => new Date().toLocaleTimeString('fr-FR', { hour12: false })
+const clock = () => new Date().toLocaleTimeString(currentLanguage(), { hourCycle: 'h23' })
 function execute(p, ctx, files) {
   const start = performance.now(),
     r = simulate(p, ctx)
   return {
     ...r,
-    ms: Math.max(0.01, performance.now() - start)
-      .toFixed(2)
-      .replace('.', ','),
+    ms: Math.max(0.01, performance.now() - start),
     time: clock(),
     files,
     entry: p.ruleset ? 'Ruleset · ' + p.ruleset.name : p.rootPrograms ? standaloneTitle : p.file,
@@ -127,8 +126,8 @@ function RuleBranch({ row, group, selected, select, context, drag, change, neste
   const { file, name, line, children, missing, reference } = row
   const label = missing || row.showName ? name : file
   const title = missing
-    ? 'Vérifier INCLUDE "' + name + '"'
-    : (nested ? 'Règle enfant · ' : '') + file + ' · ligne ' + line + (name ? ' · ' + name : '')
+    ? tr('Vérifier INCLUDE "') + name + '"'
+    : (nested ? tr('Règle enfant · ') : '') + file + tr(' · ligne ') + line + (name ? ' · ' + name : '')
   return (
     <div className="ruleBranch">
       <div className="ruleRow" {...drag.dropZone(row, setExpanded, group)}>
@@ -136,7 +135,7 @@ function RuleBranch({ row, group, selected, select, context, drag, change, neste
           <button
             className="ruleToggle"
             aria-expanded={expanded}
-            aria-label={(expanded ? 'Réduire ' : 'Développer ') + label}
+            aria-label={(expanded ? tr('Réduire ') : tr('Développer ')) + label}
             onClick={() => setExpanded(!expanded)}
           >
             {expanded ? <ChevronDown /> : <ChevronRight />}
@@ -147,9 +146,10 @@ function RuleBranch({ row, group, selected, select, context, drag, change, neste
           title={
             missing
               ? title
-              : title + '\nGlisser sur un groupe pour déplacer, entre deux règles pour réordonner ou au centre pour inclure.'
+              : title + tr('\nGlisser sur un groupe pour déplacer, entre deux règles pour réordonner ou au centre pour inclure.')
           }
           draggable={!missing}
+          data-child={tr('+ Enfant')}
           onDragStart={(e) => drag.start(e, row, group)}
           onDragEnd={drag.end}
           aria-haspopup={missing ? undefined : 'menu'}
@@ -211,6 +211,16 @@ function App() {
   )
 }
 function Workspace({ existing, importedName, replace }) {
+  const [locale, setLocale] = useState(currentLanguage)
+  useEffect(() => {
+    document.documentElement.lang = locale
+    document.title = tr('Mowgli Studio · IDE pour Skyhigh SSE')
+  }, [locale])
+  function chooseLanguage(next) {
+    const saved = setLanguage(next)
+    setLocale(currentLanguage())
+    if (!saved) toast(tr('Langue appliquée pour cette session seulement. Stockage local indisponible.'))
+  }
   const [files, setFiles] = useState(() => ({ [ROOT_POLICY]: '', ...(existing?.files || examples) }))
   const [file, setFile] = useState(existing?.file || openDefault[0])
   const [tabs, setTabs] = useState(existing?.tabs || openDefault)
@@ -273,7 +283,7 @@ function Workspace({ existing, importedName, replace }) {
       ? analyzeProject(files, file, lists, parsed.current, configs, activeGroup)
       : base
     return { program, activeGroup, standalone: tree.standalone, includes: base.includes }
-  }, [files, file, lists, configs, groups, scope])
+  }, [files, file, lists, configs, groups, scope, locale])
   const errors = program.issues.filter((a) => a.severity === 'error').length,
     warnings = program.issues.length - errors
   const [result, setResult] = useState(() => (!existing ? execute(program, ctx, files) : null))
@@ -311,21 +321,21 @@ function Workspace({ existing, importedName, replace }) {
       ? output(result)
       : [
           importedName
-            ? infoLog('Projet importé · ' + importedName, 'good')
-            : infoLog('Espace de travail restauré en local.'),
+            ? infoLog(() => tr('Projet importé · ') + importedName, 'good')
+            : infoLog(() => tr('Espace de travail restauré en local.')),
         ],
   )
   function output(r) {
     const log = (msg, type, line) => infoLog(msg, type, line, r.time)
     return [
       r.skipped
-        ? log('Simulation ignorée · ' + r.entry, 'info')
-        : log('Validation réussie · ' + r.entry, 'good'),
+        ? log(() => tr('Simulation ignorée · ') + r.entry, 'info')
+        : log(() => tr('Validation réussie · ') + r.entry, 'good'),
       log('Simulation · ' + ctx.trigger, 'info'),
       ...r.logs.map((l) => ({ ...log(l.message, l.type, l.line), step: l.step, file: l.file })),
       {
         ...log(
-          decisions[r.decision][0] + ' · ' + r.reason,
+          () => tr(decisions[r.decision][0]) + ' · ' + r.reason,
           r.decision === 'allowed' ? 'good' : r.decision === 'blocked' ? 'error' : 'warn',
           r.line,
         ),
@@ -344,7 +354,7 @@ function Workspace({ existing, importedName, replace }) {
     try {
       localStorage.setItem(key, JSON.stringify({ ...latest.current, [field]: next }))
     } catch {
-      throw Error('Enregistrement impossible. Vérifiez l’espace de stockage local du navigateur.')
+      throw Error(tr('Enregistrement impossible. Vérifiez l’espace de stockage local du navigateur.'))
     }
     if (field === 'lists') setLists(next)
     else if (field === 'rulesets') setGroups(next)
@@ -378,11 +388,11 @@ function Workspace({ existing, importedName, replace }) {
   }
   const save = () =>
     toast(
-      persist() ? 'Espace enregistré dans ce navigateur.' : 'Stockage indisponible. Exportez votre projet.',
+      persist() ? tr('Espace enregistré dans ce navigateur.') : tr('Stockage indisponible. Exportez votre projet.'),
     )
   function invalidate() {
     if (result) {
-      setMessages([infoLog('Données modifiées · relancez la simulation.')])
+      setMessages([infoLog(() => tr('Données modifiées · relancez la simulation.'))])
       setResult(null)
     }
   }
@@ -404,7 +414,7 @@ function Workspace({ existing, importedName, replace }) {
     setScope(group)
     if (name !== file || group !== scope) {
       setResult(null)
-      setMessages([infoLog('Ouverture de ' + name)])
+      setMessages([infoLog(() => tr('Ouverture de ') + name)])
       setPage('Console')
     }
     setFile(name)
@@ -473,14 +483,14 @@ function Workspace({ existing, importedName, replace }) {
     try {
       localStorage.setItem(key, JSON.stringify({ ...latest.current, files: next.files, rulesets: next.groups }))
     } catch {
-      return toast('Déplacement annulé. Vérifiez le stockage local du navigateur.')
+      return toast(tr('Déplacement annulé. Vérifiez le stockage local du navigateur.'))
     }
     invalidate()
     setFiles(next.files)
     setGroups(next.groups)
     if (next.file === file) setScope(next.scope)
     toast(
-      undoing ? 'Déplacement annulé.' : 'Règle déplacée.',
+      undoing ? tr('Déplacement annulé.') : tr('Règle déplacée.'),
       undoing ? null : { before: { files, groups, scope, file }, after: next },
     )
   }
@@ -520,7 +530,7 @@ function Workspace({ existing, importedName, replace }) {
           const pos = position(e)
           try {
             const source = dragged.current
-            if (source.includes !== includes) throw Error('Le projet a changé. Recommencez le déplacement.')
+            if (source.includes !== includes) throw Error(tr('Le projet a changé. Recommencez le déplacement.'))
             const next = moveExplorerRule(
               files,
               groups,
@@ -532,8 +542,8 @@ function Workspace({ existing, importedName, replace }) {
             )
             if (next.alsoRemoved?.length) {
               const names = next.alsoRemoved.join('\n')
-              const message = 'Ce déplacement retire aussi « ' + source.row.file + ' » des Rulesets suivants.'
-              if (!window.confirm(message + '\n\n' + names + '\n\nContinuer ?')) return
+              const message = tr('Ce déplacement retire aussi « ') + source.row.file + tr(' » des Rulesets suivants.')
+              if (!window.confirm(message + '\n\n' + names + tr('\n\nContinuer ?'))) return
             }
             const containsActive = (r) => r.file === file || r.children.some(containsActive)
             const movesActive = source.group === activeGroup || next.alsoRemoved?.includes(activeGroup?.name)
@@ -570,7 +580,7 @@ function Workspace({ existing, importedName, replace }) {
         }),
       )
     } catch {
-      throw Error('Enregistrement impossible. Vérifiez le stockage local du navigateur.')
+      throw Error(tr('Enregistrement impossible. Vérifiez le stockage local du navigateur.'))
     }
     const state = parent === file ? editor.current.state : cache.current.get(parent)
     if (plan.change && state?.doc.toString() === parsed.current.get(parent).source) {
@@ -613,15 +623,15 @@ function Workspace({ existing, importedName, replace }) {
     expand(true)
   }
   function requestName(rename = false) {
-    setDraft(rename ? file : unique('nouvelle-regle.mwg'))
+    setDraft(rename ? file : unique(tr('nouvelle-regle.mwg')))
     modal(rename ? 'Renommer le fichier' : 'Nouveau fichier')
   }
   function submitName(e) {
     e.preventDefault()
     let name = draft.trim()
-    if (!name || /[\\/:*?"<>|]/.test(name)) return toast('Choisissez un nom de fichier valide.')
+    if (!name || /[\\/:*?"<>|]/.test(name)) return toast(tr('Choisissez un nom de fichier valide.'))
     if (!name.includes('.')) name += '.mwg'
-    if (Object.hasOwn(files, name)) return toast('Ce nom existe déjà.')
+    if (Object.hasOwn(files, name)) return toast(tr('Ce nom existe déjà.'))
     if (dialog === 'Nouveau fichier') return create(name)
     const all = Object.fromEntries(Object.entries(files).map(([k, v]) => [k === file ? name : k, v]))
     setFiles(all)
@@ -648,11 +658,11 @@ function Workspace({ existing, importedName, replace }) {
       modal(projectDialog)
       return
     }
-    if (item.size > 512000) return toast('Fichier trop volumineux (500 Ko maximum).')
+    if (item.size > 512000) return toast(tr('Fichier trop volumineux (500 Ko maximum).'))
     try {
       create(item.name, await item.text())
     } catch {
-      toast('Lecture impossible.')
+      toast(tr('Lecture impossible.'))
     }
   }
   function download() {
@@ -667,8 +677,8 @@ function Workspace({ existing, importedName, replace }) {
         ].includes(c.name),
     )
     const checks = [...new Set(local.map((c) => (c.name === 'MWG.Exit' ? 'MWG.Exit()' : c.name)))]
-    if (program.settings.length) checks.push('objets de configuration du tenant')
-    if (checks.length) toast('À vérifier avant déploiement · ' + checks.join(', '))
+    if (program.settings.length) checks.push(tr('objets de configuration du tenant'))
+    if (checks.length) toast(tr('À vérifier avant déploiement · ') + checks.join(', '))
     const url = URL.createObjectURL(new Blob([src], { type: 'text/plain;charset=utf-8' }))
     const a = document.createElement('a')
     a.href = url
@@ -730,8 +740,8 @@ function Workspace({ existing, importedName, replace }) {
     }
     panel(warnings ? 'Problèmes' : 'Console')
     setMessages([
-      infoLog('Validation locale réussie · ' + file, 'good'),
-      infoLog(program.roots.length + ' instruction(s) à la racine · ' + warnings + ' avertissement(s)'),
+      infoLog(() => tr('Validation locale réussie · ') + file, 'good'),
+      infoLog(() => program.roots.length + tr(' instruction(s) à la racine · ') + warnings + tr(' avertissement(s)')),
     ])
     return true
   }
@@ -741,8 +751,8 @@ function Workspace({ existing, importedName, replace }) {
   }
   function simulateAll(group) {
     close()
-    if (group && !group.members.length) return toast('Ajoutez une règle au Ruleset.')
-    if (!group && !standalone.length) return toast('Aucune règle autonome à simuler.')
+    if (group && !group.members.length) return toast(tr('Ajoutez une règle au Ruleset.'))
+    if (!group && !standalone.length) return toast(tr('Aucune règle autonome à simuler.'))
     const policy = group
       ? analyzePolicy(files, lists, parsed.current, configs, group)
       : analyzeStandalone(files, standalone, lists, parsed.current, configs)
@@ -798,7 +808,7 @@ function Workspace({ existing, importedName, replace }) {
       ['Exporter le projet…', () => modal(projectDialog)],
     ],
     Édition: [
-      ['Annuler', cmd(undo), 'Ctrl+Z'],
+      [tr('Annuler la modification'), cmd(undo), 'Ctrl+Z'],
       ['Rétablir', cmd(redo), 'Ctrl+Y'],
       ['Rechercher', cmd(openSearchPanel), 'Ctrl+F'],
       ['Suggestions', cmd(startCompletion), 'Ctrl+Espace'],
@@ -858,8 +868,8 @@ function Workspace({ existing, importedName, replace }) {
                 fn()
               }}
             >
-              {name}
-              <small>{kbd}</small>
+              {tr(name)}
+              <small>{tr(kbd)}</small>
             </button>
           ))}
         </div>
@@ -904,7 +914,7 @@ function Workspace({ existing, importedName, replace }) {
         <div
           className="menuWrap dropdown ruleMenu"
           role="menu"
-          aria-label={target.group ? 'Actions du Ruleset' : 'Actions de la règle'}
+          aria-label={target.group ? tr('Actions du Ruleset') : tr('Actions de la règle')}
           style={{
             left: Math.max(4, Math.min(target.x, window.innerWidth - 246)),
             top: Math.max(4, Math.min(target.y, window.innerHeight - (target.group ? 86 : 295))),
@@ -922,7 +932,7 @@ function Workspace({ existing, importedName, replace }) {
             role="menuitem"
             onClick={createFromMenu}
           >
-            <FilePlus2 size={16} /> {target.group ? 'Créer une règle' : childTitle}…
+            <FilePlus2 size={16} /> {tr(target.group ? 'Créer une règle' : childTitle)}…
           </button>
           {target.group && (
             <button
@@ -932,7 +942,7 @@ function Workspace({ existing, importedName, replace }) {
                 editGroup(target.group)
               }}
             >
-              <Pencil size={16} /> {editRulesetTitle}…
+              <Pencil size={16} /> {tr(editRulesetTitle)}…
             </button>
           )}
         </div>
@@ -955,7 +965,7 @@ function Workspace({ existing, importedName, replace }) {
         <nav>
           {Object.keys(menus).map((k) => (
             <div key={k} className="menuWrap">
-              <button onClick={() => toggle(menu === k ? '' : k)}>{k}</button>
+              <button onClick={() => toggle(menu === k ? '' : k)}>{tr(k)}</button>
               {dropdown(k, menus[k])}
             </div>
           ))}
@@ -965,56 +975,56 @@ function Workspace({ existing, importedName, replace }) {
           {dropdown('all', Object.values(menus).flat())}
         </div>
         <div className="spacer" />
-        <button className="saved" title="Enregistrement automatique dans ce navigateur" onClick={save}>
+        <button className="saved" title={tr('Enregistrement automatique dans ce navigateur')} onClick={save}>
           <CloudCheck size={17} />
-          {saved ? 'Enregistré' : 'Non enregistré'}
+          {saved ? tr('Enregistré') : tr('Non enregistré')}
         </button>
         <div className="tools">
-          <button className="secondary gen" title="Générer une règle" onClick={generator}>
+          <button className="secondary gen" title={tr('Générer une règle')} onClick={generator}>
             <Sparkles />
-            <span>Générer</span>
+            <span>{tr('Générer')}</span>
           </button>
-          <button className="secondary" title="Valider (F8)" onClick={validate}>
+          <button className="secondary" title={tr('Valider (F8)')} onClick={validate}>
             <CheckCheck />
-            <span>Valider</span>
+            <span>{tr('Valider')}</span>
           </button>
           <button
             className="primary"
             title={
               activeGroup
-                ? 'Simuler le Ruleset ' + activeGroup.name + ' (Ctrl+Entrée)'
-                : 'Simuler (Ctrl+Entrée)'
+                ? tr('Simuler le Ruleset ') + activeGroup.name + tr(' (Ctrl+Entrée)')
+                : tr('Simuler (Ctrl+Entrée)')
             }
             onClick={simulateNow}
           >
             <Play fill="currentColor" />
-            <span>{activeGroup ? 'Simuler le Ruleset' : 'Simuler'}</span>
+            <span>{activeGroup ? tr('Simuler le Ruleset') : tr('Simuler')}</span>
           </button>
         </div>
       </header>
       <main>
         {!focus && (
           <div className="rail">
-            <Icon icon={Files} title="Explorateur" active={left} onClick={explorer} />
-            <Icon icon={Search} title="Rechercher dans le fichier" onClick={cmd(openSearchPanel)} />
-            <Icon icon={Database} title="Listes SSE" onClick={() => manageLists(lists[0]?.id)} />
+            <Icon icon={Files} title={tr('Explorateur')} active={left} onClick={explorer} />
+            <Icon icon={Search} title={tr('Rechercher dans le fichier')} onClick={cmd(openSearchPanel)} />
+            <Icon icon={Database} title={tr('Listes SSE')} onClick={() => manageLists(lists[0]?.id)} />
             <Icon icon={SlidersHorizontal} title="Configuration" onClick={manageConfigs} />
-            <Icon icon={BookOpen} title="Référence MOWGLI" onClick={ref} />
-            <Icon icon={FlaskConical} title="Simulateur" onClick={simulator} />
+            <Icon icon={BookOpen} title={tr('Référence MOWGLI')} onClick={ref} />
+            <Icon icon={FlaskConical} title={tr('Simulateur')} onClick={simulator} />
             <div className="spacer" />
-            <Icon icon={Keyboard} title="Raccourcis clavier" onClick={() => modal('Raccourcis clavier')} />
-            <Icon icon={Settings} title="Paramètres" onClick={() => modal('Paramètres')} />
+            <Icon icon={Keyboard} title={tr('Raccourcis clavier')} onClick={() => modal('Raccourcis clavier')} />
+            <Icon icon={Settings} title={tr('Paramètres')} onClick={() => modal('Paramètres')} />
           </div>
         )}
         {!focus && left && (
           <aside className="explorer">
             <div className="explorerHead">
-              Explorateur
+              {tr('Explorateur')}
               <div className="spacer" />
-              <Icon icon={FilePlus2} title="Nouveau fichier" onClick={() => requestName()} />
+              <Icon icon={FilePlus2} title={tr('Nouveau fichier')} onClick={() => requestName()} />
               <div className="menuWrap">
                 <Icon
-                  title="Actions sur le fichier"
+                  title={tr('Actions sur le fichier')}
                   icon={Ellipsis}
                   onClick={() => toggle(menu === 'files' ? '' : 'files')}
                 />
@@ -1025,7 +1035,7 @@ function Workspace({ existing, importedName, replace }) {
               <button
                 className={'rootPolicy ' + (isRoot ? 'chosen' : '')}
                 onClick={() => activate(ROOT_POLICY)}
-                title="Déclarer les variables et listes globales"
+                title={tr('Déclarer les variables et listes globales')}
                 aria-label="Root Policy"
               >
                 <Globe2 className="accent" />
@@ -1041,7 +1051,7 @@ function Workspace({ existing, importedName, replace }) {
               <div className="row ruleFolder" {...drag.dropZone(null, expand)}>
                 <button
                   className="folder"
-                  title="Déposer ici pour ajouter une règle à la fin de Standalone Rule"
+                  title={tr('Déposer ici pour ajouter une règle à la fin de Standalone Rule')}
                   onClick={() => expand(!open)}
                 >
                   {open ? <ChevronDown /> : <ChevronRight />}
@@ -1050,7 +1060,7 @@ function Workspace({ existing, importedName, replace }) {
                 </button>
                 <Icon
                   icon={Play}
-                  title="Simuler les règles autonomes"
+                  title={tr('Simuler les règles autonomes')}
                   disabled={!standalone.length}
                   onClick={() => simulateAll()}
                 />
@@ -1076,14 +1086,14 @@ function Workspace({ existing, importedName, replace }) {
               <div className="row">
                 <button className="sectionTitle" onClick={() => manageLists(lists[0]?.id)}>
                   <Database size={15} />
-                  Listes SSE<span className="count">{lists.length}</span>
+                  {tr('Listes SSE')}<span className="count">{lists.length}</span>
                 </button>
                 <div className="spacer" />
-                <Icon icon={Plus} title="Créer une liste" onClick={() => manageLists()} />
+                <Icon icon={Plus} title={tr('Créer une liste')} onClick={() => manageLists()} />
               </div>
               {lists.length === 0 ? (
                 <button className="startList" onClick={() => manageLists()}>
-                  Créer une liste…
+                  {tr('Créer une liste…')}
                 </button>
               ) : (
                 <div className="resources">
@@ -1098,7 +1108,7 @@ function Workspace({ existing, importedName, replace }) {
             </section>
             <section className="outline">
               <button className="sectionTitle" onClick={() => showOutline(!outline)}>
-                {outline ? <ChevronDown /> : <ChevronRight />}Structure
+                {outline ? <ChevronDown /> : <ChevronRight />}{tr('Structure')}
               </button>
               {outline &&
                 program.symbols.map((s, i) => (
@@ -1127,7 +1137,7 @@ function Workspace({ existing, importedName, replace }) {
             </section>
             <button className="refLink" onClick={ref}>
               <BookOpen size={16} />
-              Référence MOWGLI
+              {tr('Référence MOWGLI')}
             </button>
           </aside>
         )}
@@ -1140,28 +1150,28 @@ function Workspace({ existing, importedName, replace }) {
                     {t === ROOT_POLICY ? <Globe2 /> : <FileCode2 />}
                     <span>{t}</span>
                   </button>
-                  {tabs.length > 1 && <Icon icon={X} title={'Fermer ' + t} onClick={() => closeTab(t)} />}
+                  {tabs.length > 1 && <Icon icon={X} title={tr('Fermer ') + t} onClick={() => closeTab(t)} />}
                 </div>
               ))}
             </div>
-            <Icon icon={Plus} title="Créer un fichier" onClick={() => requestName()} />
+            <Icon icon={Plus} title={tr('Créer un fichier')} onClick={() => requestName()} />
             <div className="spacer" />
             <Icon
               icon={focus ? Minimize2 : Maximize2}
-              title="Mode concentration"
+              title={tr('Mode concentration')}
               onClick={() => focusMode(!focus)}
             />
-            <Icon icon={PanelRight} title="Afficher ou masquer le simulateur" onClick={simulator} />
+            <Icon icon={PanelRight} title={tr('Afficher ou masquer le simulateur')} onClick={simulator} />
           </div>
           <div className="crumbs">
             {isRoot ? (
               <>
                 <Globe2 className="accent" />
-                Variables et listes globales
+                {tr('Variables et listes globales')}
                 <div className="spacer" />
                 <button className="rootList" onClick={() => manageLists(lists[0]?.id)}>
                   <Database />
-                  Insérer une liste
+                  {tr('Insérer une liste')}
                 </button>
               </>
             ) : (
@@ -1182,6 +1192,7 @@ function Workspace({ existing, importedName, replace }) {
             {!isRoot && <div className="spacer" />}
           </div>
           <CodeEditor
+            locale={locale}
             file={file}
             program={program}
             onChange={edit}
@@ -1210,7 +1221,7 @@ function Workspace({ existing, importedName, replace }) {
                   >
                     {i === 0 && <Terminal size={16} />}
                     {i === 3 && <Bug size={15} />}
-                    {p}
+                    {tr(p)}
                     {i === 1 && (
                       <span className={'count ' + (errors ? 'error' : '')}>{program.issues.length}</span>
                     )}
@@ -1221,11 +1232,11 @@ function Workspace({ existing, importedName, replace }) {
                 ))}
                 <div className="spacer" />
                 {page === 'Console' && (
-                  <Icon icon={Trash2} title="Effacer la console" onClick={() => setMessages([])} />
+                  <Icon icon={Trash2} title={tr('Effacer la console')} onClick={() => setMessages([])} />
                 )}
                 <Icon
                   icon={bottom ? ChevronDown : ChevronUp}
-                  title="Réduire ou ouvrir la console"
+                  title={tr('Réduire ou ouvrir la console')}
                   onClick={() => showBottom(!bottom)}
                 />
               </div>
@@ -1248,24 +1259,24 @@ function Workspace({ existing, importedName, replace }) {
                           <button
                             key={i}
                             className={'log ' + m.type}
-                            title={m.step != null ? 'Examiner cette étape' : undefined}
+                            title={m.step != null ? tr('Examiner cette étape') : undefined}
                             onClick={() =>
                               m.step != null && validResult ? inspect(m.step) : showLocation(m.file, m.line)
                             }
                           >
                             <time>{m.time}</time>
                             <I />
-                            <span>{m.message}</span>
+                            <span>{typeof m.message === 'function' ? m.message() : m.message}</span>
                             {!!m.line && (
                               <small>
-                                {m.file && m.file !== file && m.file + ' · '}L. {m.line}
+                                {m.file && m.file !== file && m.file + ' · '}{tr('L.')} {m.line}
                               </small>
                             )}
                           </button>
                         )
                       })
                     ) : (
-                      <p>Console vide.</p>
+                      <p>{tr('Console vide.')}</p>
                     ))}
                   {page === 'Problèmes' &&
                     (program.issues.length ? (
@@ -1278,12 +1289,12 @@ function Workspace({ existing, importedName, replace }) {
                           {a.severity === 'error' ? <CircleX /> : <TriangleAlert />}
                           <span>{a.message}</span>
                           <small>
-                            {a.file && a.file + ' · '}L. {a.line} · Col. {a.column}
+                            {a.file && a.file + ' · '}{tr('L.')} {a.line} · Col. {a.column}
                           </small>
                         </button>
                       ))
                     ) : (
-                      <p className="good">Aucun problème détecté par le validateur local.</p>
+                      <p className="good">{tr('Aucun problème détecté par le validateur local.')}</p>
                     ))}
                   {page === 'Variables' &&
                     (validResult?.vars.length ? (
@@ -1292,14 +1303,14 @@ function Workspace({ existing, importedName, replace }) {
                           <b>{v.name}</b>
                           <small>
                             {v.type}
-                            {v.global && <span className="globalTag">Globale</span>}
+                            {v.global && <span className="globalTag">{tr('Globale')}</span>}
                             {v.ruleset && <span className="globalTag">Ruleset</span>}
                           </small>
                           <span>{v.value}</span>
                         </div>
                       ))
                     ) : (
-                      <p>Aucune variable à afficher. Lancez une simulation.</p>
+                      <p>{tr('Aucune variable à afficher. Lancez une simulation.')}</p>
                     ))}
                 </div>
               )}
@@ -1325,10 +1336,10 @@ function Workspace({ existing, importedName, replace }) {
         <button onClick={() => panel('Problèmes')} className={errors ? 'error' : warnings ? 'warn' : 'good'}>
           {errors ? <CircleX /> : warnings ? <TriangleAlert /> : <CircleCheck />}
           {errors
-            ? errors + (errors === 1 ? ' erreur' : ' erreurs')
+            ? errors + (errors === 1 ? tr(' erreur') : tr(' erreurs'))
             : warnings
-              ? warnings + (warnings === 1 ? ' avertissement' : ' avertissements')
-              : 'Aucune erreur'}
+              ? warnings + (warnings === 1 ? tr(' avertissement') : tr(' avertissements'))
+              : tr('Aucune erreur')}
         </button>
         <span className="local">
           <HardDrive />
@@ -1338,14 +1349,14 @@ function Workspace({ existing, importedName, replace }) {
         <span>
           Ln {cursor[0]}, Col {cursor[1]}
         </span>
-        <span className="extras">Espaces : 4</span>
+        <span className="extras">{tr('Espaces : 4')}</span>
         <span className="extras">UTF-8</span>
         <button onClick={ref}>
           <CodeXml />
           MOWGLI
         </button>
         <Icon
-          title="Panneau inférieur"
+          title={tr('Panneau inférieur')}
           icon={PanelBottom}
           onClick={() => {
             focusMode(false)
@@ -1375,7 +1386,7 @@ function Workspace({ existing, importedName, replace }) {
       )}
       {dialog && dialog !== 'Listes SSE' && dialog !== 'Configuration' && dialog !== projectDialog && (
         <Modal
-          title={dialog}
+          title={tr(dialog)}
           close={close}
           wide={[
             'Générer une règle',
@@ -1423,7 +1434,7 @@ function Workspace({ existing, importedName, replace }) {
               {['Nouveau fichier', 'Renommer le fichier'].includes(dialog) && (
                 <form onSubmit={submitName}>
                   <label>
-                    Nom du fichier
+                    {tr('Nom du fichier')}
                     <input
                       autoFocus
                       onFocus={(e) => e.target.select()}
@@ -1432,19 +1443,19 @@ function Workspace({ existing, importedName, replace }) {
                     />
                   </label>
                   <div className="actions">
-                    <button className="primary">{dialog === 'Nouveau fichier' ? 'Créer' : 'Renommer'}</button>
+                    <button className="primary">{dialog === 'Nouveau fichier' ? tr('Créer') : tr('Renommer')}</button>
                   </div>
                 </form>
               )}
               {dialog === 'Supprimer le fichier' && (
                 <>
-                  <p>Supprimer définitivement {file} du navigateur ?</p>
+                  <p>{tr('Supprimer définitivement')} {file} {tr('du navigateur ?')}</p>
                   <div className="actions">
                     <button className="secondary" onClick={close}>
-                      Annuler
+                      {tr('Annuler')}
                     </button>
                     <button className="secondary error" onClick={remove}>
-                      Supprimer
+                      {tr('Supprimer')}
                     </button>
                   </div>
                 </>
@@ -1452,15 +1463,25 @@ function Workspace({ existing, importedName, replace }) {
               {dialog === 'Paramètres' && (
                 <>
                   <label>
-                    Apparence
+                    {tr('Langue')}
                     <Select
+                      options={Object.keys(languages)}
+                      labelFor={(code) => languages[code]}
+                      value={locale}
+                      onChange={chooseLanguage}
+                    />
+                  </label>
+                  <label>
+                    {tr('Apparence')}
+                    <Select
+                      labelFor={tr}
                       options={['Sombre', 'Clair']}
                       value={settings.theme}
                       onChange={(theme) => configure({ ...settings, theme })}
                     />
                   </label>
                   <label>
-                    Taille du code
+                    {tr('Taille du code')}
                     <Select
                       options={fontSizes}
                       value={settings.size}
@@ -1473,7 +1494,7 @@ function Workspace({ existing, importedName, replace }) {
                       checked={settings.wrap}
                       onChange={(e) => configure({ ...settings, wrap: e.target.checked })}
                     />
-                    Retour automatique à la ligne
+                    {tr('Retour automatique à la ligne')}
                   </label>
                 </>
               )}
@@ -1488,27 +1509,22 @@ function Workspace({ existing, importedName, replace }) {
                   .filter((a) => a[2])
                   .map(([a, , b]) => (
                     <div key={a} className="row">
-                      {a}
+                      {tr(a)}
                       <div className="spacer" />
-                      <kbd>{b}</kbd>
+                      <kbd>{tr(b)}</kbd>
                     </div>
                   ))}
               {dialog === 'À propos' && (
                 <>
-                  <b>Mowgli Studio · 0.15.0</b>
+                  <b>Mowgli Studio · 0.16.0</b>
                   <p>
-                    IDE indépendant pour le langage de politique Skyhigh SSE. Les fichiers et les paramètres
-                    sont enregistrés dans ce navigateur. Utilisez Fichier → Exporter le projet pour les
-                    partager ou les sauvegarder.
+                    {tr('IDE indépendant pour le langage de politique Skyhigh SSE. Les fichiers et les paramètres sont enregistrés dans ce navigateur. Utilisez Fichier → Exporter le projet pour les partager ou les sauvegarder.')}
                   </p>
                   <p>
-                    La simulation initialise les variables de Root Policy puis exécute le fichier actif ou les
-                    règles du Ruleset dans l’ordre. CALL exécute une routine immédiatement. INCLUDE lance les
-                    règles enfants en fin de routine. Les services distants et réglages du tenant ne sont pas
-                    exécutés. Vérifiez vos règles dans un environnement de test Skyhigh avant déploiement.
+                    {tr('La simulation initialise les variables de Root Policy puis exécute le fichier actif ou les règles du Ruleset dans l’ordre. CALL exécute une routine immédiatement. INCLUDE lance les règles enfants en fin de routine. Les services distants et réglages du tenant ne sont pas exécutés. Vérifiez vos règles dans un environnement de test Skyhigh avant déploiement.')}
                   </p>
                   <button className="secondary" onClick={ref}>
-                    Consulter la référence
+                    {tr('Consulter la référence')}
                   </button>
                 </>
               )}
@@ -1521,7 +1537,7 @@ function Workspace({ existing, importedName, replace }) {
           {note}
           {lastMove.current?.after.files === files && lastMove.current.after.groups === groups && (
             <button className="textBtn" onClick={() => applyMove(lastMove.current.before, true)}>
-              Annuler
+              {tr('Annuler le déplacement')}
             </button>
           )}
         </div>

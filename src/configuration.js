@@ -1,3 +1,4 @@
+import { tr } from './i18n.js'
 import { index, keywords, types, signatures } from './catalog.js'
 
 export const internal = 'MWG.InternalSetting'
@@ -79,6 +80,12 @@ export const defaultConfigs = [
   ),
 ]
 
+// Une description modifiée par l’utilisateur est une donnée du projet.
+export function configDescription(item) {
+  const preset = defaultConfigs.find((c) => c.id === item.id && c.type === item.type)
+  return preset && preset.description === item.description ? tr(item.description) : item.description
+}
+
 export function configId(input) {
   return (
     'MWG.' +
@@ -91,10 +98,10 @@ export function configId(input) {
 export function makeConfig(draft, all, original) {
   const id = configId(draft.id)
   if (!/^MWG\.[A-Za-z_]\w*$/.test(id) || keywords.includes(id.slice(4)))
-    throw Error('Identifiant attendu · MWG.NomObjet, avec des lettres, chiffres et underscores.')
-  if (!settingTypes.includes(draft.type)) throw Error('Type de configuration inconnu.')
-  if (index.has(id) || (types.has(id) && id !== draft.type)) throw Error('Ce nom est réservé par MOWGLI.')
-  if (all.some((c) => c.id === id && c.id !== original)) throw Error('Cet identifiant existe déjà.')
+    throw Error(tr('Identifiant attendu · MWG.NomObjet, avec des lettres, chiffres et underscores.'))
+  if (!settingTypes.includes(draft.type)) throw Error(tr('Type de configuration inconnu.'))
+  if (index.has(id) || (types.has(id) && id !== draft.type)) throw Error(tr('Ce nom est réservé par MOWGLI.'))
+  if (all.some((c) => c.id === id && c.id !== original)) throw Error(tr('Cet identifiant existe déjà.'))
   const existing = all.find((c) => c.id === original)
   const resource = existing?.id === id && existing.type === draft.type ? existing.resource : undefined
   return { id, type: draft.type, description: draft.description.trim(), ...(resource ? { resource } : {}) }

@@ -1,3 +1,4 @@
+import { currentLanguage, tr } from './i18n.js'
 import React, { useState } from 'react'
 import {
   X,
@@ -50,12 +51,12 @@ export function Icon({ title, icon: I, onClick, active = false, children, ...res
     </button>
   )
 }
-export function Select({ value, onChange, options, ...props }) {
+export function Select({ value, onChange, options, labelFor = String, ...props }) {
   return (
     <span className="select">
       <select {...props} value={value} onChange={(e) => onChange(e.target.value)}>
         {options.map((x) => (
-          <option key={x}>{x}</option>
+          <option key={x} value={x}>{labelFor(x)}</option>
         ))}
       </select>
       <ChevronDown size={14} />
@@ -73,7 +74,7 @@ export function Modal({ title, close, children, wide = false }) {
       <div className={'dialog ' + (wide ? 'wide' : '')} role="dialog" aria-modal="true" aria-label={title}>
         <div className="dialogTitle">
           <h2>{title}</h2>
-          <Icon icon={X} title="Fermer" onClick={close} />
+          <Icon icon={X} title={tr('Fermer')} onClick={close} />
         </div>
         {children}
       </div>
@@ -92,23 +93,23 @@ export function SimulationCategories({ ctx, lists, apply, close }) {
       <CategoryPicker simulation values={values} onChange={setValues} />
       <div className="simCategoryInfo">
         <p>
-          <code>MWG.UrlCategories()</code> renvoie les catégories dans l’ordre de sélection.
+          <code>MWG.UrlCategories()</code> {tr('renvoie les catégories dans l’ordre de sélection.')}
         </p>
         <p>
           <code>MWG.Url().Category()</code>{' '}
           {values.length ? (
             <>
-              renvoie <strong>{values[0]}</strong>.
+              {tr('renvoie')} <strong>{values[0]}</strong>.
             </>
           ) : (
-            'reste indéterminée si le vecteur est vide.'
+            tr('reste indéterminée si le vecteur est vide.')
           )}
         </p>
       </div>
       <details>
         <summary>
           <ChevronRight />
-          Ajouter un libellé de test
+          {tr('Ajouter un libellé de test')}
         </summary>
         <form
           className="row"
@@ -120,10 +121,10 @@ export function SimulationCategories({ ctx, lists, apply, close }) {
           }}
         >
           <input
-            aria-label="Libellé de test"
+            aria-label={tr('Libellé de test')}
             list="historicalCategories"
             value={custom}
-            placeholder="Ex. Social Media"
+            placeholder={tr('Ex. Social Media')}
             onChange={(event) => setCustom(event.target.value)}
           />
           <datalist id="historicalCategories">
@@ -135,16 +136,16 @@ export function SimulationCategories({ ctx, lists, apply, close }) {
           </datalist>
           <button className="secondary" disabled={!label || values.includes(label)}>
             <Plus />
-            Ajouter
+            {tr('Ajouter')}
           </button>
         </form>
       </details>
       <div className="actions">
         <button className="secondary" onClick={close}>
-          Annuler
+          {tr('Annuler')}
         </button>
         <button className="primary" onClick={() => apply(withCategories(ctx, values))}>
-          Appliquer · {values.length}
+          {tr('Appliquer ·')} {values.length}
         </button>
       </div>
     </div>
@@ -167,68 +168,68 @@ export function Simulator({ ctx, setCtx, result, go, close, run, chooseCategorie
     <aside className="simPanel">
       <div className="panelTitle">
         <FlaskConical size={17} className="accent" />
-        Simulateur
+        {tr('Simulateur')}
         <div className="spacer" />
-        <Icon icon={RotateCcw} title="Réinitialiser le contexte" onClick={() => setCtx({ ...defaults })} />
-        <Icon icon={X} title="Masquer le simulateur" onClick={close} />
+        <Icon icon={RotateCcw} title={tr('Réinitialiser le contexte')} onClick={() => setCtx({ ...defaults })} />
+        <Icon icon={X} title={tr('Masquer le simulateur')} onClick={close} />
       </div>
       <div className="simScroll">
         <div className="fields">
-          <label>Déclencheur{select('trigger', triggers)}</label>
+          <label>{tr('Déclencheur')}{select('trigger', triggers)}</label>
           {ctx.trigger === 'EmbeddedObject' && (
-            <label>Déclencheur initial{select('initial', triggers.slice(0, 2))}</label>
+            <label>{tr('Déclencheur initial')}{select('initial', triggers.slice(0, 2))}</label>
           )}
-          <label>URL cible{input('url', Globe)}</label>
+          <label>{tr('URL cible')}{input('url', Globe)}</label>
           <div className="simCategoryField">
-            {categoryDialog}
+            {tr(categoryDialog)}
             <button
               type="button"
               className="simCategoryButton"
               aria-haspopup="dialog"
-              aria-label={categoryDialog + ' · ' + categories.length}
-              title={categories.join('\n') || 'Choisir dans le catalogue Skyhigh'}
+              aria-label={tr(categoryDialog) + ' · ' + categories.length}
+              title={categories.join('\n') || tr('Choisir dans le catalogue Skyhigh')}
               onClick={chooseCategories}
             >
               <Tag size={15} />
               <span>
                 {categories.join(', ') ||
-                  (ctx.urlCategories ? 'Aucune catégorie' : 'Choisir des catégories…')}
+                  (ctx.urlCategories ? tr('Aucune catégorie') : tr('Choisir des catégories…'))}
               </span>
               {categories.length > 0 && <b className="count">{categories.length}</b>}
               <ChevronRight size={15} />
             </button>
           </div>
           <label>
-            Méthode HTTP
+            {tr('Méthode HTTP')}
             {select('method', httpMethods)}
           </label>
-          <label>Adresse IP client{input('ip', Network)}</label>
-          <label>Utilisateur{input('user', UserRound)}</label>
+          <label>{tr('Adresse IP client')}{input('ip', Network)}</label>
+          <label>{tr('Utilisateur')}{input('user', UserRound)}</label>
           <label>
-            Groupe Utilisateurs
+            {tr('Groupe Utilisateurs')}
             <textarea
               rows={2}
               spellCheck="false"
-              placeholder={'ENTREPRISE\\Support\nAccès Web'}
+              placeholder={tr('ENTREPRISE\\Support\nAccès Web')}
               aria-describedby="userGroupsHint"
               value={ctx.groups ?? ''}
               onChange={(e) => set('groups')(e.target.value)}
             />
           </label>
-          <small id="userGroupsHint">Groupes AD séparés par des virgules ou des retours à la ligne.</small>
-          {response && <label>Statut HTTP{input('status')}</label>}
+          <small id="userGroupsHint">{tr('Groupes AD séparés par des virgules ou des retours à la ligne.')}</small>
+          {response && <label>{tr('Statut HTTP')}{input('status')}</label>}
           <details>
             <summary>
               <ChevronRight />
-              En-têtes HTTP <span className="count">{ctx.headers.split('\n').filter(Boolean).length}</span>
+              {tr('En-têtes HTTP')} <span className="count">{ctx.headers.split('\n').filter(Boolean).length}</span>
             </summary>
             <label>
-              Requête
+              {tr('Requête')}
               <textarea rows={3} value={ctx.headers} onChange={(e) => set('headers')(e.target.value)} />
             </label>
             {response && (
               <label>
-                Réponse
+                {tr('Réponse')}
                 <textarea
                   rows={3}
                   value={ctx.responseHeaders}
@@ -240,11 +241,11 @@ export function Simulator({ ctx, setCtx, result, go, close, run, chooseCategorie
         </div>
         <div className="resultSection">
           <div className="sectionTitle">
-            Résultat{' '}
+            {tr('Résultat')}{' '}
             {result && (
               <small>
                 <Clock3 size={12} />
-                {result.ms} ms
+                {result.ms.toLocaleString(currentLanguage(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ms
               </small>
             )}
           </div>
@@ -252,11 +253,11 @@ export function Simulator({ ctx, setCtx, result, go, close, run, chooseCategorie
             <div className={'verdict ' + result.decision}>
               <Mark size={24} />
               <div>
-                <strong>{label}</strong>
+                <strong>{tr(label)}</strong>
                 <p>{result.reason}</p>
                 {!!result.line && (
                   <button className="lineLink" onClick={() => go(result.line)}>
-                    {result.file !== result.entry && result.file + ' · '}Ligne {result.line}{' '}
+                    {result.file !== result.entry && result.file + ' · '}{tr('Ligne')} {result.line}{' '}
                     <ArrowUpRight size={13} />
                   </button>
                 )}
@@ -265,7 +266,7 @@ export function Simulator({ ctx, setCtx, result, go, close, run, chooseCategorie
           ) : (
             <button className="secondary full" onClick={run}>
               <Play size={15} />
-              Lancer la simulation
+              {tr('Lancer la simulation')}
             </button>
           )}
         </div>
@@ -274,7 +275,7 @@ export function Simulator({ ctx, setCtx, result, go, close, run, chooseCategorie
   )
 }
 export function Generator({ insert, create }) {
-  const [rule, set] = useState(template)
+  const [rule, set] = useState(() => ({ ...template, name: tr(template.name), reason: tr(template.reason) }))
   const code = generate(rule),
     ok = /^[a-zA-Z]\w*$/.test(rule.name) && analyze(code).valid
   const change = (o) => set({ ...rule, ...o })
@@ -282,11 +283,11 @@ export function Generator({ insert, create }) {
     <div className="modalBody generator">
       <div className="pair">
         <label>
-          Nom de la routine
+          {tr('Nom de la routine')}
           <input autoFocus value={rule.name} onChange={(e) => change({ name: e.target.value })} />
         </label>
         <label>
-          Déclencheur
+          {tr('Déclencheur')}
           <Select
             options={[...triggers, 'ANY']}
             value={rule.trigger}
@@ -299,7 +300,7 @@ export function Generator({ insert, create }) {
         <div className="spacer" />
         {rule.conditions.length > 1 && (
           <Select
-            aria-label="Combiner"
+            aria-label={tr('Combiner')}
             options={['AND', 'OR']}
             value={rule.join}
             onChange={(join) => change({ join })}
@@ -310,7 +311,7 @@ export function Generator({ insert, create }) {
           onClick={() => change({ conditions: [...rule.conditions, { ...template.conditions[0] }] })}
         >
           <Plus />
-          Ajouter
+          {tr('Ajouter')}
         </button>
       </div>
       {rule.conditions.map((c, i) => {
@@ -319,29 +320,31 @@ export function Generator({ insert, create }) {
         return (
           <div className="condition" key={i}>
             <Select
-              aria-label="Champ"
+              aria-label={tr('Champ')}
               options={Object.keys(fields)}
+              labelFor={tr}
               value={c.field}
               onChange={(field) => update({ field })}
             />
             <Select
-              aria-label="Opérateur"
+              aria-label={tr('Opérateur')}
               options={Object.keys(operations)}
+              labelFor={tr}
               value={c.op}
               onChange={(op) => update({ op })}
             />
             {c.field === 'En-tête' && (
               <input
-                aria-label="Nom de l’en-tête"
+                aria-label={tr('Nom de l’en-tête')}
                 value={c.header}
                 onChange={(e) => update({ header: e.target.value })}
               />
             )}
-            <input aria-label="Valeur" value={c.value} onChange={(e) => update({ value: e.target.value })} />
+            <input aria-label={tr('Valeur')} value={c.value} onChange={(e) => update({ value: e.target.value })} />
             {rule.conditions.length > 1 && (
               <Icon
                 icon={Trash2}
-                title="Supprimer la condition"
+                title={tr('Supprimer la condition')}
                 onClick={() => change({ conditions: rule.conditions.filter((_, k) => k !== i) })}
               />
             )}
@@ -353,33 +356,34 @@ export function Generator({ insert, create }) {
           Action
           <Select
             options={['Bloquer', 'Autoriser']}
+            labelFor={tr}
             value={rule.action === 'Block' ? 'Bloquer' : 'Autoriser'}
             onChange={(a) =>
               change({
                 action: a === 'Bloquer' ? 'Block' : 'Allow',
-                reason: a === 'Bloquer' ? 'Domaine interdit' : 'Accès autorisé',
+                reason: a === 'Bloquer' ? tr('Domaine interdit') : tr('Accès autorisé'),
               })
             }
           />
         </label>
         <label>
-          Motif
+          {tr('Motif')}
           <input value={rule.reason} onChange={(e) => change({ reason: e.target.value })} />
         </label>
       </div>
       <pre>{code}</pre>
-      {!ok && <p className="error">Vérifiez le nom de la routine et les valeurs saisies.</p>}
-      {rule.action === 'Allow' && <small>MWG.Allow interrompt aussi les déclencheurs suivants.</small>}
+      {!ok && <p className="error">{tr('Vérifiez le nom de la routine et les valeurs saisies.')}</p>}
+      {rule.action === 'Allow' && <small>{tr('MWG.Allow interrompt aussi les déclencheurs suivants.')}</small>}
       <div className="actions">
         {insert && (
           <button className="secondary" disabled={!ok} onClick={() => insert('\n\n' + code, true)}>
             <CornerDownLeft />
-            Ajouter au fichier
+            {tr('Ajouter au fichier')}
           </button>
         )}
         <button className="primary" disabled={!ok} onClick={() => create(rule.name + '.mwg', code)}>
           <FilePlus2 />
-          Créer un fichier
+          {tr('Créer un fichier')}
         </button>
       </div>
     </div>
@@ -400,19 +404,20 @@ export function Library({ insert }) {
           <Search size={16} />
           <input
             autoFocus
-            placeholder="Rechercher une signature, un type…"
+            placeholder={tr('Rechercher une signature, un type…')}
             value={q}
             onChange={(e) => setQ(e.target.value)}
           />
         </span>
         <Select
-          aria-label="Type de référence"
+          aria-label={tr('Type de référence')}
           options={['Tout', 'Fonctions', 'Procédures']}
+          labelFor={tr}
           value={mode}
           onChange={setMode}
         />
       </div>
-      <small>{matches.length} signatures · Cliquez pour insérer au curseur</small>
+      <small>{matches.length} {tr('signatures · Cliquez pour insérer au curseur')}</small>
       <div className="matches">
         {matches.map((s) => (
           <button
@@ -423,19 +428,19 @@ export function Library({ insert }) {
           >
             <div>
               <code>{s.label}</code>
-              {help[s.name] && <p>{help[s.name]}</p>}
+              {help[s.name] && <p>{tr(help[s.name])}</p>}
             </div>
             <Plus size={15} />
           </button>
         ))}
       </div>
       <b>
-        <BookOpen size={16} /> Documentation Skyhigh
+        <BookOpen size={16} /> {tr('Documentation Skyhigh')}
       </b>
       <div className="links">
         {Object.entries(references).map(([k, v]) => (
           <a target="_blank" rel="noreferrer" key={k} href={'https://success.skyhighsecurity.com/docs/' + v}>
-            {k} <ExternalLink size={12} />
+            {tr(k)} <ExternalLink size={12} />
           </a>
         ))}
       </div>

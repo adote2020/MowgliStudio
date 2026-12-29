@@ -1,3 +1,4 @@
+import { tr } from './i18n.js'
 // Les liens sont recalculés à chaque édition sans modifier les arbres mis en cache.
 export function linkIncludes(entry, programs, routines, issues, allRules, scope) {
   const aliases = new Map(),
@@ -44,12 +45,12 @@ export function linkIncludes(entry, programs, routines, issues, allRules, scope)
   }
   function lookup(name, program) {
     const matches = routines.get(name) || [...(aliases.get(name) || [])]
-    if (!matches.length) return { message: 'Règle enfant « ' + name + ' » introuvable.', severity: 'warning' }
+    if (!matches.length) return { message: tr('Règle enfant « ') + name + tr(' » introuvable.'), severity: 'warning' }
     if (matches.length === 1) return matches[0]
     const local = files.get(program)?.declared.get(name)
     return (
       local || {
-        message: 'Règle enfant « ' + name + ' » ambiguë. Vérifiez le nom des routines.',
+        message: tr('Règle enfant « ') + name + tr(' » ambiguë. Vérifiez le nom des routines.'),
         severity: 'error',
       }
     )
@@ -78,11 +79,11 @@ export function linkIncludes(entry, programs, routines, issues, allRules, scope)
     const p = parent.program
     for (const { n, child } of edges.get(parent) || []) {
       let { message, severity = 'error' } = child
-      if (path.has(child)) message = 'Inclusion circulaire vers « ' + n.x.value + ' ».'
-      else if (path.size >= 40) message = 'Trop de règles enfants imbriquées.'
+      if (path.has(child)) message = tr('Inclusion circulaire vers « ') + n.x.value + ' ».'
+      else if (path.size >= 40) message = tr('Trop de règles enfants imbriquées.')
       else if (child.node && !child.program.valid && child.program !== entry) {
         const problem = child.program.issues.find((i) => i.severity === 'error')
-        message = child.program.file + ' · ligne ' + problem.line + ' · ' + problem.message
+        message = child.program.file + tr(' · ligne ') + problem.line + ' · ' + problem.message
       }
       if (message) {
         const { from, to } = n.x.t

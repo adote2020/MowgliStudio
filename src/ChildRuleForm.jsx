@@ -1,3 +1,4 @@
+import { tr } from './i18n.js'
 import React, { useState } from 'react'
 import { parentRoutines, prepareChild } from './childRule.js'
 import { Select } from './panels.jsx'
@@ -23,22 +24,22 @@ export function ChildRuleForm({ programs, row, active, save, close }) {
     <form className="modalBody childRule" onSubmit={submit}>
       {parents.length > 1 ? (
         <label>
-          Routine parente dans {row.file}
+          {tr('Routine parente dans')} {row.file}
           <Select value={parent} onChange={choose} options={parents} />
         </label>
       ) : (
         <p>
-          Règle parente <strong>{parent || row.file}</strong>
+          {tr('Règle parente')} <strong>{parent || row.file}</strong>
           {parent && <small> · {row.file}</small>}
         </p>
       )}
       <label>
-        Nom de la règle enfant
+        {tr('Nom de la règle enfant')}
         <input
           autoFocus
           required
           value={name}
-          placeholder="Ex. Translator"
+          placeholder={tr('Ex. Translator')}
           onChange={(e) => {
             edit(e.target.value)
             report('')
@@ -46,7 +47,7 @@ export function ChildRuleForm({ programs, row, active, save, close }) {
         />
       </label>
       {plan.empty ? (
-        <small>Les espaces seront remplacés par des tirets bas dans le nom technique.</small>
+        <small>{tr('Les espaces seront remplacés par des tirets bas dans le nom technique.')}</small>
       ) : plan.error ? (
         <span className="error" role="alert">
           {plan.error}
@@ -54,9 +55,9 @@ export function ChildRuleForm({ programs, row, active, save, close }) {
       ) : (
         <div className="includePreview">
           <p>
-            Fichier <strong>{plan.file}</strong> · Déclencheur <code>ANY</code>
+            {tr('Fichier')} <strong>{plan.file}</strong> {tr('· Déclencheur')} <code>ANY</code>
           </p>
-          <small>{plan.change ? 'Ajout en fin de règle parente' : 'Inclusion existante conservée'}</small>
+          <small>{plan.change ? tr('Ajout en fin de règle parente') : tr('Inclusion existante conservée')}</small>
           <pre>{plan.command}</pre>
         </div>
       )}
@@ -67,10 +68,10 @@ export function ChildRuleForm({ programs, row, active, save, close }) {
       )}
       <div className="actions">
         <button className="secondary" type="button" onClick={close}>
-          Annuler
+          {tr('Annuler')}
         </button>
         <button className="primary" type="submit" disabled={!plan.file}>
-          Créer la règle
+          {tr('Créer la règle')}
         </button>
       </div>
     </form>
