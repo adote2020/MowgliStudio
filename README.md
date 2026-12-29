@@ -327,6 +327,36 @@ La validation locale couvre notamment les variables typées, les collections VEC
 
 L’exécution est partielle. Elle couvre notamment l’hôte, le chemin, les paramètres, la méthode, les en-têtes, le statut HTTP, l’identité, les groupes, des transformations de chaînes, des fonctions mathématiques et JSON, les collections, le contrôle de flux et les décisions simples de blocage et d’autorisation. Le moteur limite chaque exécution à 25 000 opérations et borne la profondeur des appels. La durée affichée mesure uniquement l’interpréteur local.
 
+### Identifier la règle en cours
+
+`RoutineName()` renvoie un `STRING` contenant le nom déclaré après `ROUTINE`. Pendant un `CALL` ou un `INCLUDE`, la fonction renvoie le nom de la routine exécutée. Au retour d’un `CALL`, elle renvoie à nouveau celui du parent. Pour une règle sans en-tête, Studio utilise le nom du fichier sans l’extension `.mwg`.
+
+```mowgli
+ROUTINE VerifAcces ON ANY {
+    STRING nom = RoutineName()
+    DEBUG(nom)
+    MWG.SetUserDefinedVar("demo.allowBy", nom)
+}
+```
+
+### Variables temporaires de simulation
+
+`MWG.SetUserDefinedVar` crée une variable ou remplace sa valeur. Son nom est une chaîne sensible à la casse. Les routines exécutées par `CALL` ou `INCLUDE` et les règles suivantes du Ruleset partagent ces variables pendant la même simulation. Chaque nouvelle simulation démarre avec une mémoire vide.
+
+```mowgli
+MWG.SetUserDefinedVar("demo.doAllow", TRUE)
+MWG.SetUserDefinedVar("demo.allowBy", "Test")
+IF ToBoolean(MWG.UserDefinedVar("demo.doAllow")) THEN {
+    DEBUG(MWG.UserDefinedVar("demo.allowBy"))
+}
+MWG.SetUserDefinedVar("demo.doAllow", FALSE)
+DEBUG(MWG.UserDefinedVar("demo.doAllow"))
+```
+
+La console affiche `Test` puis `FALSE`. Dans **Variables** et **Débogage**, le badge **UDV** identifie ces valeurs. Sélectionnez une écriture dans la console pour retrouver sa valeur à cette étape.
+
+`MWG.UserDefinedVar` renvoie un `MWG.InternalVariant`. Utilisez par exemple `ToBoolean`, `ToString`, `ToNumber` ou `ToStringVector` pour retrouver le type attendu. Dans Studio, `Valid(MWG.UserDefinedVar("demo.doAllow"))` vaut `FALSE` si la clé est absente et `TRUE` si elle contient le booléen `FALSE`.
+
 ### Simuler le poste client et les données SCP
 
 Dans **Simulateur**, saisir `poste.example.org` dans **Client Hostname**, juste sous l’adresse IP client. Dans **SCP Client Info**, coller un objet JSON ou cliquer sur **Insérer un exemple** lorsque le champ est vide. L’exemple contient 18 clés fictives, dont `"systemname": "desktop-demo"`. Pour un chemin Windows, doubler les antislashs dans le JSON, par exemple `"c:\\program files\\app"`.

@@ -1306,12 +1306,13 @@ function Workspace({ existing, importedName, replace }) {
                   {page === 'Variables' &&
                     (validResult?.vars.length ? (
                       validResult.vars.map((v) => (
-                        <div className="log variable" key={v.name}>
+                        <div className="log variable" key={v.userDefined ? 'udv:' + v.name : v.name}>
                           <b>{v.name}</b>
                           <small>
                             {v.type}
                             {v.global && <span className="globalTag">{tr('Globale')}</span>}
                             {v.ruleset && <span className="globalTag">Ruleset</span>}
+                            {v.userDefined && <span className="globalTag" title="MWG.UserDefinedVar">UDV</span>}
                           </small>
                           <span>{v.value}</span>
                         </div>
@@ -1523,7 +1524,7 @@ function Workspace({ existing, importedName, replace }) {
                   ))}
               {dialog === 'À propos' && (
                 <>
-                  <b>Mowgli Studio · 0.17.0</b>
+                  <b>Mowgli Studio · 0.17.2</b>
                   <p>
                     {tr('IDE indépendant pour le langage de politique Skyhigh SSE. Les fichiers et les paramètres sont enregistrés dans ce navigateur. Utilisez Fichier → Exporter le projet pour les partager ou les sauvegarder.')}
                   </p>

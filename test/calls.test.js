@@ -26,6 +26,28 @@ function run(files, ctx = {}) {
   assert.deepEqual(p.issues, [])
   return simulate(p, { ...defaults, ...ctx })
 }
+test('RoutineName suit les CALL, les retours et les INCLUDE en conservant le nom déclaré', () => {
+  const result = run({
+    [main]: 'ROUTINE Parent ON ANY [displayName="Règle principale"] { ' +
+      'STRING nom = RoutineName() DEBUG(nom) CALL "Verif" DEBUG(RoutineName()) INCLUDE "Enfant" }',
+    'autre.mwg': 'ROUTINE Verif ON () { MWG.SetUserDefinedVar("demo.allowBy", RoutineName()) DEBUG(RoutineName()) END }',
+    'enfant.mwg': 'ROUTINE Enfant ON ANY { DEBUG(RoutineName()) DEBUG(MWG.UserDefinedVar("demo.allowBy")) }',
+  })
+  assert.equal(result.decision, 'neutral', result.reason)
+  assert.deepEqual(result.logs.filter((log) => log.type === 'debug').map((log) => log.message), [
+    'DEBUG · Parent', 'DEBUG · Verif', 'DEBUG · Parent', 'DEBUG · Enfant', 'DEBUG · Verif',
+  ])
+  assert.equal(result.vars.find((v) => v.name === 'nom').type, 'STRING')
+})
+
+test('RoutineName utilise le nom de règle sans en-tête et une chaîne vide sans fichier', () => {
+  const result = run({ [main]: 'MWG.Allow(RoutineName())' })
+  assert.equal(result.reason, 'test')
+  assert.equal(simulate(analyze('STRING nom = RoutineName()'), defaults).vars[0].value, '')
+  assert.equal(analyze('STRING nom = RoutineName("param")').valid, false)
+  assert.equal(analyze('BOOLEAN nom = RoutineName()').valid, false)
+})
+
 test('CALL exécute Telechargements hors de son déclencheur et reprend au bon fichier', () => {
   const files = { ...examples, [main]: source }
   const r = run(files, { url: 'https://public.fr/document.pdf' })

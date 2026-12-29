@@ -139,6 +139,14 @@ test('Pas de valeur inventée si la déclaration est ignorée et pas de fuite de
   }
 })
 
+test('RoutineName change à chaque règle du Ruleset', () => {
+  const result = run({}, {
+    'p.mwg': 'ROUTINE Premiere ON ANY { DEBUG(RoutineName()) }',
+    'b.mwg': 'ROUTINE Seconde ON ANY { DEBUG(RoutineName()) }',
+  })
+  assert.deepEqual(logs(result), ['Premiere', 'Seconde'])
+})
+
 test('Groupes AD partagés par CALL, INCLUDE et les règles suivantes du Ruleset pour une simulation', () => {
   const ctx = Object.freeze({ ...defaults, groups: 'Employés' })
   const edits = {

@@ -337,6 +337,36 @@ Local validation covers typed variables, VECTOR and MAP collections, operators, 
 
 The simulator implements a subset of the language. It handles URL hosts, paths and parameters, HTTP methods, headers and status codes, user identities and groups, string transformations, math and JSON functions, collections, control flow and basic block and allow decisions. Each run has a limit of 25,000 operations and a bounded call depth. The displayed time measures only the local interpreter.
 
+### Identify the current rule
+
+`RoutineName()` returns the name declared after `ROUTINE` as a `STRING`. During a `CALL` or `INCLUDE`, it returns the name of the routine being executed. Once a `CALL` returns, it reports the parent’s name again. For a rule without a header, Studio uses the file name without the `.mwg` extension.
+
+```mowgli
+ROUTINE VerifAcces ON ANY {
+    STRING name = RoutineName()
+    DEBUG(name)
+    MWG.SetUserDefinedVar("demo.allowBy", name)
+}
+```
+
+### Temporary simulation variables
+
+`MWG.SetUserDefinedVar` creates a variable or replaces its value. Its name is a case-sensitive string. Routines run through `CALL` or `INCLUDE` and subsequent rules in the ruleset share these variables during the same simulation. Each new run starts with an empty store.
+
+```mowgli
+MWG.SetUserDefinedVar("demo.doAllow", TRUE)
+MWG.SetUserDefinedVar("demo.allowBy", "Test")
+IF ToBoolean(MWG.UserDefinedVar("demo.doAllow")) THEN {
+    DEBUG(MWG.UserDefinedVar("demo.allowBy"))
+}
+MWG.SetUserDefinedVar("demo.doAllow", FALSE)
+DEBUG(MWG.UserDefinedVar("demo.doAllow"))
+```
+
+The console prints `Test`, then `FALSE`. The **UDV** badge identifies these values in **Variables** and **Debug**. Select a write in the console to inspect its value at that step.
+
+`MWG.UserDefinedVar` returns an `MWG.InternalVariant`. Use a conversion such as `ToBoolean`, `ToString`, `ToNumber` or `ToStringVector` to retrieve the expected type. In Studio, `Valid(MWG.UserDefinedVar("demo.doAllow"))` returns `FALSE` for a missing key and `TRUE` for a key containing the boolean value `FALSE`.
+
 ### Simulate the client computer and SCP data
 
 In **Simulator**, enter `poste.example.org` in **Client Hostname**, just below the client IP address. Paste a JSON object into **SCP Client Info** or click **Insert example** when the field is empty. The sample contains 18 keys with fictional values, including `"systemname": "desktop-demo"`. Double the backslashes in Windows paths inside JSON, for example `"c:\\program files\\app"`.

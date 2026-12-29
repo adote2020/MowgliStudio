@@ -89,12 +89,16 @@ export function Debugger({ result, index, select, simulate }) {
           <small>{tr('Variables à cette étape')}</small>
           {step.vars.length ? (
             step.vars.map((v) => (
-              <div key={v.name} className={'snapshotVar ' + (v.name === step.changed ? 'changed' : '')}>
+              <div
+                key={v.userDefined ? 'udv:' + v.name : v.name}
+                className={'snapshotVar ' + (v.name === (v.userDefined ? step.changedUserDefined : step.changed) ? 'changed' : '')}
+              >
                 <code>{v.name}</code>
                 <small>
                   {v.type}
                   {v.global && <span className="globalTag">{tr('Globale')}</span>}
                   {v.ruleset && <span className="globalTag">Ruleset</span>}
+                  {v.userDefined && <span className="globalTag" title="MWG.UserDefinedVar">UDV</span>}
                 </small>
                 <code>{v.type === 'STRING' ? JSON.stringify(v.value) : v.value}</code>
               </div>

@@ -24,16 +24,22 @@ class Setting {
     this.id = id
   }
 }
-const display = (v) =>
-  v instanceof Setting
-    ? v.id
-    : v instanceof Map
-      ? JSON.stringify([...v])
-      : typeof v === 'object' && !(v instanceof URL)
-        ? JSON.stringify(v)
-        : typeof v === 'boolean'
-          ? String(v).toUpperCase()
-          : String(v)
+class InternalVariant {
+  constructor(type, value) {
+    this.type = type
+    this.value = value
+  }
+  toJSON() {
+    return this.value
+  }
+}
+function display(v) {
+  if (v instanceof InternalVariant) return display(v.value)
+  if (v instanceof Setting) return v.id
+  if (v instanceof Map) return JSON.stringify([...v])
+  if (typeof v === 'object' && !(v instanceof URL)) return JSON.stringify(v)
+  return typeof v === 'boolean' ? String(v).toUpperCase() : String(v)
+}
 const blank = (t) =>
   t === 'STRING'
     ? ''
@@ -47,6 +53,19 @@ const blank = (t) =>
             ? new Map()
             : undefined
 const lower = (s) => s.toLowerCase()
+
+// Un variant conserve le type SSE même quand plusieurs types partagent la même représentation JS.
+function convertVariant(type, variant) {
+  if (variant === undefined) return blank(type)
+  const value = variant instanceof InternalVariant ? variant.value : variant
+  if (variant instanceof InternalVariant && variant.type === type) return value
+  if (type === 'STRING') return display(value)
+  if (type === 'BOOLEAN')
+    return typeof value === 'string' ? /^(true|1)$/i.test(value.trim()) : value === true || value === 1
+  if (type === 'NUMBER' && typeof value !== 'object') return Number(value)
+  throw Error('Type ' + type + tr(' attendu, ') + (variant?.type || 'MWG.InternalVariant') + tr(' reçu.'))
+}
+
 const sorted = new WeakSet()
 function sortVector(a, sort) {
   if (sort) {
@@ -378,6 +397,12 @@ export function simulate(program, ctx) {
   let pending = []
   const globalNames = new Set(program.globals.map((s) => s.name))
   const shared = new Set(globalNames)
+  // Une seule mémoire par transaction, indépendante des portées de CALL, INCLUDE et des Rulesets.
+  const userDefined = new Map()
+  function withUserDefined(values) {
+    for (const entry of userDefined.values()) values.push(entry.info)
+    return values
+  }
   let routines = new Map(),
     vars = new Map()
   const frames = [],
@@ -393,7 +418,7 @@ export function simulate(program, ctx) {
   const history = []
   // Capturer les valeurs avant toute sortie de portée. Les objets MWG peuvent être mutables.
   function snapshot(title, extra = {}, terminal = false) {
-    if (!terminal && (history.length >= 1000 || cells + env.size > 40000)) {
+    if (!terminal && (history.length >= 1000 || cells + env.size + userDefined.size > 40000)) {
       omitted++
       return
     }
@@ -404,6 +429,7 @@ export function simulate(program, ctx) {
       values.push(item)
       vars.set(name, item)
     }
+    withUserDefined(values)
     cells += values.length
     return (
       history.push({
@@ -486,8 +512,28 @@ export function simulate(program, ctx) {
     }
     const params = args.map(evaluate)
     current = program.line(node.t.from)
+    if (name === 'RoutineName') {
+      // Comme pour INCLUDE, une règle .mwg sans en-tête prend le nom du fichier.
+      return frames.at(-1) ?? program.file?.match(/^(.*)\.mwg$/i)?.[1] ?? ''
+    }
+    if (name === 'MWG.SetUserDefinedVar') {
+      const [key, value] = params
+      const text = display(value)
+      if (text.length > 100000) throw Error(tr('Valeur trop volumineuse.'))
+      // Remplacer l'entrée entière pour préserver les étapes antérieures du débogueur.
+      const info = { name: key, type: args[1].type, value: shorten(text), userDefined: true }
+      userDefined.set(key, { variant: new InternalVariant(info.type, value), info })
+      const title = name + '(' + quoted(key) + ', ' + quoted(value) + ')'
+      trace(title, snapshot(title, { changedUserDefined: key }))
+      return
+    }
+    if (name === 'MWG.UserDefinedVar') return userDefined.get(params[0])?.variant
+    if (args[0]?.type === 'MWG.InternalVariant' && name.startsWith('To'))
+      return convertVariant(node.type, params[0])
     if (name === 'DEBUG') {
-      const text = api.ToString(params[0])
+      const text = args[0].type === 'MWG.InternalVariant' && params[0] === undefined
+        ? tr('invalide')
+        : api.ToString(params[0])
       const title = 'DEBUG · ' + (text === '' ? '""' : text)
       trace(title, snapshot(title), 'debug')
       return
@@ -655,7 +701,7 @@ export function simulate(program, ctx) {
       lastRoutine = { title, file: program.file, line: current }
       if (snapshot(title) === undefined && frames.length === 1) {
         // Conserver la fin de la dernière routine, même si les boucles ont saturé la trace.
-        lastRoutine.vars = [...env.keys()].map((name) => vars.get(name))
+        lastRoutine.vars = withUserDefined([...env.keys()].map((name) => vars.get(name)))
       }
     }
     // Une exception ou une décision terminale conserve le contexte exact de l’arrêt.
@@ -731,7 +777,7 @@ export function simulate(program, ctx) {
           break
         case 'exec':
           evaluate(n.x)
-          if (n.x.name !== 'DEBUG') snapshot(n.x.name)
+          if (n.x.name !== 'DEBUG' && n.x.name !== 'MWG.SetUserDefinedVar') snapshot(n.x.name)
           break
         case 'END': {
           if (n.target === 0) break
@@ -821,7 +867,7 @@ export function simulate(program, ctx) {
     decision,
     reason,
     logs,
-    vars: [...vars.values()],
+    vars: withUserDefined([...vars.values()]),
     file: program.file,
     line: current,
     steps,
