@@ -20,7 +20,7 @@
     "vite-plugin-singlefile": "^2.3.4"
   },
   "name": "mowgli-studio",
-  "version": "0.16.0",
+  "version": "0.17.0",
   "type": "module",
   "scripts": {
     "dev": "vite",

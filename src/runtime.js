@@ -115,6 +115,18 @@ function readFixtures(text, trace) {
     return value
   }
 }
+export function parseClientInfo(text) {
+  let value
+  try {
+    value = JSON.parse(text?.trim() || '{}')
+  } catch {
+    return { error: tr('SCP Client Info contient du JSON invalide. Vérifiez les guillemets, les virgules et les antislashs.') }
+  }
+  if (!value || typeof value !== 'object' || Array.isArray(value))
+    return { error: tr('SCP Client Info attend un objet JSON entre accolades.') }
+  return { value }
+}
+
 function localAPI(c, stop, trace) {
   let url
   try {
@@ -125,6 +137,8 @@ function localAPI(c, stop, trace) {
   if (!['http:', 'https:'].includes(url.protocol)) throw Error(tr('Protocole HTTP ou HTTPS attendu.'))
   const basic = ['CONNECT', 'CERTVERIFY'].includes(c.method)
   const categories = simulatedCategories(c)
+  const clientInfo = parseClientInfo(c.scpClientInfo)
+  if (clientInfo.error) throw Error(clientInfo.error)
   // Un nom distinctif AD occupe une ligne entière, virgules comprises.
   let userGroups = (c.groups ?? '')
     .split(/[\r\n]+/)
@@ -191,6 +205,8 @@ function localAPI(c, stop, trace) {
       trace(tr('Groupes utilisateurs → ') + quoted(userGroups))
     },
     'MWG.ClientIP': () => address(c.ip).toString(),
+    'MWG.HostName': () => c.clientHostname ?? '',
+    'MWG.ClientSystemInfo': () => clientInfo.value,
     'Net.ToIP': (a) => address(a).toString(),
     'Net.ToIPAddress': (a) => address(a).toString(),
     'Net.ToIPRange': (a) => a,
@@ -304,6 +320,11 @@ function localAPI(c, stop, trace) {
     'JSON.ArrayAppend': (a, b) => [...a, b],
     'JSON.Set': (a, b, d) => ({ ...a, [b]: d }),
     'JSON.Get': (a, b) => (Object.hasOwn(a, b) ? a[b] : undefined),
+    'JSON.GetAsString': (obj, key) => {
+      if (obj == null || !Object.hasOwn(obj, key) || obj[key] == null) return ''
+      const value = obj[key]
+      return typeof value === 'string' ? value : JSON.stringify(value)
+    },
     'JSON.HasMember': (a, k) => Object.hasOwn(a, k),
     'JSON.IsArray': Array.isArray,
   }

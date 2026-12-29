@@ -50,6 +50,7 @@ To share just one rule, use **File → Export file** and **File → Import file�
 - Press **Ctrl+F** to search the file, **Ctrl+S** to save locally and **Alt+N** to create a file.
 - Click the book icon to open the local **MOWGLI reference**. Replace placeholders such as `arg1` and `arg2` with your own arguments.
 - Open **Settings** to choose the theme, editor font size and word wrap. Drag the divider above the console to resize it.
+- Drag the right edge of the explorer to read long rule names. Your browser remembers the width. Double-click the divider to restore the default width. To use the keyboard, press **Tab** to focus the divider, then **←** or **→** to resize and **Enter** to reset.
 
 ## SSE lists
 
@@ -335,6 +336,21 @@ Each simulation starts with a fresh context for one event. You can start from th
 Local validation covers typed variables, VECTOR and MAP collections, operators, calls and overloads, dot notation, `IF/THEN/ELSE`, `FOR`, `LOOP`, `BREAK`, `CONTINUE`, `ROUTINE`, `CALL`, `END` and `EXIT`. The catalog combines 861 function signatures and 149 procedure signatures from the two Skyhigh references with generic operations from the language guide.
 
 The simulator implements a subset of the language. It handles URL hosts, paths and parameters, HTTP methods, headers and status codes, user identities and groups, string transformations, math and JSON functions, collections, control flow and basic block and allow decisions. Each run has a limit of 25,000 operations and a bounded call depth. The displayed time measures only the local interpreter.
+
+### Simulate the client computer and SCP data
+
+In **Simulator**, enter `poste.example.org` in **Client Hostname**, just below the client IP address. Paste a JSON object into **SCP Client Info** or click **Insert example** when the field is empty. The sample contains 18 keys with fictional values, including `"systemname": "desktop-demo"`. Double the backslashes in Windows paths inside JSON, for example `"c:\\program files\\app"`.
+
+```mowgli
+STRING host = MWG.HostName()
+STRING clientHostname = JSON.GetAsString(MWG.ClientSystemInfo, "systemname")
+DEBUG(host)
+DEBUG(clientHostname)
+```
+
+The console prints `poste.example.org` followed by `desktop-demo`. The two fields are independent. Both `MWG.HostName()` and JSON keys are case-sensitive. The simulator treats an empty SCP field as `{}` and returns an empty string for a missing or null key. If the JSON is invalid or its root is not an object, correct the input before running the simulation.
+
+The generator offers both fields and lets you choose the SCP key. Studio saves these values in the browser and in exported projects. Replace real device data with fictional values before sharing a project.
 
 ### Simulate Active Directory groups
 

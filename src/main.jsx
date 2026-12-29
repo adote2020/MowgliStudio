@@ -1,4 +1,5 @@
 import { currentLanguage, languages, setLanguage, tr } from './i18n.js'
+import { ExplorerPanel } from './ExplorerPanel.jsx'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { undo, redo } from '@codemirror/commands'
@@ -226,7 +227,7 @@ function Workspace({ existing, importedName, replace }) {
   const [tabs, setTabs] = useState(existing?.tabs || openDefault)
   const isRoot = file === ROOT_POLICY
   const rules = Object.keys(files).filter((name) => name !== ROOT_POLICY)
-  const [ctx, setCtx] = useState(existing?.ctx || defaults)
+  const [ctx, setCtx] = useState(() => ({ ...defaults, ...existing?.ctx }))
   const [groups, setGroups] = useState(existing?.rulesets ?? [])
   const [editingGroup, setEditingGroup] = useState(null)
   const [scope, setScope] = useState(null)
@@ -401,7 +402,13 @@ function Workspace({ existing, importedName, replace }) {
     setFiles((f) => ({ ...f, [file]: code }))
   }
   useEffect(() => {
-    document.querySelector('.tab.current')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    const activeTab = document.querySelector('.tab.current')
+    if (!activeTab) return
+    const reveal = () => activeTab.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    reveal()
+    const observer = new ResizeObserver(reveal)
+    observer.observe(activeTab.parentElement)
+    return () => observer.disconnect()
   }, [file])
   const close = () => {
     setTarget(null)
@@ -1017,7 +1024,7 @@ function Workspace({ existing, importedName, replace }) {
           </div>
         )}
         {!focus && left && (
-          <aside className="explorer">
+          <ExplorerPanel simulatorOpen={right}>
             <div className="explorerHead">
               {tr('Explorateur')}
               <div className="spacer" />
@@ -1139,7 +1146,7 @@ function Workspace({ existing, importedName, replace }) {
               <BookOpen size={16} />
               {tr('Référence MOWGLI')}
             </button>
-          </aside>
+          </ExplorerPanel>
         )}
         <div className="center">
           <div className="tabbar">
@@ -1516,7 +1523,7 @@ function Workspace({ existing, importedName, replace }) {
                   ))}
               {dialog === 'À propos' && (
                 <>
-                  <b>Mowgli Studio · 0.16.0</b>
+                  <b>Mowgli Studio · 0.17.0</b>
                   <p>
                     {tr('IDE indépendant pour le langage de politique Skyhigh SSE. Les fichiers et les paramètres sont enregistrés dans ce navigateur. Utilisez Fichier → Exporter le projet pour les partager ou les sauvegarder.')}
                   </p>

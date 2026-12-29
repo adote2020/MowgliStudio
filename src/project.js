@@ -107,6 +107,10 @@ function restoreContext(sim) {
   const ctx = {}
   for (const k of Object.keys(defaults)) {
     if (k === 'urlCategory' && sim.urlCategories !== undefined) continue
+    if ((k === 'clientHostname' || k === 'scpClientInfo') && !Object.hasOwn(sim, k)) {
+      ctx[k] = defaults[k]
+      continue
+    }
     check(string(sim[k]), tr('Paramètre de simulation absent ou invalide · ') + k)
     ctx[k] = sim[k]
   }

@@ -16,11 +16,33 @@ export const defaults = {
   urlCategory: '',
   method: 'GET',
   ip: '192.168.1.25',
+  clientHostname: '',
+  scpClientInfo: '',
   user: 'jean@entreprise.fr',
   groups: 'Employés, IT',
   status: '200',
   headers: 'User-Agent: Mozilla/5.0\nAccept: text/html',
   responseHeaders: 'Content-Type: text/html',
+}
+export const clientInfoExample = {
+  systemname: 'desktop-demo',
+  av: 'true',
+  'av-scanstate': 'true',
+  'av-up-to-date': 'true',
+  exefullpath: 'c:\\program files (x86)\\microsoft\\edge\\application',
+  exemd5filehash: '0'.repeat(32),
+  exeproductname: 'microsoft edge',
+  exerelativepath: '%programfiles% (x86)\\microsoft\\edge\\application\\msedge.exe',
+  exesha256filehash: '0'.repeat(64),
+  exesigner: 'microsoft code signing pca 2024',
+  hostosname: 'microsoft windows [version 10.0.26200]',
+  localtime: '1798554592',
+  'mcp-id': '',
+  macaddress: '00-00-00-00-00-00',
+  policyname: 'demo policy',
+  processuptime: '7212',
+  timezone: '60',
+  userlanguage: 'français (france)',
 }
 export const examples = {
   'filtrage-web.mwg': `// Politique de filtrage web
@@ -77,6 +99,8 @@ export const fields = {
   'Méthode HTTP': 'MWG.CommandName',
   Utilisateur: 'MWG.Username',
   'Adresse IP': 'MWG.ClientIP.ToString',
+  'Client Hostname': 'MWG.HostName()',
+  'SCP Client Info': 'MWG.ClientSystemInfo',
   'En-tête': 'MWG.Request.Headers.Get',
 }
 export const operations = {
@@ -96,8 +120,10 @@ export const template = {
 }
 export function generate(rule) {
   const tests = rule.conditions.map((c) => {
-    const a = fields[c.field] + (c.field === 'En-tête' ? '(' + JSON.stringify(c.header) + ')' : ''),
-      b = JSON.stringify(c.value),
+    let a = fields[c.field]
+    if (c.field === 'En-tête') a += '(' + JSON.stringify(c.header) + ')'
+    if (c.field === 'SCP Client Info') a = 'JSON.GetAsString(' + a + ', ' + JSON.stringify(c.scpKey ?? 'systemname') + ')'
+    const b = JSON.stringify(c.value),
       op = operations[c.op]
     return ['==', '!='].includes(op)
       ? a + ' ' + op + ' ' + b

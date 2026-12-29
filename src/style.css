@@ -344,10 +344,37 @@ aside {
   flex: none;
 }
 .explorer {
-  width: clamp(228px, 17.5vw, 285px);
   border-right: 1px solid var(--border);
   position: relative;
   z-index: 5;
+}
+.explorerDivider {
+  position: absolute;
+  inset: 0 -5px 0 auto;
+  width: 9px;
+  cursor: col-resize;
+  touch-action: none;
+  user-select: none;
+}
+.explorerDivider::before {
+  content: '';
+  position: absolute;
+  inset: 0 3px;
+}
+.explorerDivider:is(:hover, :focus-visible, :active)::before {
+  background: var(--accent);
+}
+.explorerDivider:focus-visible {
+  outline: none;
+}
+@media (pointer: coarse) {
+  .explorerDivider {
+    width: 17px;
+    right: -9px;
+  }
+  .explorerDivider::before {
+    inset-inline: 7px;
+  }
 }
 .explorerHead,
 .sectionTitle {
@@ -879,6 +906,7 @@ kbd,
   display: inline;
 }
 .console {
+  container-type: inline-size;
   height: clamp(165px, 23vh, 275px);
   max-height: 65vh;
   flex: none;
@@ -909,6 +937,7 @@ kbd,
   border-bottom: 1px solid var(--border);
 }
 .consoleTabs button:not(.icon) {
+  flex: none;
   height: 100%;
   margin-right: 24px;
   color: var(--muted);
@@ -1082,6 +1111,23 @@ textarea {
   resize: vertical;
   padding: 10px;
   font-size: 12px;
+}
+.scpField {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 12px;
+}
+.scpField textarea {
+  font: 12px/1.5 Jet, monospace;
+  min-height: 58px;
+}
+.scpField textarea[aria-invalid='true'] {
+  border-color: var(--red);
+}
+#scpError {
+  font-size: 12px;
+  line-height: 1.4;
 }
 #userGroupsHint {
   margin-top: -8px;
@@ -1647,11 +1693,6 @@ kbd {
 .editor .cm-content {
   font-variant-ligatures: none;
 }
-@media (min-width: 1071px) and (max-width: 1399px) {
-  .explorer {
-    width: 223px;
-  }
-}
 .editor .cm-debugLine {
   background: rgb(244 183 76 / 12%);
   box-shadow: inset 3px 0 var(--gold);
@@ -1678,6 +1719,19 @@ kbd {
 .consoleTabs {
   overflow-x: auto;
   scrollbar-width: none;
+}
+@container (max-width: 510px) {
+  .consoleTabs {
+    padding: 0 5px;
+  }
+  .consoleTabs button:not(.icon) {
+    margin-right: 9px;
+    font-size: 11px;
+    gap: 4px;
+  }
+  .consoleTabs button:not(.icon) svg {
+    display: none;
+  }
 }
 .debugEmpty,
 .debugger {

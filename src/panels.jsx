@@ -10,6 +10,7 @@ import {
   Tag,
   UserRound,
   Network,
+  Monitor,
   ShieldCheck,
   ShieldX,
   ShieldQuestion,
@@ -26,7 +27,8 @@ import {
   Play,
 } from 'lucide-react'
 import { triggers, references, signatures, help } from './catalog.js'
-import { defaults, fields, operations, generate, template, httpMethods } from './samples.js'
+import { defaults, fields, operations, generate, template, httpMethods, clientInfoExample } from './samples.js'
+import { parseClientInfo } from './runtime.js'
 import { analyze } from './language.js'
 import { simulatedCategories, urlCategories, withCategories } from './urlCategories.js'
 import { CategoryPicker } from './CategoryPicker.jsx'
@@ -153,6 +155,7 @@ export function SimulationCategories({ ctx, lists, apply, close }) {
 }
 export function Simulator({ ctx, setCtx, result, go, close, run, chooseCategories }) {
   const categories = simulatedCategories(ctx)
+  const { error: scpError } = parseClientInfo(ctx.scpClientInfo)
   const set = (key) => (value) => setCtx({ ...ctx, [key]: value })
   const select = (key, opts) => <Select value={ctx[key]} options={opts} onChange={set(key)} />
   const input = (key, I) => (
@@ -204,6 +207,33 @@ export function Simulator({ ctx, setCtx, result, go, close, run, chooseCategorie
             {select('method', httpMethods)}
           </label>
           <label>{tr('Adresse IP client')}{input('ip', Network)}</label>
+          <label title="MWG.HostName() → STRING">Client Hostname{input('clientHostname', Monitor)}</label>
+          <div className="scpField">
+            <div className="row">
+              <label htmlFor="scpClientInfo" title="MWG.ClientSystemInfo → JSON">SCP Client Info</label>
+              <div className="spacer" />
+              {!ctx.scpClientInfo.trim() && (
+                <button
+                  type="button"
+                  className="textBtn"
+                  onClick={() => set('scpClientInfo')(JSON.stringify(clientInfoExample, null, 2))}
+                >
+                  {tr('Insérer un exemple')}
+                </button>
+              )}
+            </div>
+            <textarea
+              id="scpClientInfo"
+              rows={3}
+              spellCheck="false"
+              placeholder={'{\n  "systemname": "desktop-demo"\n}'}
+              aria-invalid={!!scpError}
+              aria-describedby={scpError ? 'scpError' : undefined}
+              value={ctx.scpClientInfo}
+              onChange={(e) => set('scpClientInfo')(e.target.value)}
+            />
+            {scpError && <small id="scpError" className="error" role="status">{scpError}</small>}
+          </div>
           <label>{tr('Utilisateur')}{input('user', UserRound)}</label>
           <label>
             {tr('Groupe Utilisateurs')}
@@ -338,6 +368,14 @@ export function Generator({ insert, create }) {
                 aria-label={tr('Nom de l’en-tête')}
                 value={c.header}
                 onChange={(e) => update({ header: e.target.value })}
+              />
+            )}
+            {c.field === 'SCP Client Info' && (
+              <input
+                aria-label={tr('Clé JSON')}
+                placeholder={tr('Clé JSON')}
+                value={c.scpKey ?? 'systemname'}
+                onChange={(e) => update({ scpKey: e.target.value })}
               />
             )}
             <input aria-label={tr('Valeur')} value={c.value} onChange={(e) => update({ value: e.target.value })} />

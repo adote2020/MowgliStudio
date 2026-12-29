@@ -50,6 +50,7 @@ Pour échanger uniquement une règle, utiliser **Fichier → Exporter le fichier
 - **Ctrl+F** recherche dans le fichier. **Ctrl+S** enregistre localement. **Alt+N** crée un fichier.
 - Le livre ouvre la référence locale. Les noms `arg1`, `arg2` insérés par la bibliothèque sont à remplacer par vos arguments.
 - Dans **Paramètres**, choisir le thème, la taille et le retour à la ligne. Le séparateur de la console est déplaçable.
+- Pour lire les noms de règles longs, faites glisser le bord droit de l’explorateur. Le navigateur mémorise la largeur choisie. Un double-clic sur le séparateur rétablit la largeur initiale. Au clavier, placez le focus sur le séparateur avec **Tab**, puis utilisez **←** ou **→** pour ajuster la largeur et **Entrée** pour la réinitialiser.
 
 ## Listes SSE
 
@@ -325,6 +326,21 @@ Chaque simulation utilise un contexte neuf pour un seul événement. Le fichier 
 La validation locale couvre notamment les variables typées, les collections VECTOR et MAP, les opérateurs, les appels et surcharges, la notation pointée, IF/THEN/ELSE, FOR, LOOP, BREAK, CONTINUE, ROUTINE, CALL, END et EXIT. Les 861 signatures de fonctions et 149 signatures de procédures extraites des deux références Skyhigh sont complétées par des opérations génériques du guide du langage.
 
 L’exécution est partielle. Elle couvre notamment l’hôte, le chemin, les paramètres, la méthode, les en-têtes, le statut HTTP, l’identité, les groupes, des transformations de chaînes, des fonctions mathématiques et JSON, les collections, le contrôle de flux et les décisions simples de blocage et d’autorisation. Le moteur limite chaque exécution à 25 000 opérations et borne la profondeur des appels. La durée affichée mesure uniquement l’interpréteur local.
+
+### Simuler le poste client et les données SCP
+
+Dans **Simulateur**, saisir `poste.example.org` dans **Client Hostname**, juste sous l’adresse IP client. Dans **SCP Client Info**, coller un objet JSON ou cliquer sur **Insérer un exemple** lorsque le champ est vide. L’exemple contient 18 clés fictives, dont `"systemname": "desktop-demo"`. Pour un chemin Windows, doubler les antislashs dans le JSON, par exemple `"c:\\program files\\app"`.
+
+```mowgli
+STRING host = MWG.HostName()
+STRING clientHostname = JSON.GetAsString(MWG.ClientSystemInfo, "systemname")
+DEBUG(host)
+DEBUG(clientHostname)
+```
+
+La console affiche successivement `poste.example.org` et `desktop-demo`. Les deux champs sont indépendants. Respecter la casse de `MWG.HostName()` et des clés JSON. Dans le simulateur, un champ SCP vide équivaut à `{}` et une clé absente ou nulle renvoie une chaîne vide. Si le JSON est invalide ou si sa racine n’est pas un objet, corriger la saisie avant de lancer la simulation.
+
+Le générateur propose les deux champs et permet de choisir la clé SCP. Studio enregistre ces données dans le navigateur et dans les projets exportés. Avant de partager un projet, remplacer les données réelles du poste par des valeurs fictives.
 
 ### Simuler les groupes Active Directory
 
