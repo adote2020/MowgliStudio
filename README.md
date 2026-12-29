@@ -1,18 +1,18 @@
 # Mowgli Studio
 
+**Français** · [English](README.en.md)
+
 Éditeur Web indépendant, en français et en anglais, pour le langage de politique MOWGLI de Skyhigh SSE. Aucun compte, serveur ou appel au proxy n’est nécessaire.
 
 **[Ouvrir Mowgli Studio en ligne](https://adote2020.github.io/MowgliStudio/)**
 
 Le site enregistre les règles dans le navigateur de chaque utilisateur. Pour passer du fichier local au site ou changer de poste, utilisez **Fichier → Exporter le projet…** depuis l’ancienne version, puis **Fichier → Importer un projet…** dans la nouvelle. Les projets ne se synchronisent pas automatiquement.
 
-## Choisir la langue / Choose your language
+## Choisir la langue de l’IDE
 
 Dans **Affichage → Paramètres → Langue**, choisissez **Français** ou **English**. La roue dentée de la barre latérale ouvre aussi les paramètres. Le changement est immédiat. Le français est la langue par défaut. Le navigateur mémorise votre choix séparément du projet, y compris lors d’un import.
 
 Le code, les noms de fichiers, les valeurs des listes et les libellés des catalogues Skyhigh restent inchangés. Les traces déjà produites gardent la langue de leur exécution. Relancez la simulation pour obtenir de nouvelles traces dans la langue choisie.
-
-Open **Affichage → Paramètres → Langue** or click the gear icon and select **English**. To switch back, choose **View → Settings → Language → Français**. The language changes immediately and is saved in this browser independently of your projects. Code, file names, list values and Skyhigh catalog entries stay unchanged. Run the simulation again to see new traces in the selected language.
 
 ## Ouvrir et tester
 
@@ -33,7 +33,7 @@ L’espace de travail est enregistré dans le stockage local du navigateur. Un c
 3. **L’import remplace le projet local en entier.** Pour conserver le projet actuel, cliquer sur **Exporter le projet actuel avant de continuer**. Choisir ensuite **Remplacer le projet**, ou **Annuler** pour ne rien changer.
 4. Le projet restauré est enregistré dans le navigateur. Cliquer sur **Simuler** pour lancer le code. L’import ne lance aucune routine.
 
-La sauvegarde comprend tous les fichiers de règles, même fermés ou inachevés, la Root Policy, les listes SSE avec leurs types et valeurs (y compris les paires clé/valeur des MAP), les objets de configuration, le contexte de simulation complet et les valeurs de test JSON. Les onglets ouverts, le fichier actif, le thème, la taille et le retour à la ligne sont aussi restaurés. Les traces de simulation et l’historique d’annulation restent propres à la session.
+La sauvegarde comprend tous les fichiers de règles, même fermés ou inachevés, la Root Policy, les Rulesets et leur ordre d’exécution, les listes SSE avec leurs types et valeurs (y compris les paires clé/valeur des MAP), les objets de configuration, le contexte de simulation complet et les valeurs de test JSON. Les onglets ouverts, le fichier actif, le thème, la taille et le retour à la ligne sont aussi restaurés. Les traces de simulation et l’historique d’annulation restent propres à la session.
 
 **Le fichier est en clair.** Avant partage, contrôler le code, les listes, les en-têtes HTTP, les identifiants et les données de test. L’application et les données sont séparées. Pour un destinataire qui n’a pas encore Studio, fournir également `dist/index.html`.
 
@@ -285,7 +285,7 @@ Les autres groupes qui utilisent le même fichier conservent leur référence lo
 
 Après un déplacement, vérifiez que les règles qui déclarent des variables précèdent toujours celles qui les utilisent. Relancez la simulation pour tester le nouvel ordre. Les flèches de **Modifier le Ruleset…** restent disponibles.
 
-Studio modifie les `INCLUDE` concernés et enregistre le projet. Le bouton **Annuler** apparaît pendant sept secondes. Les cycles et les doublons sont refusés. Pour préserver la logique des conditions et des boucles, modifiez à la main les inclusions situées dans ces blocs. Dans un même fichier, l’ordre des routines racines suit leurs déclarations.
+Studio modifie les `INCLUDE` concernés et enregistre le projet. Le bouton **Annuler le déplacement** apparaît pendant sept secondes. Les cycles et les doublons sont refusés. Pour préserver la logique des conditions et des boucles, modifiez à la main les inclusions situées dans ces blocs. Dans un même fichier, l’ordre des routines racines suit leurs déclarations.
 
 Cliquez sur **▶ Simuler les règles autonomes** à droite de **Standalone Rule** pour parcourir uniquement les racines de cette section dans l’ordre affiché. Les références explicites par `CALL` et `INCLUDE` restent disponibles. La Root Policy est initialisée une seule fois. Une décision terminale interrompt le parcours. Hors Ruleset, le bouton **Simuler** de la barre d’outils reste limité au fichier actif et à ses appels et inclusions.
 

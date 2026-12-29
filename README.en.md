@@ -1,0 +1,427 @@
+# Mowgli Studio
+
+[Français](README.md) · **English**
+
+Mowgli Studio is an independent, browser-based IDE for writing, validating and simulating Skyhigh SSE policies in MOWGLI. It runs in English or French without an account, a server or a connection to a proxy.
+
+**[Open Mowgli Studio online](https://adote2020.github.io/MowgliStudio/)**
+
+Your browser stores your rules locally. To move from the standalone HTML file to the website or switch computers, choose **File → Export project…** in your current workspace, then **File → Import project…** in the new one. Projects do not sync automatically.
+
+## Choose the IDE language
+
+The IDE opens in French by default. Choose **Affichage → Paramètres → Langue → English**. You can also click the gear icon in the sidebar. To switch back, choose **View → Settings → Language → Français**.
+
+The interface changes immediately. Your browser remembers the language independently of your projects, even when you import one. Code, file names, list values and Skyhigh catalog entries stay unchanged. Existing traces keep the language used during the run. Run the simulation again for traces in your new language.
+
+## Open the IDE and try the examples
+
+To work offline, [download the project ZIP](https://github.com/adote2020/MowgliStudio/archive/refs/heads/main.zip), extract it and open [dist/index.html](dist/index.html) in Chrome or Edge. This file contains the application, fonts and signature reference. To run Studio on another computer, you only need this HTML file.
+
+1. Open **filtrage-web.mwg**. With the default simulator settings, the trusted domain branch calls `MWG.Allow`.
+2. In **Simulator**, set **Target URL** to `https://example.org/doc`, then click **Simulate** or press **Ctrl+Enter**. This time the rule calls `MWG.Block`. Click a console entry to jump to the statement. **Variables** shows the last observed values.
+3. Try `https://example.net/`. The rule makes no decision. The simulator never sends network requests to the URLs you enter.
+4. Open **telechargements.mwg**, set **Trigger** to **Web.Response** and try `https://example.net/outils.exe`.
+5. Click **Generate** to build a rule from conditions and an action. Review the preview, then create a file or append the routine to the active file. The generator runs offline and produces the same code for the same inputs.
+
+Changing browser profiles, switching web addresses or moving the HTML file can make your saved workspace inaccessible. **Export the entire project before moving it.**
+
+## Back up and share a project
+
+1. Choose **File → Export project…**, review the contents, enter a file name and click **Export**. Your browser downloads one `.mowgli.json` file in version 1 of the project format, encoded as UTF-8 JSON.
+2. On the other computer, open the latest Mowgli Studio. Choose **File → Import project…**, select the file and review the summary. Expand **View files, rulesets and lists** to check their names.
+3. **Importing replaces the entire local project.** To keep a backup, click **Export current project before continuing**. Then choose **Replace project** or click **Cancel** to keep your current workspace.
+4. Studio saves the restored project in the browser. Importing does not run any routines. Click **Simulate** when you are ready.
+
+The backup includes all rule files, including closed files and unfinished drafts, Root Policy, rulesets and their execution order, typed SSE lists and their values, MAP key-value pairs, configuration objects, the full simulation context and JSON test values. It also restores open tabs, the active file, theme, editor font size and word wrap. Simulation traces and undo history belong to the current session.
+
+**The project file is plain text.** Review code, lists, HTTP headers, identifiers, credentials and test data before sharing. The application and project data are separate. If the recipient needs an offline copy of Studio, include `dist/index.html`.
+
+Studio checks the format, version, identifiers and types before replacing the project. If the file cannot be read, is incompatible or cannot be saved, your current project stays intact. The editor keeps MOWGLI syntax errors visible so you can resume work on unfinished drafts.
+
+**Try a sample project.** Back up your work, then import [filtrage-demo.mowgli.json](exemples/filtrage-demo.mowgli.json). The active file calls a routine in a closed tab. The simulation allows `General News` and blocks `Games`. The project includes a Category list, a MAP, a local GTI configuration and Root Policy declarations.
+
+To share just one rule, use **File → Export file** and **File → Import file…**. Importing a single `.mwg` file adds an independent copy to the existing project.
+
+## Edit code
+
+- Press **Ctrl+Space** for symbol and member suggestions. Try it after `MWG.Url.` or `MWG.Request.Headers.`. Press **Tab** to accept a suggestion. Hover over a call to see its signatures.
+- Press **F8** to validate the active file. Each diagnostic shows a line and column. Click it to jump to the issue.
+- Press **Ctrl+F** to search the file, **Ctrl+S** to save locally and **Alt+N** to create a file.
+- Click the book icon to open the local **MOWGLI reference**. Replace placeholders such as `arg1` and `arg2` with your own arguments.
+- Open **Settings** to choose the theme, editor font size and word wrap. Drag the divider above the console to resize it.
+
+## SSE lists
+
+Click **+** next to **SSE lists** in the explorer. The sidebar button and **View → SSE lists** open the same manager. Enter a name, choose a type and fill in the values.
+
+- For **Category** and **MediaType**, check entries in the catalog.
+- For **MAP**, add key-value pairs. Each key must be unique and nonempty.
+- For other types, enter one value per line.
+
+Click **Save**. Each list ID starts with `list_`. Studio keeps only the letters A–Z and a–z, digits and underscores from the name, preserving case. It removes spaces and special characters. For example, `Allow User : Facebook_Application Domains` becomes `list_AllowUserFacebook_ApplicationDomains`. IDs must be unique across all list types.
+
+When you open or import an older project, legacy IDs remain available as aliases in rules and `ByID` calls. If IDs conflict, Studio keeps the original IDs to distinguish the lists. Renaming or deleting a list leaves existing code unchanged.
+
+After saving, click an example in **Insert into code** or press **Ctrl+Space** in the editor. To try direct access, an existence check and a lookup by name, create a STRING list named `Allowed sites` with `www.skyhighsecurity.com` as its first entry.
+
+```mowgli
+ROUTINE ListExample ON (Web.Request) {
+    VECTOR<STRING> sites = list_Allowedsites
+    IF MWG.StringListByNameExists("Allowed sites") THEN {
+        VECTOR<STRING> copy = MWG.StringListByName("Allowed sites")
+        DEBUG(Contains(copy, MWG.Url.Host))
+    }
+}
+```
+
+Lookups by name require the exact name. An existence check returns `FALSE` if the list is missing or has a different type. A read with the wrong type produces a diagnostic for a literal name or a simulation error for a computed name. Local lists take precedence over JSON test values. For a MAP, use `MAP<STRING,STRING> roles = MWG.GetMapByName("Proxy roles")`, then `Get(roles, "IT")` or `HasKey(roles, "IT")`.
+
+| List type | MOWGLI type | Lookup by name |
+|---|---|---|
+| STRING | `VECTOR<STRING>` | `MWG.StringListByName` |
+| NUMBER | `VECTOR<NUMBER>` | `MWG.NumberListByName` |
+| IP | `VECTOR<Net.IP>` | `MWG.IPListByName` |
+| IPRANGE | `VECTOR<Net.IPRange>` | `MWG.IPRangeListByName` |
+| MAP | `MAP<STRING,STRING>` | `MWG.GetMapByName` |
+| REGEX | `RegExJSi.List` | `MWG.RegexListByName` |
+| SMARTMATCH | `MWG.SmartMatchList` | `MWG.SmartMatchListByName` (Studio) |
+| Category | `VECTOR<MWG.UrlCategory>` | `MWG.WebUrlCategoryListByName` |
+| MediaType | `VECTOR<MediaType>` | `MWG.MediaTypeListByName` |
+| CA | `MWG.CertificateAuthorityList` | `MWG.CAListByName` |
+| HostAndCertificate | `VECTOR<MWG.HostAndCertificate>` | `MWG.HostAndCertificateListByName` |
+
+Append `Exists` to a lookup function name to check for a list. `MWG.GetMapByNameExists`, `MWG.SmartMatchListByName` and `MWG.SmartMatchListByNameExists` are local Studio extensions. Direct ID access works for every list type. The documented `ByID` functions are also available for STRING, IP, IPRANGE and REGEX.
+
+The simulator supports IPv4 and IPv6 addresses, CIDR notation and start-to-end ranges. It uses RE2JS to match REGEX patterns against the entire string and approximates SMARTMATCH with the `*` wildcard. Certificates, categories and media types are text values for testing. Studio does not verify certificates or query GTI. Lists are shared across project files and saved in the browser. They do not sync with your tenant and are excluded from single-file code exports.
+
+### Select URL categories
+
+**Category** uses the offline Skyhigh SSE catalog bundled with Studio, with **105 categories in 13 groups**. Click a group name to expand it or check its box to select the entire group. A dash indicates a partial selection.
+
+Search filters groups and categories. **All results** applies only to visible matches. **Selected** shows your choices across all groups, even with a filter active. Click an entry to remove it, then click **Save**. MOWGLI receives only the category labels.
+
+CSV imports require one exact catalog label per line. Studio flags duplicates and unknown categories before making changes. Older projects retain entries marked **Outside the catalog** until you remove them. Use a full project export to transfer those legacy entries.
+
+### Select media types
+
+**MediaType** uses an offline catalog with **824 entries in 10 groups**. Check a whole group or click its name to select individual MIME types. Search by group or MIME label. **All results** selects only matching entries. Review all your choices under **Selected** and remove any unwanted entries before saving.
+
+The 824 checkboxes represent 775 distinct labels. For example, you can select `video/webm` independently in **Audio**, **Streaming media** and **Video**. Each checked box adds one value to the MOWGLI vector, without the group name. You can access a list named `Files` by its ID, `list_Files`, or by name.
+
+```mowgli
+VECTOR<MediaType> types = MWG.MediaTypeListByName("Files")
+IF Contains(types, MediaType.FromHeader()) THEN MWG.Block("Blocked media type")
+```
+
+CSV files require one exact MIME label per line. A label can occur up to the number of times it appears in the catalog. CSV files omit group names, so Studio assigns repeated labels in catalog order. Export the entire project to preserve the exact group selections. Legacy values marked **Outside the catalog** remain available until you remove them.
+
+### Import and export CSV files
+
+Each CSV file holds one list. See [Domaines.csv](exemples/Domaines.csv) for a single column and [Services.csv](exemples/Services.csv) for a MAP.
+
+1. Open the target list in **SSE lists** or choose **New list**. Click **Import CSV** and select a UTF-8 file.
+2. Check the preview, delimiter and **First row contains headers** setting. For an unnamed new list, Studio suggests the file name. Choose the list type. A header such as `Clé;Valeur` or `Key,Value` identifies a MAP.
+3. For an existing list, choose **Append rows** or **Replace content**. A missing or duplicate MAP key stops the import and identifies the affected line. Blank lines are ignored.
+4. Click **Apply to draft**, review the result and click **Save**. Until you save, **Cancel** restores the original content.
+
+**Export CSV** downloads the displayed values, including valid draft changes, as `<list_ID>.csv`. The file uses UTF-8 with a byte order mark (BOM) and a semicolon delimiter. The exported headers are in French in both interface languages. Simple lists have one `Valeur` column. MAPs have two columns, `Clé` and `Valeur`. The list name and MOWGLI type are not columns.
+
+Imports accept semicolons, commas or tabs, with or without a header. Wrap fields containing a delimiter or a quotation mark in double quotes. Escape a quotation mark inside a cell as `""`. A MAP value may be empty or span multiple lines. Simple lists require one entry per line.
+
+## Configure Skyhigh engines
+
+Open **Configuration** in the explorer or choose **View → Configuration**. Studio includes 32 typed templates and 14 objects based on resource names in the Skyhigh [function reference](https://success.skyhighsecurity.com/docs/clone-function-references-v2) and [procedure reference](https://success.skyhighsecurity.com/docs/procedures-reference). These examples do not describe the contents of your tenant. The templates use local aliases for catalog types. For example, Studio provides an object named `MWG.InternalSetting` for the generic type of the same name.
+
+1. Choose **New object**, enter an identifier such as `MWG.MyGTI`, select `MWG.UrlCategorizationSetting` and click **Save**. Studio adds the `MWG.` prefix if needed and replaces spaces with underscores.
+2. Click **Object** or **Call** to insert code at the cursor. **Compatible signatures** lists calls that accept the selected type as their first argument. Replace additional placeholders such as `arg2` and `arg3` with your values.
+3. Use the object directly in rules and Root Policy. Configuration objects are read-only in MOWGLI. Studio checks their types during validation. Renaming or deleting an object leaves existing files unchanged. **Restore missing templates** restores only missing templates.
+
+```mowgli
+VECTOR<MWG.UrlCategory> allowed = MWG.WebUrlCategoryListByName("Category Whitelist")
+VECTOR<MWG.UrlCategory> current = MWG.UrlCategories(MWG.MyGTI)
+IF Overlaps(allowed, current) THEN MWG.Allow("Allowed category")
+```
+
+The [importable example](exemples/categories-configuration.mwg) uses the built-in generic template. Create a **Category** list named `Category Whitelist` containing `General News`. In **Simulated URL categories**, select `Games` and `General News`. One shared category is enough for `Overlaps` to return `TRUE`.
+
+You can also initialize a typed object by putting its resource name in brackets, as in `MWG.UrlCategorizationSetting gti = ["DefaultCategorization"]`.
+
+### Compatibility with older projects
+
+The simulator preserves JSON test values saved in older projects. A predefined result for a categorization engine takes precedence over the categories selected for that engine. The console reports which test values were used and flags invalid legacy JSON drafts that Studio ignored. **Reset context** restores all simulation settings to their defaults.
+
+The trace records supported activation calls such as `MWG.EnableContentInspection(MWG.EnableContentInspectionSetting)`. Studio does not decrypt traffic, run antivirus or DLP scans, or query GTI. An analysis with no available test result remains undetermined. In the simulator, `MWG.LAST_USED_config` refers to the most recent configuration object used during the current run.
+
+Your browser stores configuration declarations. Exported code contains only references to them. Check that the objects exist in SSE under the expected names before deployment. Keep secrets and private keys out of Studio.
+
+## Debugging and console output
+
+After clicking **Simulate**, click a condition in the console or open **Debug**. The editor highlights the relevant line. Use the arrows or slider to review recorded states without repeating calls.
+
+A false condition takes the `ELSE` branch if one exists. **Not evaluated** means an earlier operand had already determined the result of an `AND` or `OR` expression. If a runtime error occurs, the last step preserves the variables available when execution stopped.
+
+The local `DEBUG(value)` procedure accepts a variable or expression. It prints the result using the simulator’s `ToString` conversion and returns no value. An empty string appears as `""`. This example prints the host followed by a Boolean.
+
+```mowgli
+ROUTINE Diagnostic ON (Web.Request) {
+    STRING host = MWG.Url.Host
+    DEBUG(host)
+    DEBUG(host == "example.org")
+}
+```
+
+**Remove `DEBUG` before deployment.** Studio leaves this local extension in exported code. Debug output can contain sensitive information. Use fictitious test data.
+
+The debugger replays a completed simulation. Studio limits long traces to 1,000 steps or 40,000 values and preserves the final state. The console reports omitted messages after 500 entries. The inspector shortens values longer than 2,000 characters.
+
+## Root Policy
+
+Open **Root Policy** at the top of the explorer or from **View**. This optional tab holds declarations shared by all files. Studio saves them automatically in the browser project, even if you close the tab. Choose **File → Export file** to save them separately as `Root Policy.mwg`.
+
+To try sharing variables across two files, copy [declarations.mwg](exemples/root-policy/declarations.mwg) into **Root Policy**. Keep the variable names as shown so they match the sample files.
+
+```mowgli
+NUMBER compteur = 0
+VECTOR<STRING> sites
+```
+
+Use **File → Import file…** to import [audit.mwg](exemples/root-policy/audit.mwg), then [test.mwg](exemples/root-policy/test.mwg). Simulate **test.mwg**. Each call to `Audit` increments `compteur` and appends the domain to `sites`. After two calls, the console shows `2` and a vector containing the same domain twice. Run the simulation again to verify that the counter starts at zero.
+
+- Studio evaluates declarations in order, once per simulation, before the active file runs. They can use the HTTP context, SSE lists and previously declared variables. Click **Simulate** in the Root Policy tab to check initialization alone.
+- Rules can read and write a global variable by name. Redeclaring it or assigning a value of an incompatible type produces an error. Put actions, conditions and routines in rule files.
+- To start from an existing list, choose **Insert a list** and then **Declaration**. For example, `VECTOR<STRING> sites = list_DomaineBlacklist` initializes a copy of the list. A routine can then run `sites = Add(sites, MWG.Url.Host)`. For a MAP, use `MAP<STRING,STRING> roles = MWG.GetMapByName("Proxy roles")` followed by `roles = Set(roles, "IT", "allowed")`. Changes during simulation leave the saved SSE lists intact.
+- Autocomplete identifies Root Policy variables. **Variables** and **Debug** mark them as **Global**. Click an initialization error to open the corresponding line in Root Policy.
+
+## Routine attributes
+
+Place optional attributes between the trigger list and the opening brace. Inside the square brackets, press **Ctrl+Space** to see available names.
+
+```mowgli
+ROUTINE verif_category ON (Web.Request, Web.Response, EmbeddedObject) [enabled="true", displayName="verif category", prerun="false"] {
+    DEBUG("hello")
+}
+```
+
+Both `enabled` and `prerun` accept `"true"` or `"false"`. Hover over the routine in **Outline** to see its `displayName`. Use `CALL "verif_category"` to call it. The simulator applies `enabled` and keeps `prerun` as metadata.
+
+### Enable a rule and choose its triggers
+
+The checkbox next to a rule in the explorer sets `enabled="true"` or `enabled="false"` in the routine header. Routines are enabled by default. Studio skips disabled routines, even when reached through `CALL` or `INCLUDE`. Their children do not run through that parent.
+
+Right-click the rule name to select **Web.Request**, **Web.Response** and **EmbeddedObject** individually. The header updates immediately. **ON ANY** restores all triggers, including `Error`. An empty trigger list, `ON ()`, reserves the routine for explicit calls. Editing the header in the code also updates the checkboxes.
+
+For a file without a header, the first criteria change wraps the existing code in a routine. If a single explorer row represents multiple routines, the checkbox applies to all of them. Use the context menu to choose which routine’s triggers to edit.
+
+### Create and simulate a ruleset
+
+1. Click **+** next to **Rulesets** in the explorer. Name the group, set **Enabled** and choose the triggers.
+2. To create an empty group, click **Create a ruleset** without selecting a file. You can also select existing rules under **Project rules** and use the arrows to set their **Execution order**.
+3. Inside an empty group, click **Create a rule…** to add its first rule. Use the pencil icon to add or remove existing rules, including the last one.
+4. Click the group’s **▶** button to run it. This button is disabled for an empty group. Opening a member also lets you use **Simulate ruleset** or **Ctrl+Enter**.
+
+**Standalone Rule** shows top-level rules that belong to no ruleset. When a rule joins a group, it appears there with its children. Several groups can reference the same file. Removing the rule from its last group or deleting that group returns it to **Standalone Rule** without deleting its code.
+
+The simulator checks the group criteria first, then each rule’s criteria. It initializes Root Policy once and shares the transaction across members. Rules run from top to bottom. Each rule finishes its children before the next rule begins. A terminal decision, a stop instruction that ends the trigger or an error stops the run. If a member becomes a child, it stops running separately at the top level. The group retains its position in case it becomes a top-level rule again.
+
+Studio saves ruleset names, criteria and execution order in the browser and in full project exports. A single `.mwg` export keeps its routine’s criteria.
+
+### Reuse variables in later rules
+
+Open files from the same ruleset so the editor can use their execution order. A declaration at the top level of a rule file or directly in its routine body is visible to later rules, including children run through `INCLUDE`. You can update the value without redeclaring it. Autocomplete and hover information show the source file. **Variables** and **Debug** distinguish **Ruleset** variables from **Global** variables declared in **Root Policy**.
+
+For example, declare `VECTOR<STRING> blacklist = "example.org"` in **Root Policy**. Add the following two rules to the same ruleset in this order.
+
+```mowgli
+// Init.mwg
+ROUTINE Init ON ANY {
+    MWG.URL currentURL = MWG.Url()
+}
+```
+
+```mowgli
+// Filtering_By_domain.mwg
+ROUTINE Filtering_By_domain ON ANY {
+    IF ContainsCaseInsensitive(blacklist, MWG.Host(currentURL)) THEN {
+        MWG.Block("Site blocked")
+    } ELSE {
+        MWG.Allow("Site allowed")
+    }
+}
+```
+
+With `https://example.org/` as the target URL, the second rule blocks the request. If the first rule is skipped or stops before the declaration, reading `currentURL` reports an uninitialized variable. Declarations inside a conditional block or loop stay local. Each simulation starts fresh.
+
+**Standalone Rule** does not inherit declarations from other rules in a ruleset. To share a variable across all rulesets and individual tests, declare it in **Root Policy**.
+
+### Create a rule directly in a ruleset
+
+1. Right-click the **ruleset name** in the explorer and choose **Create a rule…**.
+2. Enter a name such as `Video control`. The preview shows `Video_control.mwg` and its routine. The rule starts enabled and inherits the group’s triggers. You can adjust **Enabled**, **Web.Request**, **Web.Response** and **EmbeddedObject** before saving.
+3. Click **Create rule**. Studio opens the file and adds it to the end of the ruleset. Drag it in the explorer to change its execution order.
+
+The new rule is a top-level member. Creating it leaves other routines’ `INCLUDE` statements unchanged. To create a child instead, right-click a rule name and select **Create a child rule…**.
+
+## Call a routine in the project
+
+Import [appel-telechargements.mwg](exemples/appel-telechargements.mwg) or paste the following snippet into a new file in a project that contains `telechargements.mwg`.
+
+```mowgli
+CALL "Telechargements"
+MWG.Allow("Site allowed")
+```
+
+Set the trigger to **Web.Request**. Try `https://example.org/setup.exe`, then `https://example.org/document.pdf`. The first run stops inside the called routine with the message `Extension interdite` (“Blocked extension”) from the sample code. In the second run, the console shows `Return from Telechargements` and the next line allows the site. Click a step to open the corresponding file in the debugger.
+
+- After `CALL "`, autocomplete suggests the exact names of routines declared at the top level of project files, even in closed tabs. The file name can differ from the routine name. A STRING variable can also supply the name at runtime.
+- Studio first looks for a declaration in the current file. If several other files define the same name, the call is ambiguous. A missing target produces a warning and stops the simulation if execution reaches the call.
+- An explicit call ignores the target routine’s `ON` filter. Other top-level statements in the target file do not run. Files share the request, response, SSE lists and **Root Policy** variables. The caller’s local variables remain in its own scope.
+- Reaching the end of the block or executing `END` returns control to the caller. `EXIT` and `MWG.Exit("Reason")` stop the trigger. `MWG.Block("Reason")` and `MWG.Allow("Reason")` end the entire simulation. Studio also accepts `MWG.Exit()` locally. Use the form with a reason for SSE.
+
+## Organize child rules with INCLUDE
+
+### Move a rule
+
+Drag a rule by its name in the explorer. Its children move with it. You can move rules within a group, between two rulesets, or between a ruleset and **Standalone Rule**.
+
+| Drop target | Result |
+| --- | --- |
+| Ruleset name | Appends the rule to the group, even if the group is empty or collapsed. |
+| **Standalone Rule** | Appends the rule to the standalone list. |
+| Top or bottom edge of another rule | Places the rule before or after the target at the same level. A line marks its new position in the execution order. |
+| Center of another rule | Shows **+ Child** and adds the moved rule as the target’s last `INCLUDE`. |
+
+When moving a file between rulesets, other groups that use it keep their references. If making a rule standalone or turning it into a child requires removing it from several groups, Studio lists the other affected groups and asks for confirmation. Editing a shared parent’s `INCLUDE` statements changes its code in every group that uses it.
+
+After a move, check that rules declaring variables still come before the rules that use them. Run the simulation again to test the new order. You can also use the arrows in **Edit ruleset**.
+
+Studio updates the affected `INCLUDE` statements and saves the project. **Undo move** is available for seven seconds. Studio rejects cycles and duplicates. To preserve the logic of conditions and loops, edit any inclusions inside those blocks by hand. Within a single file, top-level routines run in declaration order.
+
+Click **▶ Simulate standalone rules** next to **Standalone Rule** to run the top-level rules in that section in the order shown. Explicit `CALL` and `INCLUDE` references still work. Root Policy initializes once. A terminal decision stops the run. Outside a ruleset, the toolbar’s **Simulate** button runs only the active file and the routines it calls or includes.
+
+### Create a child rule
+
+In **Standalone Rule** or a ruleset, right-click the parent and choose **Create a child rule…**. If the file contains multiple routines, select the one to update. Enter the child’s name, check the preview and click **Create rule**.
+
+Studio creates a `.mwg` file with an `ON ANY` routine, inserts `INCLUDE` just before the parent’s closing brace and opens the child in the editor. For a snippet with no routine, Studio appends the command to the file. If the parent already includes that child, the existing statement stays where it is. An earlier `END` still takes effect.
+
+For example, enter `AI filter`. Studio creates `AI_filter.mwg`, keeps the label in `displayName` and inserts `INCLUDE "AI_filter"`. Studio flags file or routine names that are already in use before creating the child.
+
+In `Redirections.mwg`, include two child rules in the order you want them to run.
+
+```mowgli
+ROUTINE Redirections ON (Web.Request) {
+    IF MWG.Host(MWG.Url()) == "example.org" THEN {
+        END (1)
+    }
+    INCLUDE "AI"
+    INCLUDE "Translator"
+}
+```
+
+Declare the `AI` and `Translator` routines in the project. After `INCLUDE "`, autocomplete suggests available rules. Studio looks for a technical name first. It also accepts a unique `displayName`, or a file name with or without the `.mwg` extension if that file contains at most one routine. A file with no routine declaration runs as an `ANY` rule.
+
+- Expand the parent in **Standalone Rule** or a ruleset to open its children. The tree reflects the code, including branches that did not run. An arrow marks shared references. Studio flags missing children and reports errors for ambiguous references and cycles.
+- `CALL` runs immediately. The simulator queues `INCLUDE` statements as it reaches them in executed branches. When the parent finishes normally, children run in order, subject to their own `ON` triggers. Each child finishes its descendants before the next child starts. **Root Policy** globals remain shared.
+- `END (1)` ends the current routine and skips its remaining children. Inside a child, it returns control to the parent, which can proceed to the next child. A terminal decision, `EXIT` or an error stops the simulation. The console and debugger show the file and line for each step.
+- The project acts as the local catalog. Studio does not reproduce tenant-specific SSE loading constraints. Choose **Export project…** to transfer the complete hierarchy.
+
+**Try the sample hierarchy.** Back up your work and import [regles-enfants.mowgli.json](exemples/regles-enfants.mowgli.json). Simulate `Redirections.mwg` with `https://example.net/`. You should see `Redirections`, `AI` and `Translator` run, with the counter reaching `2`. With `https://example.org/`, only the stop message appears in the `DEBUG` output.
+
+## What the simulator covers
+
+Each simulation starts with a fresh context for one event. You can start from the active file or run a set of top-level rules. Use snippets without a routine to test expressions or sequences of statements.
+
+Local validation covers typed variables, VECTOR and MAP collections, operators, calls and overloads, dot notation, `IF/THEN/ELSE`, `FOR`, `LOOP`, `BREAK`, `CONTINUE`, `ROUTINE`, `CALL`, `END` and `EXIT`. The catalog combines 861 function signatures and 149 procedure signatures from the two Skyhigh references with generic operations from the language guide.
+
+The simulator implements a subset of the language. It handles URL hosts, paths and parameters, HTTP methods, headers and status codes, user identities and groups, string transformations, math and JSON functions, collections, control flow and basic block and allow decisions. Each run has a limit of 25,000 operations and a bounded call depth. The displayed time measures only the local interpreter.
+
+### Simulate Active Directory groups
+
+In **Simulator → User groups**, enter the user’s AD groups on separate lines or separate them with commas. Give each distinguished name starting with `CN=` its own line, for example `CN=Support,OU=Groups,DC=example,DC=org`. An empty field produces an empty vector. Studio saves the input with the project and does not connect to a directory.
+
+Enter `Employees, IT` and run the following code.
+
+```mowgli
+VECTOR<STRING> groups = MWG.UserGroups()
+DEBUG(groups)
+MWG.SetUserGroups(Add(groups, "Web Access"))
+DEBUG(MWG.UserGroups())
+```
+
+The console first shows `["Employees","IT"]`, then `["Employees","IT","Web Access"]`. `MWG.SetUserGroups` **replaces the entire vector**. Here, `Add` keeps the existing groups. Routines called with `CALL`, children included with `INCLUDE` and later rules in the ruleset share the updated value. Each new simulation starts with the groups entered in the panel.
+
+### Test multiple categories for a URL
+
+Open **Simulator → Simulated URL categories**, select categories or groups from the same catalog used for SSE lists and click **Apply**. The selections belong to the simulation context and are included in project exports. Older projects with one category still work. **Add a test label** lets you keep test scenarios that use labels outside the catalog.
+
+Select `Games` first, then `General News`, and run this code.
+
+```mowgli
+VECTOR<MWG.UrlCategory> active = MWG.UrlCategories(MWG.InternalSetting)
+DEBUG(active)
+DEBUG(MWG.Url().Category())
+```
+
+The first `DEBUG` call prints `["Games","General News"]` and the second prints `Games`. The vector preserves selection order and omits duplicates. The no-argument form `MWG.UrlCategories()` is a Studio shortcut. When a call specifies an engine, any JSON test values defined for that object take precedence.
+
+To simulate an uncategorized URL, apply an empty selection. The vector is then `[]`. After a context reset, categorization remains **Undetermined** until you provide a selection.
+
+### Test the first category
+
+The [Skyhigh function reference](https://success.skyhighsecurity.com/docs/clone-function-references-v2) uses `MWG.Url().Category()` in the `Contains` example and `currentUrl.Category()` in the `ToString` example. Studio recognizes this method on an `MWG.URL` object. It returns a single `MWG.UrlCategory`. Use `MWG.UrlCategories(...)` for a vector.
+
+1. Create a **Category** list named `Category Whitelist` with one entry, `General News`.
+2. Import [Category_Filtering.mwg](exemples/Category_Filtering.mwg). In **Simulated URL categories**, select only `General News` and click **Apply**.
+3. Simulate with `General News` to allow the request. Then select only `Online Shopping` and simulate again to test a category outside the list. The sample has no `ELSE` branch, so a false condition leaves the result at **No decision**.
+
+The simulator uses the first selected label for the target URL without querying GTI. The comparison is case-sensitive. If no category is selected, `MWG.Url().Category()` remains **Undetermined**. For tests without a saved list, the validator also accepts the Skyhigh example’s bracketed vector of multiple labels. A single label in brackets still refers to an external resource.
+
+### Test a domain list
+
+In **SSE lists**, create a **STRING** list named `Sites`. Enter `example.org` and `example.net` on separate lines. Test this rule with `https://example.org/`.
+
+```mowgli
+ROUTINE FilterList ON (Web.Request) {
+    VECTOR<STRING> sites = MWG.StringListByName("Sites")
+    IF Contains(sites, MWG.Url.Host) THEN {
+        MWG.Block("Site found in the test list")
+    }
+}
+```
+
+If the simulator reaches a required call that it cannot execute, it stops with an **Undetermined** result.
+
+### Limitations
+
+- Studio has no embedded Skyhigh engine. It does not deploy policies, query GTI, inspect TLS traffic, run antivirus or DLP scans, authenticate users, or download lists or settings from a tenant.
+- Studio only partially reproduces the Skyhigh policy structure, external inclusions, error handlers, routine scope and trigger sequencing. Proprietary regular expressions and some types and overloads are unavailable.
+- Conversions, default values, comparisons, URL handling, encodings and HTTP states are local approximations. The validator may miss an error or reject a proprietary construct. **No decision** means the simulator observed no terminal decision in the active file.
+- The examples are for testing. An explicit allow decision can prevent later triggers from running. **Verify every rule in a Skyhigh test environment before deployment.**
+
+## Development
+
+Studio was tested with Node.js 22.23.5. From the project directory, run `npm ci` to install dependencies. Use `npm run dev` for development, `npm test` to run the test suite and `npm run build` to regenerate the standalone HTML file. The catalog tests check the internal consistency of call resolution. They do not certify compatibility with Skyhigh.
+
+| Source | Purpose |
+| --- | --- |
+| `src/signatures.js` and `src/catalog.js` | Signatures, overloads, help and generic types |
+| `src/language.js` | Tokenization, parsing and type checking |
+| `src/runtime.js` | Interpreter and local test context |
+| `src/lists.js` and `src/ListManager.jsx` | Typed lists, lookup by name and entry management |
+| `src/MediaTypes.json` and `src/mediaCatalog.js` | Media type catalog and group selection |
+| `src/listCsv.js` and `src/CsvImport.jsx` | CSV parsing, validation, preview and export |
+| `src/project.js` and `src/ProjectTransfer.jsx` | Versioned project format, validation and transfer |
+| `src/Debugger.jsx` | Recorded states and condition inspection |
+| `src/editor.jsx` | CodeMirror integration, syntax highlighting and coding assistance |
+| `src/samples.js` | Examples and code generation |
+| `src/main.jsx` and `src/panels.jsx` | User interface and local storage |
+| `src/i18n.js` and `src/en.json` | Language preference and English translations of French UI labels |
+
+## Skyhigh references
+
+- [Mowgli Language SSE](https://success.skyhighsecurity.com/docs/mowgli-language-sse)
+- [Function reference](https://success.skyhighsecurity.com/docs/clone-function-references-v2)
+- [Procedure reference](https://success.skyhighsecurity.com/docs/procedures-reference)
+- [Skyhigh Policy Code Essentials](https://success.skyhighsecurity.com/docs/skyhigh-policy-code-essentials)
+- [Policy Code Triggers](https://success.skyhighsecurity.com/docs/policy-code-triggers-r2)
