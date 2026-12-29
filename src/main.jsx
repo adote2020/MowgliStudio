@@ -64,7 +64,8 @@ import {
 import { CodeEditor } from './editor.jsx'
 import { examples, defaults } from './samples.js'
 import { analyzeProject, analyzePolicy, analyzeStandalone, ROOT_POLICY } from './language.js'
-import { simulate } from './runtime.js'
+import { createSimulation } from './runtime.js'
+import { movePoints, restoreBreakpoints, togglePoint } from './breakpoints.js'
 import { Debugger } from './Debugger.jsx'
 import { ListManager } from './ListManager.jsx'
 import { ConfigurationManager } from './ConfigurationManager.jsx'
@@ -99,12 +100,15 @@ function read() {
 }
 const projectDialog = 'Transfert de projet'
 const clock = () => new Date().toLocaleTimeString(currentLanguage(), { hourCycle: 'h23' })
-function execute(p, ctx, files) {
-  const start = performance.now(),
-    r = simulate(p, ctx)
+function execute(p, ctx, files, points, single = false, previous) {
+  const runner = previous?.runner ?? createSimulation(p, ctx)
+  const start = performance.now()
+  const r = runner.resume(points, single)
+  const ms = Math.max(0.01, performance.now() - start) + (previous?.ms ?? 0)
   return {
     ...r,
-    ms: Math.max(0.01, performance.now() - start),
+    session: r.decision === 'paused' ? { runner, target: p, ms } : null,
+    ms,
     time: clock(),
     files,
     entry: p.ruleset ? 'Ruleset · ' + p.ruleset.name : p.rootPrograms ? standaloneTitle : p.file,
@@ -222,7 +226,19 @@ function Workspace({ existing, importedName, replace }) {
     setLocale(currentLanguage())
     if (!saved) toast(tr('Langue appliquée pour cette session seulement. Stockage local indisponible.'))
   }
-  const [files, setFiles] = useState(() => ({ [ROOT_POLICY]: '', ...(existing?.files || examples) }))
+  const [files, updateFiles] = useState(() => ({ [ROOT_POLICY]: '', ...(existing?.files || examples) }))
+  const [points, setPoints] = useState(() => restoreBreakpoints(existing?.breakpoints, files))
+  const breakpoints = useMemo(() => Object.fromEntries([...points].map(([k, v]) => [k, [...v]])), [points])
+  function setFiles(next, update) {
+    invalidate()
+    if (points.size) setPoints((old) => movePoints(old, files, next, update))
+    updateFiles(next)
+  }
+  function toggleBreakpoint(line) {
+    const { doc, selection } = editor.current.state
+    line ??= doc.lineAt(selection.main.head).number
+    setPoints((old) => togglePoint(old, file, line))
+  }
   const [file, setFile] = useState(existing?.file || openDefault[0])
   const [tabs, setTabs] = useState(existing?.tabs || openDefault)
   const isRoot = file === ROOT_POLICY
@@ -289,11 +305,13 @@ function Workspace({ existing, importedName, replace }) {
     warnings = program.issues.length - errors
   const [result, setResult] = useState(() => (!existing ? execute(program, ctx, files) : null))
   const validResult = result && result.files === files && result.ctx === ctx ? result : null
+  const paused = validResult?.session
   const [step, setStep] = useState(null)
   const debugOpen = page === 'Débogage' && bottom && !focus
   const stepIndex = validResult
     ? Math.min(step ?? preferredStep(validResult), validResult.history.length - 1)
     : 0
+  const variables = step != null && validResult ? validResult.history[stepIndex].vars : validResult?.vars
   function preferredStep(r) {
     const failed = r.history.findIndex((s) => s.ok === false)
     return r.decision === 'unknown' || failed === -1 ? r.history.length - 1 : failed
@@ -308,7 +326,7 @@ function Workspace({ existing, importedName, replace }) {
     })
   }
   function inspect(i) {
-    setStep(i)
+    setStep(validResult ? i : null)
     panel('Débogage')
     if (screenSmall()) {
       showRight(false)
@@ -346,7 +364,7 @@ function Workspace({ existing, importedName, replace }) {
     ]
   }
   const latest = useRef({})
-  latest.current = { files, file, tabs, ctx, settings, lists, configs, rulesets: groups }
+  latest.current = { files, file, tabs, ctx, settings, lists, configs, rulesets: groups, breakpoints }
   function manageLists(id) {
     chooseList(id)
     modal('Listes SSE')
@@ -374,7 +392,7 @@ function Workspace({ existing, importedName, replace }) {
   }
   useEffect(() => {
     persist()
-  }, [files, file, tabs, ctx, settings, lists, configs, groups])
+  }, [files, file, tabs, ctx, settings, lists, configs, groups, breakpoints])
   const toast = (m, move = null) => {
     lastMove.current = move
     notify(m)
@@ -397,9 +415,8 @@ function Workspace({ existing, importedName, replace }) {
       setResult(null)
     }
   }
-  function edit(code) {
-    invalidate()
-    setFiles((f) => ({ ...f, [file]: code }))
+  function edit(code, update) {
+    setFiles({ ...files, [file]: code }, update)
   }
   useEffect(() => {
     const activeTab = document.querySelector('.tab.current')
@@ -419,7 +436,7 @@ function Workspace({ existing, importedName, replace }) {
   function activate(name, group = null) {
     close()
     setScope(group)
-    if (name !== file || group !== scope) {
+    if (!paused && (name !== file || group !== scope)) {
       setResult(null)
       setMessages([infoLog(() => tr('Ouverture de ') + name)])
       setPage('Console')
@@ -460,7 +477,6 @@ function Workspace({ existing, importedName, replace }) {
         }
         cache.current.set(row.file, transaction.state)
       }
-      invalidate()
       setFiles({ ...files, [row.file]: raw })
     } catch (error) {
       toast(error.message)
@@ -492,7 +508,6 @@ function Workspace({ existing, importedName, replace }) {
     } catch {
       return toast(tr('Déplacement annulé. Vérifiez le stockage local du navigateur.'))
     }
-    invalidate()
     setFiles(next.files)
     setGroups(next.groups)
     if (next.file === file) setScope(next.scope)
@@ -641,7 +656,14 @@ function Workspace({ existing, importedName, replace }) {
     if (Object.hasOwn(files, name)) return toast(tr('Ce nom existe déjà.'))
     if (dialog === 'Nouveau fichier') return create(name)
     const all = Object.fromEntries(Object.entries(files).map(([k, v]) => [k === file ? name : k, v]))
-    setFiles(all)
+    invalidate()
+    if (points.has(file)) {
+      const next = new Map(points)
+      next.set(name, next.get(file))
+      next.delete(file)
+      setPoints(next)
+    }
+    updateFiles(all)
     setGroups(updateMembership(groups, file, name))
     setTabs(tabs.map((t) => (t === file ? name : t)))
     setFile(name)
@@ -753,10 +775,20 @@ function Workspace({ existing, importedName, replace }) {
     return true
   }
   function simulateNow() {
-    if (activeGroup) return simulateAll(activeGroup)
-    if (validate()) runSimulation(program)
+    advance(false)
   }
-  function simulateAll(group) {
+  function advance(single) {
+    if (paused) return runSimulation(paused.target, single, paused)
+    if (activeGroup) return simulateAll(activeGroup, single)
+    if (validate()) runSimulation(program, single)
+  }
+  function stopDebug() {
+    setResult(null)
+    setStep(null)
+    setMessages((old) => [...old, infoLog(() => tr('Simulation arrêtée.'))])
+    panel('Console')
+  }
+  function simulateAll(group, single = false) {
     close()
     if (group && !group.members.length) return toast(tr('Ajoutez une règle au Ruleset.'))
     if (!group && !standalone.length) return toast(tr('Aucune règle autonome à simuler.'))
@@ -775,13 +807,19 @@ function Workspace({ existing, importedName, replace }) {
     }
     if (group && group !== activeGroup && !group.members.includes(file)) showLocation(policy.file, 1, false)
     if (!group && activeGroup) showLocation(policy.file, 1, false)
-    runSimulation(policy)
+    runSimulation(policy, single)
   }
-  function runSimulation(target) {
-    const r = execute(target, ctx, files)
+  function runSimulation(target, single, session) {
+    const r = execute(target, ctx, files, points, single, session)
     setResult(r)
-    setStep(null)
     setMessages(output(r))
+    if (r.session || session || single) {
+      setStep(r.history.length - 1)
+      panel('Débogage')
+      showLocation(r.file, r.line, false)
+      return
+    }
+    setStep(null)
     panel('Console')
     showRight(true)
     if (screenSmall()) showLeft(false)
@@ -819,6 +857,11 @@ function Workspace({ existing, importedName, replace }) {
       ['Rétablir', cmd(redo), 'Ctrl+Y'],
       ['Rechercher', cmd(openSearchPanel), 'Ctrl+F'],
       ['Suggestions', cmd(startCompletion), 'Ctrl+Espace'],
+      ['Basculer un point d’arrêt', toggleBreakpoint, 'F9'],
+      ['Supprimer tous les points d’arrêt', () => setPoints(new Map()), '', !points.size],
+      ['Pas à pas', () => advance(true), 'F10'],
+      ['Continuer', simulateNow, 'F5', !paused],
+      ['Arrêter', stopDebug, 'Maj+F5', !paused],
     ],
     Affichage: [
       ['Explorateur', explorer],
@@ -854,6 +897,14 @@ function Workspace({ existing, importedName, replace }) {
       } else if (e.altKey && e.key === 'n') {
         e.preventDefault()
         requestName()
+      } else if (e.key === 'F9' || e.key === 'F10' || (paused && e.key === 'F5')) {
+        e.preventDefault()
+        if (e.repeat) return
+        toggle('')
+        if (e.key === 'F9') toggleBreakpoint()
+        else if (e.key === 'F10') advance(true)
+        else if (e.shiftKey) stopDebug()
+        else simulateNow()
       } else if (e.key === 'F8') {
         e.preventDefault()
         validate()
@@ -998,14 +1049,14 @@ function Workspace({ existing, importedName, replace }) {
           <button
             className="primary"
             title={
-              activeGroup
+              paused ? tr('Continuer') + ' (F5)' : activeGroup
                 ? tr('Simuler le Ruleset ') + activeGroup.name + tr(' (Ctrl+Entrée)')
                 : tr('Simuler (Ctrl+Entrée)')
             }
             onClick={simulateNow}
           >
             <Play fill="currentColor" />
-            <span>{activeGroup ? tr('Simuler le Ruleset') : tr('Simuler')}</span>
+            <span>{paused ? tr('Continuer') : activeGroup ? tr('Simuler le Ruleset') : tr('Simuler')}</span>
           </button>
         </div>
       </header>
@@ -1206,9 +1257,11 @@ function Workspace({ existing, importedName, replace }) {
             onCursor={setCursor}
             editor={editor}
             cache={cache}
+            lines={points.get(file)}
+            togglePoint={toggleBreakpoint}
             wrapLines={settings.wrap}
             debugLine={
-              debugOpen && validResult?.history[stepIndex]?.file === file
+              (debugOpen || paused) && validResult?.history[stepIndex]?.file === file
                 ? validResult.history[stepIndex].line
                 : 0
             }
@@ -1232,8 +1285,8 @@ function Workspace({ existing, importedName, replace }) {
                     {i === 1 && (
                       <span className={'count ' + (errors ? 'error' : '')}>{program.issues.length}</span>
                     )}
-                    {i === 2 && !!validResult?.vars.length && (
-                      <span className="count">{validResult.vars.length}</span>
+                    {i === 2 && !!variables?.length && (
+                      <span className="count">{variables.length}</span>
                     )}
                   </button>
                 ))}
@@ -1248,7 +1301,14 @@ function Workspace({ existing, importedName, replace }) {
                 />
               </div>
               {debugOpen && (
-                <Debugger result={validResult} index={stepIndex} select={inspect} simulate={simulateNow} />
+                <Debugger
+                  result={validResult}
+                  index={stepIndex}
+                  select={inspect}
+                  simulate={simulateNow}
+                  stepForward={() => advance(true)}
+                  stop={stopDebug}
+                />
               )}
               {bottom && !debugOpen && (
                 <div
@@ -1304,8 +1364,8 @@ function Workspace({ existing, importedName, replace }) {
                       <p className="good">{tr('Aucun problème détecté par le validateur local.')}</p>
                     ))}
                   {page === 'Variables' &&
-                    (validResult?.vars.length ? (
-                      validResult.vars.map((v) => (
+                    (variables?.length ? (
+                      variables.map((v) => (
                         <div className="log variable" key={v.userDefined ? 'udv:' + v.name : v.name}>
                           <b>{v.name}</b>
                           <small>
@@ -1318,7 +1378,7 @@ function Workspace({ existing, importedName, replace }) {
                         </div>
                       ))
                     ) : (
-                      <p>{tr('Aucune variable à afficher. Lancez une simulation.')}</p>
+                      <p>{validResult ? tr('Aucune variable en cours.') : tr('Aucune variable à afficher. Lancez une simulation.')}</p>
                     ))}
                 </div>
               )}
@@ -1524,7 +1584,7 @@ function Workspace({ existing, importedName, replace }) {
                   ))}
               {dialog === 'À propos' && (
                 <>
-                  <b>Mowgli Studio · 0.17.4</b>
+                  <b>Mowgli Studio · 0.18.0</b>
                   <p>
                     {tr('IDE indépendant pour le langage de politique Skyhigh SSE. Les fichiers et les paramètres sont enregistrés dans ce navigateur. Utilisez Fichier → Exporter le projet pour les partager ou les sauvegarder.')}
                   </p>

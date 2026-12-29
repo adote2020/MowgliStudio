@@ -389,6 +389,27 @@ function explain(program, root, values) {
 
 // L’interpréteur ne lance jamais le texte de la politique comme du JavaScript.
 export function simulate(program, ctx) {
+  return createSimulation(program, ctx).resume()
+}
+
+// Le générateur conserve la pile d'appels et les portées entre deux pauses.
+export function createSimulation(program, ctx) {
+  const control = {}
+  const execution = interpret(program, ctx, control)
+  let final
+  return {
+    resume(breakpoints, step = false) {
+      if (final) return final
+      control.breakpoints = breakpoints
+      control.step = step
+      const { value, done } = execution.next()
+      if (done) final = value
+      return value
+    },
+  }
+}
+
+function* interpret(program, ctx, control) {
   let env = new Map(),
     current = 0,
     steps = 0,
@@ -421,11 +442,7 @@ export function simulate(program, ctx) {
     lastRoutine
   const history = []
   // Capturer les valeurs avant toute sortie de portée. Les objets MWG peuvent être mutables.
-  function snapshot(title, extra = {}, terminal = false) {
-    if (!terminal && (history.length >= 1000 || cells + env.size + userDefined.size > 40000)) {
-      omitted++
-      return
-    }
+  function capture(title, extra) {
     const values = []
     for (const [name, value] of env) {
       const info = vars.get(name)
@@ -434,17 +451,32 @@ export function simulate(program, ctx) {
       vars.set(name, item)
     }
     withUserDefined(values)
-    cells += values.length
-    return (
-      history.push({
-        title,
-        file: program.file,
-        line: current,
-        routine: frames.join(' → '),
-        vars: values,
-        ...extra,
-      }) - 1
-    )
+    return { title, file: program.file, line: current, routine: frames.join(' → '), vars: values, ...extra }
+  }
+  function snapshot(title, extra = {}, terminal = false) {
+    if (!terminal && (history.length >= 1000 || cells + env.size + userDefined.size > 40000)) {
+      omitted++
+      return
+    }
+    const state = capture(title, extra)
+    cells += state.vars.length
+    return history.push(state) - 1
+  }
+  function* checkpoint(n) {
+    const hit = control.breakpoints?.get(program.file)?.has(current)
+    if (!control.step && !hit) return
+    const reason = hit ? tr('Point d’arrêt') : tr('Pas à pas')
+    const previous = omitted ? null : history.at(-1)
+    const live = capture(reason, {
+      instruction: program.source.slice(n.t.from, n.t.from + 500).split('\n', 1)[0].trim(),
+      changed: previous?.changed,
+      changedUserDefined: previous?.changedUserDefined,
+    })
+    // Afficher la pause même si la trace est pleine, sans décaler les indices des journaux.
+    yield {
+      decision: 'paused', reason, file: program.file, line: current, steps,
+      logs: [...logs], vars: live.vars, history: [...history, live], omitted,
+    }
   }
   const limits = { Trim: 1, Split: 2, Remove: 2, 'JSON.Set': 3 }
   const restricted = new Set(['Contains', 'Find', 'Remove', 'Get', 'Size', 'Add', 'Set', 'IsEmpty'])
@@ -624,7 +656,7 @@ export function simulate(program, ctx) {
     current = program.line(n.t.from)
     snapshot(n.name + ' = ' + quoted(value), { changed: n.name })
   }
-  function invoke(n) {
+  function* invoke(n) {
     const name = evaluate(n.x)
     current = program.line(n.t.from)
     const child = n.kind === 'INCLUDE'
@@ -659,7 +691,7 @@ export function simulate(program, ctx) {
       env.set(key, caller.env.get(key))
       vars.set(key, caller.vars.get(key))
     }
-    const result = runRoutine(target.node)
+    const result = yield* runRoutine(target.node)
     for (const [key, value] of env) {
       caller.env.set(key, value)
       caller.vars.set(key, vars.get(key))
@@ -676,27 +708,30 @@ export function simulate(program, ctx) {
     return n.events.includes(ctx.trigger) || n.events.includes('ANY')
   }
   // Les blocs IF et LOOP partagent la file de leur routine. Chaque appel a sa propre file.
-  function runScope(body) {
+  function* runScope(body) {
     const outer = pending
     pending = []
-    let result = run(body)
+    let result = yield* run(body)
     if (!result) {
       for (const n of pending) {
-        result = invoke(n)
+        current = program.line(n.t.from)
+        yield* checkpoint(n)
+        result = yield* invoke(n)
         if (result) break
       }
     }
     pending = outer
     return result
   }
-  function runRoutine(n) {
+  function* runRoutine(n) {
     current = program.line(n.t.from)
     if (frames.length >= 40) throw Error(tr('Trop d’appels imbriqués.'))
     frames.push(n.name)
+    yield* checkpoint(n)
     visited++
     const title = 'Routine ' + n.name
     trace(title, snapshot(title))
-    const result = block(n.body, n)
+    const result = yield* block(n.body, n)
     frames.pop()
     if (result?.kind === 'END') {
       if (result.target === n.name || result.target === 1) return
@@ -704,10 +739,10 @@ export function simulate(program, ctx) {
     }
     return result
   }
-  function block(body, routine) {
+  function* block(body, routine) {
     const parent = env
     env = new Map(parent)
-    const result = routine ? runScope(body) : run(body)
+    const result = yield* (routine ? runScope(body) : run(body))
     if (routine) {
       if (!result) current = program.line(routine.close)
       const title = tr('Fin de ') + routine.name
@@ -725,9 +760,11 @@ export function simulate(program, ctx) {
     env = parent
     return result
   }
-  function run(body) {
+  function* run(body) {
     for (const n of body) {
       tick(n)
+      // Les routines et les INCLUDE ne s'arrêtent qu'à leur exécution effective.
+      if (n.kind !== 'routine' && n.kind !== 'INCLUDE') yield* checkpoint(n)
       let result
       switch (n.kind) {
         case 'routine':
@@ -736,7 +773,7 @@ export function simulate(program, ctx) {
             if (!isEnabled(n)) {
               const skipped = 'Routine ' + n.name + tr(' · désactivée')
               trace(skipped, snapshot(skipped))
-            } else if (matchesTrigger(n)) result = runRoutine(n)
+            } else if (matchesTrigger(n)) result = yield* runRoutine(n)
             else if (ruleset) {
               const skipped = 'Routine ' + n.name + tr(' · ignorée pour ') + ctx.trigger
               trace(skipped, snapshot(skipped))
@@ -747,7 +784,7 @@ export function simulate(program, ctx) {
           pending.push(n)
           break
         case 'CALL':
-          result = invoke(n)
+          result = yield* invoke(n)
           break
         case 'if': {
           const values = new Map()
@@ -769,7 +806,7 @@ export function simulate(program, ctx) {
           trace(title + (ok ? '' : ' · ' + shorten(why, 90)), step, ok ? 'step' : 'condition')
           const branchBody = ok ? n.yes : n.no
           // Dans Root Policy, le bloc retenu initialise directement la portée globale.
-          result = program.file === ROOT_POLICY ? run(branchBody) : block(branchBody)
+          result = yield* (program.file === ROOT_POLICY ? run(branchBody) : block(branchBody))
           break
         }
         case 'loop': {
@@ -780,7 +817,7 @@ export function simulate(program, ctx) {
           for (let j = 0; j < count; j++) {
             tick(n)
             if (n.name) save({ ...n, type: n.x.type.slice(7, -1) }, val[j])
-            const step = block(n.body)
+            const step = yield* block(n.body)
             if (step?.kind === 'BREAK') break
             if (step && step.kind !== 'CONTINUE') return step
           }
@@ -827,7 +864,7 @@ export function simulate(program, ctx) {
       current = program.line(program.roots[0].t.from)
       const title = tr('Root Policy · Initialisation des variables globales')
       trace(title, snapshot(title))
-      run(program.roots)
+      yield* run(program.roots)
       program = entry
       current = 0
     }
@@ -841,7 +878,7 @@ export function simulate(program, ctx) {
         env = new Map([...env].filter(([key]) => shared.has(key)))
         vars = new Map([...vars].filter(([key]) => shared.has(key)))
       }
-      const result = runScope(root.roots)
+      const result = yield* runScope(root.roots)
       if (result?.kind === 'END' && result.target !== 1) break
     }
     if (

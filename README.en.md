@@ -158,6 +158,19 @@ Your browser stores configuration declarations. Exported code contains only refe
 
 ## Debugging and console output
 
+Click the gutter to the left of a line number or press **F9** on the current line. A red dot appears. Click **Simulate** to pause **before** the marked statement. Comments, blank lines and skipped branches do not trigger a pause.
+
+| Command | Effect |
+| --- | --- |
+| **F10** · Step into | Start at the first statement or execute the highlighted statement and pause at the next one. |
+| **F5** · Continue | Resume until the next breakpoint or the end of the simulation. |
+| **Shift+F5** · Stop | End a paused simulation. |
+| **F9** | Toggle a breakpoint on the line containing the cursor. |
+
+Open **Debug** to inspect the file, routine stack and variables in scope. For example, set a breakpoint on `STRING host` in the rule below. Press **F10** to see the value of `host`. Stepping follows Root Policy, ruleset members, `CALL` and deferred `INCLUDE` children in execution order. Loops can hit the same breakpoint several times.
+
+While paused, you can review history and change breakpoints. Execution always resumes from the live pause. Editing code or simulation data requires a new run. Breakpoints stay in this browser and are excluded from exports. Use **Edit → Remove all breakpoints** to clear them across all files.
+
 After clicking **Simulate**, click a condition in the console or open **Debug**. The editor highlights the relevant line. Use the arrows or slider to review recorded states without repeating calls.
 
 A false condition takes the `ELSE` branch if one exists. **Not evaluated** means an earlier operand had already determined the result of an `AND` or `OR` expression. If a runtime error occurs, the last step preserves the variables available when execution stopped.
@@ -174,7 +187,7 @@ ROUTINE Diagnostic ON (Web.Request) {
 
 **Remove `DEBUG` before deployment.** Studio leaves this local extension in exported code. Debug output can contain sensitive information. Use fictitious test data.
 
-The debugger replays a completed simulation. Studio limits long traces to 1,000 steps or 40,000 values and preserves the final state. The console reports omitted messages after 500 entries. The inspector shortens values longer than 2,000 characters.
+Studio limits long traces to 1,000 steps or 40,000 values and preserves the paused and final states. The console reports omitted messages after 500 entries. The inspector shortens values longer than 2,000 characters.
 
 ## Root Policy
 
@@ -484,7 +497,8 @@ Studio was tested with Node.js 22.23.5. From the project directory, run `npm ci`
 | `src/MediaTypes.json` and `src/mediaCatalog.js` | Media type catalog and group selection |
 | `src/listCsv.js` and `src/CsvImport.jsx` | CSV parsing, validation, preview and export |
 | `src/project.js` and `src/ProjectTransfer.jsx` | Versioned project format, validation and transfer |
-| `src/Debugger.jsx` | Recorded states and condition inspection |
+| `src/Debugger.jsx` | Step controls, variable history and condition inspection |
+| `src/breakpoints.js` | Breakpoint management and line tracking across edits |
 | `src/editor.jsx` | CodeMirror integration, syntax highlighting and coding assistance |
 | `src/samples.js` | Examples and code generation |
 | `src/main.jsx` and `src/panels.jsx` | User interface and local storage |

@@ -3,7 +3,8 @@ import { configDescription } from './configuration.js'
 import React, { useLayoutEffect, useRef } from 'react'
 import { EditorState, Compartment, Facet, Transaction } from '@codemirror/state'
 import { listTypes, lookups, listIDs } from './lists.js'
-import { Decoration, EditorView, keymap, hoverTooltip, showTooltip, placeholder } from '@codemirror/view'
+import { Decoration, EditorView, keymap, hoverTooltip, showTooltip, placeholder, gutter, GutterMarker } from '@codemirror/view'
+import { documentChange } from './breakpoints.js'
 import { basicSetup } from 'codemirror'
 import { indentWithTab } from '@codemirror/commands'
 import {
@@ -351,19 +352,36 @@ const folds = foldService.of((state, start, end) => {
 // Une réorganisation dans l’explorateur peut modifier plusieurs documents à la fois.
 // Conserver la sélection et réserver l'annulation de ce changement au projet.
 function syncDocument(state, source) {
-  const before = state.doc.toString()
-  let from = 0,
-    end = 0
-  while (from < before.length && before[from] === source[from]) from++
-  while (end < Math.min(before.length, source.length) - from && before.at(-end - 1) === source.at(-end - 1))
-    end++
   return state.update({
-    changes: { from, to: before.length - end, insert: source.slice(from, source.length - end) },
+    changes: documentChange(state.doc.toString(), source),
     annotations: [Transaction.remote.of(true), Transaction.addToHistory.of(false)],
   })
 }
 const wrap = new Compartment()
 const debug = new Compartment()
+const points = new Compartment()
+const pointLines = Facet.define({ combine: (values) => values[0] })
+const redDot = new (class extends GutterMarker {
+  elementClass = 'hasPoint'
+})()
+function breakpointGutter(toggle) {
+  return gutter({
+    class: 'cm-breakpoints',
+    renderEmptyElements: true,
+    lineMarker(view, line) {
+      const { state } = view
+      return state.facet(pointLines)?.has(state.doc.lineAt(line.from).number) ? redDot : null
+    },
+    lineMarkerChange: (u) => u.startState.facet(pointLines) !== u.state.facet(pointLines),
+    domEventHandlers: {
+      mousedown(view, line, e) {
+        if (e.button !== 0) return false
+        toggle.current(view.state.doc.lineAt(line.from).number)
+        return true
+      },
+    },
+  })
+}
 const editorLocale = new Compartment()
 const frenchPhrases = {
   Find: 'Rechercher', Replace: 'Remplacer', next: 'Suivant', previous: 'Précédent',
@@ -378,13 +396,15 @@ const frenchPhrases = {
   'Unfold line': 'Déplier la ligne', unfold: 'Déplier', 'folded code': 'Code replié',
   'Folded lines': 'Lignes repliées de', 'Unfolded lines': 'Lignes dépliées de', to: 'à',
 }
-export function CodeEditor({ file, program, onChange, onCursor, editor, cache, wrapLines, debugLine, locale }) {
+export function CodeEditor({ file, program, onChange, onCursor, editor, cache, wrapLines, debugLine, locale, lines, togglePoint }) {
   const { source, lists } = program
   const host = useRef(null),
     active = useRef(program),
     update = useRef(onChange)
   active.current = program
   update.current = onChange
+  const toggle = useRef(togglePoint)
+  toggle.current = togglePoint
   useLayoutEffect(() => {
     const stored = cache.current.get(file)
     const state = stored
@@ -395,6 +415,8 @@ export function CodeEditor({ file, program, onChange, onCursor, editor, cache, w
           doc: source,
           extensions: [
             editorLocale.of([]),
+            points.of([]),
+            breakpointGutter(toggle),
             keymap.of([{ key: 'Tab', run: acceptCompletion }, indentWithTab]),
             basicSetup,
             language,
@@ -416,7 +438,7 @@ export function CodeEditor({ file, program, onChange, onCursor, editor, cache, w
             project.of(active),
             EditorView.updateListener.of((u) => {
               if (u.docChanged && !u.transactions.some((t) => t.annotation(Transaction.remote)))
-                update.current(u.state.doc.toString())
+                update.current(u.state.doc.toString(), u)
               if (u.selectionSet || u.docChanged) cursor(u.state)
             }),
           ],
@@ -434,6 +456,11 @@ export function CodeEditor({ file, program, onChange, onCursor, editor, cache, w
       editor.current = null
     }
   }, [file])
+  useLayoutEffect(() => {
+    const view = editor.current
+    view.dispatch({ effects: points.reconfigure(pointLines.of(lines)) })
+    view.dom.querySelector('.cm-breakpoints').title = tr('Basculer un point d’arrêt') + ' (F9)'
+  }, [file, lines, locale])
   useLayoutEffect(() => {
     const extensions = [
       EditorView.contentAttributes.of({ 'aria-label': tr('Éditeur MOWGLI'), spellcheck: 'false' }),

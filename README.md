@@ -152,6 +152,19 @@ Les déclarations de configuration sont conservées dans le navigateur. Les expo
 
 ## Débogage et sortie console
 
+Cliquez dans la marge à gauche d’un numéro de ligne ou appuyez sur **F9** sur la ligne courante. Un point rouge apparaît. Cliquez sur **Simuler** pour suspendre l’exécution **avant** l’instruction marquée. Les commentaires, les lignes vides et les branches ignorées ne provoquent aucun arrêt.
+
+| Commande | Effet |
+| --- | --- |
+| **F10** · Pas à pas | Démarre à la première instruction ou exécute l’instruction surlignée, puis s’arrête à la suivante. |
+| **F5** · Continuer | Reprend jusqu’au prochain point d’arrêt ou à la fin de la simulation. |
+| **Maj+F5** · Arrêter | Met fin à la simulation en pause. |
+| **F9** | Ajoute ou retire le point d’arrêt de la ligne du curseur. |
+
+Dans **Débogage**, vérifiez le fichier, la pile des routines et les variables visibles. Par exemple, placez un point sur `STRING host` dans la règle ci-dessous. Appuyez sur **F10** pour voir la valeur de `host`. Le pas à pas suit la Root Policy, les règles du Ruleset, les appels `CALL` et les enfants `INCLUDE` au moment de leur exécution. Une boucle peut repasser plusieurs fois par le même point.
+
+Pendant une pause, vous pouvez parcourir l’historique et modifier les points d’arrêt. La reprise se fait toujours depuis la pause réelle. Modifier le code ou les données de simulation nécessite une nouvelle exécution. Les points sont mémorisés dans le navigateur et restent en dehors des exports. **Édition → Supprimer tous les points d’arrêt** les efface dans tous les fichiers.
+
 Après **Simuler**, cliquer sur une condition dans la console ou ouvrir **Débogage**. La ligne concernée est surlignée dans l’éditeur. Les flèches et le curseur permettent de parcourir les états enregistrés, sans relancer les appels. Une condition fausse fait passer au bloc ELSE s’il existe. La mention « Non évalué » indique qu’un AND ou un OR avait déjà son résultat. En cas d’erreur d’exécution, la dernière étape conserve les variables disponibles au point d’arrêt.
 
 La procédure locale `DEBUG(valeur)` accepte une variable ou une expression et affiche le résultat avec la conversion du simulateur `ToString`. Elle ne renvoie aucune valeur. Les chaînes vides sont représentées par `""`. Le code suivant affiche successivement le domaine et un booléen.
@@ -166,7 +179,7 @@ ROUTINE Diagnostic ON (Web.Request) {
 
 **Retirer DEBUG avant déploiement.** Cette extension de Studio reste dans le fichier exporté. Les sorties de débogage peuvent contenir des données sensibles. Utiliser des données fictives.
 
-Le débogueur relit une simulation terminée. Les traces longues sont bornées à 1 000 étapes ou 40 000 valeurs, avec conservation du dernier état. La console signale les messages omis au-delà de 500 entrées. L’inspecteur abrège les valeurs dépassant 2 000 caractères.
+Les traces longues sont bornées à 1 000 étapes ou 40 000 valeurs. L’état en pause et l’état final restent accessibles. La console signale les messages omis au-delà de 500 entrées. L’inspecteur abrège les valeurs dépassant 2 000 caractères.
 
 ## Root Policy
 
@@ -474,7 +487,8 @@ Version testée avec Node.js 22.23.5. Depuis ce répertoire, exécuter `npm ci`,
 | `src/MediaTypes.json` et `src/mediaCatalog.js` | Catalogue des types de média et sélection par groupe |
 | `src/listCsv.js` et `src/CsvImport.jsx` | Lecture, validation, aperçu et export des CSV |
 | `src/project.js` et `src/ProjectTransfer.jsx` | Format versionné, validation et transfert du projet complet |
-| `src/Debugger.jsx` | Navigation dans les états enregistrés et inspection des conditions |
+| `src/Debugger.jsx` | Pas à pas, historique des variables et inspection des conditions |
+| `src/breakpoints.js` | Gestion des points d’arrêt et suivi des lignes modifiées |
 | `src/editor.jsx` | Intégration de CodeMirror, coloration et assistance |
 | `src/samples.js` | Exemples et génération |
 | `src/main.jsx` et `src/panels.jsx` | Interface et sauvegarde locale |

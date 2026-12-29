@@ -15,6 +15,7 @@ import {
   ShieldX,
   ShieldQuestion,
   ShieldMinus,
+  Pause,
   FlaskConical,
   ExternalLink,
   Search,
@@ -34,6 +35,7 @@ import { simulatedCategories, urlCategories, withCategories } from './urlCategor
 import { CategoryPicker } from './CategoryPicker.jsx'
 
 export const decisions = {
+  paused: ['En pause', Pause],
   allowed: ['Autorisé', ShieldCheck],
   blocked: ['Bloqué', ShieldX],
   neutral: ['Sans décision', ShieldMinus],

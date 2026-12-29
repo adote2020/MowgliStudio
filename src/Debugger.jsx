@@ -1,9 +1,14 @@
 import { tr } from './i18n.js'
 import React from 'react'
-import { ChevronFirst, ChevronLast, ChevronLeft, ChevronRight, Play } from 'lucide-react'
-import { Icon } from './panels.jsx'
+import { ChevronFirst, ChevronLast, ChevronLeft, ChevronRight, Play, StepForward, Square } from 'lucide-react'
+import { decisions, Icon } from './panels.jsx'
 
-export function Debugger({ result, index, select, simulate }) {
+export function Debugger({ result, index, select, simulate, stepForward, stop }) {
+  const forward = (
+    <button className="debugAction accent" onClick={stepForward} aria-label={tr('Pas à pas')} title={tr('Pas à pas') + ' (F10)'}>
+      <StepForward size={15} /><b>{tr('Pas à pas')}</b>
+    </button>
+  )
   if (!result)
     return (
       <div className="debugEmpty">
@@ -12,9 +17,10 @@ export function Debugger({ result, index, select, simulate }) {
           <Play />
           {tr('Simuler')}
         </button>
+        {forward}
       </div>
     )
-  const { history, omitted } = result
+  const { history, omitted, session } = result
   const step = history[index]
   const last = history.length - 1
   const color =
@@ -28,6 +34,14 @@ export function Debugger({ result, index, select, simulate }) {
   return (
     <div className="debugger">
       <div className="stepNav">
+        {session && (
+          <button className="debugAction good" onClick={simulate} aria-label={tr('Continuer')} title={tr('Continuer') + ' (F5)'}>
+            <Play size={14} fill="currentColor" /><b>{tr('Continuer')}</b>
+          </button>
+        )}
+        {forward}
+        {session && <Icon title={tr('Arrêter') + ' (' + tr('Maj+F5') + ')'} icon={Square} onClick={stop} />}
+        <div className="navDivider" />
         <Icon title={tr('Première étape')} icon={ChevronFirst} disabled={!index} onClick={() => select(0)} />
         <Icon
           title={tr('Étape précédente')}
@@ -70,10 +84,17 @@ export function Debugger({ result, index, select, simulate }) {
       <div className="stepContent" key={index}>
         <div>
           <small>{[step.file, step.routine].filter(Boolean).join(' · ')}</small>
+          {session && index !== last && (
+            <button className="accent" onClick={() => select(last)}>
+              {tr('En pause')} · {result.file} · {tr('Ligne')} {result.line}
+            </button>
+          )}
           <strong className={color}>
+            {index === last && tr(decisions[result.decision][0]) + ' · '}
             {step.title}
             {step.branch && ' · ' + step.branch}
           </strong>
+          {step.instruction && <code>{step.instruction}</code>}
           {step.condition && <code>{step.condition}</code>}
           {step.tests?.map((t, i) => (
             <div key={i} className="test">
