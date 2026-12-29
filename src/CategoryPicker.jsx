@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import { ChevronRight, ListChecks, Search, X } from 'lucide-react'
 import { categoryGroups, filterCategories, toggleCategories, urlCategories } from './urlCategories.js'
+import { mediaGroups, mediaCaption, mediaLabel } from './mediaCatalog.js'
 
 function CategoryCheck({ items, selected, toggle, label }) {
   const count = items.filter((item) => selected.has(item)).length
@@ -18,12 +19,16 @@ function CategoryCheck({ items, selected, toggle, label }) {
   )
 }
 
-export function CategoryPicker({ values, onChange, simulation = false }) {
+export function CategoryPicker({ values, onChange, simulation = false, media = false }) {
   const [query, setQuery] = useState('')
   const [expanded, setExpanded] = useState([])
+  const catalog = media ? mediaGroups : categoryGroups
+  const total = catalog.reduce((n, [, items]) => n + items.length, 0)
+  const caption = media ? mediaCaption : String
+  const search = media ? 'Rechercher un groupe ou un type MIME' : 'Rechercher un groupe ou une catégorie'
   const selected = new Set(values)
-  const legacy = [...selected].filter((value) => !urlCategories.has(value))
-  const groups = filterCategories(query)
+  const legacy = [...selected].filter((value) => media ? typeof value === 'string' : !urlCategories.has(value))
+  const groups = filterCategories(query, catalog, media ? mediaLabel : String)
   const visible = groups.flatMap(([, items]) => items)
   const filtering = !!query.trim()
   function toggle(items, checked) {
@@ -42,10 +47,10 @@ export function CategoryPicker({ values, onChange, simulation = false }) {
           <button
             key={item}
             type="button"
-            aria-label={'Retirer ' + item}
+            aria-label={'Retirer ' + caption(item)}
             onClick={() => toggle([item], false)}
           >
-            <span>{item}</span>
+            <span>{caption(item)}</span>
             <X size={14} />
           </button>
         ))}
@@ -53,16 +58,16 @@ export function CategoryPicker({ values, onChange, simulation = false }) {
     )
   }
   return (
-    <section className="categoryPicker" aria-label="Catalogue des catégories URL">
+    <section className="categoryPicker" aria-label={media ? 'Catalogue des MediaTypes' : 'Catalogue des catégories URL'}>
       <div className="categoryToolbar">
-        <b>{simulation ? 'Catalogue Skyhigh' : 'Catégories URL'}</b>
+        <b>{simulation ? 'Catalogue Skyhigh' : media ? 'Types de média' : 'Catégories URL'}</b>
         <span className="input">
           <Search size={14} />
           <input
             autoFocus={simulation}
             type="search"
-            aria-label="Rechercher un groupe ou une catégorie"
-            placeholder="Rechercher un groupe ou une catégorie…"
+            aria-label={search}
+            placeholder={search + '…'}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
           />
@@ -113,7 +118,7 @@ export function CategoryPicker({ values, onChange, simulation = false }) {
                     items.map((item) => (
                       <label className="categoryItem" key={item}>
                         <CategoryCheck items={[item]} selected={selected} toggle={toggle} />
-                        {item}
+                        <span>{caption(item)}</span>
                       </label>
                     ))}
                 </div>
@@ -124,7 +129,7 @@ export function CategoryPicker({ values, onChange, simulation = false }) {
         <div className="categoryPane">
           <div className="categoryHead">
             <span aria-live="polite">
-              Sélection · {selected.size - legacy.length} / {urlCategories.size}
+              Sélection · {selected.size - legacy.length} / {total}
             </span>
             {selected.size > 0 && (
               <button className="textBtn" type="button" onClick={() => onChange([])}>
@@ -136,12 +141,12 @@ export function CategoryPicker({ values, onChange, simulation = false }) {
             {!selected.size && (
               <div className="categoryEmpty">
                 <ListChecks size={26} />
-                <b>Aucune catégorie sélectionnée</b>
-                <span>Cochez un groupe entier ou dépliez-le pour choisir ses catégories.</span>
+                <b>{media ? 'Aucun type de média sélectionné' : 'Aucune catégorie sélectionnée'}</b>
+                <span>Cochez un groupe entier ou dépliez-le pour choisir ses entrées.</span>
               </div>
             )}
             {selection('Hors catalogue · ' + legacy.length, legacy, true)}
-            {categoryGroups.map(([group, items]) => selection(group, items))}
+            {catalog.map(([group, items]) => selection(group, items))}
           </div>
         </div>
       </div>

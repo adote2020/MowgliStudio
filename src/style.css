@@ -628,12 +628,24 @@ aside {
   opacity: 0;
 }
 .ruleRow:hover .grip { display: block; opacity: 1; }
-.ruleRow[data-drop="inside"] .file, .tree .folder[data-drop="root"] {
+.ruleRow[data-drop="inside"] .file,
+.tree [data-drop="root"] {
   outline: 1px solid var(--accent);
+  border-radius: 6px;
   background: var(--active);
   color: var(--accent);
 }
-.ruleRow[data-drop="before"]::after, .ruleRow[data-drop="after"]::after {
+.ruleRow[data-drop="inside"] .file::after {
+  content: '+ Enfant';
+  white-space: nowrap;
+  margin-left: auto;
+  font-size: 11px;
+  font-weight: 600;
+}
+.ruleRow[data-drop="inside"] .grip { display: none; }
+.ruleBranch:has(> .ruleRow[data-drop="after"]) { position: relative; }
+.ruleRow[data-drop="before"]::after,
+.ruleBranch:has(> .ruleRow[data-drop="after"])::after {
   content: '';
   position: absolute;
   height: 3px;
@@ -645,7 +657,7 @@ aside {
   pointer-events: none;
 }
 .ruleRow[data-drop="before"]::after { top: -1px; }
-.ruleRow[data-drop="after"]::after { bottom: -1px; }
+.ruleBranch:has(> .ruleRow[data-drop="after"])::after { bottom: -1px; }
 .tree .file.error svg {
   color: inherit;
 }

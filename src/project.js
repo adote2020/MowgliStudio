@@ -56,8 +56,15 @@ function resources(items, label, restore) {
   })
 }
 
-function restoreList({ id, name, kind, values, legacyId }) {
+function restoreList({ id, name, kind, values, legacyId, mediaKeys }) {
   check(string(name) && string(kind) && Array.isArray(values), 'Nom, type ou contenu invalide.')
+  if (mediaKeys !== undefined) {
+    check(
+      kind === 'MediaType' && Array.isArray(mediaKeys) && mediaKeys.length === values.length &&
+        mediaKeys.every((key) => key === null || (Number.isSafeInteger(key) && key >= 0)),
+      'Sélection MediaType invalide.',
+    )
+  }
   const map = kind === 'MAP'
   for (const [i, v] of values.entries()) {
     const valid = map
@@ -69,7 +76,7 @@ function restoreList({ id, name, kind, values, legacyId }) {
   }
   const legacy = legacyListID(name)
   const list = makeList(
-    map ? { name, kind, pairs: values } : { name, kind, content: values.join('\n') },
+    map ? { name, kind, pairs: values } : { name, kind, content: values.join('\n'), mediaKeys },
     id === legacy ? [{ id, name }] : [],
     id,
     { restore: true },

@@ -199,6 +199,12 @@
   padding: 6px 8px 6px 31px;
   font-weight: 400;
 }
+.categoryItem span,
+.chosenGroup button span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+}
 .categoryItem:has(:checked) {
   color: var(--accent);
   background: var(--active);

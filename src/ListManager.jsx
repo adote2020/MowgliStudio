@@ -16,6 +16,7 @@ import {
 } from 'lucide-react'
 import { CsvImport } from './CsvImport.jsx'
 import { CategoryPicker } from './CategoryPicker.jsx'
+import { mediaLabel, mediaSelection } from './mediaCatalog.js'
 import { exportCsv } from './listCsv.js'
 import { Icon, Select, Modal } from './panels.jsx'
 import { listTypes, usages, listID, makeList, listCollision } from './lists.js'
@@ -29,7 +30,8 @@ function draftFor(list) {
     name: list?.name || '',
     kind: list?.kind || 'STRING',
     content: !map && list ? list.values.join('\n') : '',
-    otherContent: '',
+    otherContent: {},
+    mediaKeys: list?.mediaKeys,
     pairs: map && list.values.length ? list.values : [emptyPair()],
   }
 }
@@ -51,6 +53,7 @@ export function ListManager({ lists, initial, commit, insert, close }) {
   const dirty = JSON.stringify(draft) !== JSON.stringify(draftFor(current))
   const { name, kind, pairs, content } = draft
   const spec = listTypes.get(kind)
+  const hasOtherContent = Object.keys(draft.otherContent).length > 0
   const lastPage = Math.floor((pairs.length - 1) / pageSize)
   const activePage = Math.min(page, lastPage)
   const offset = activePage * pageSize
@@ -78,10 +81,14 @@ export function ListManager({ lists, initial, commit, insert, close }) {
     return !dirty || window.confirm('Abandonner les modifications non enregistrées de cette liste ?')
   }
   function changeKind(next) {
-    // Garder les saisies libres à part quand on passe au catalogue et inversement.
-    if ((kind === 'Category') !== (next === 'Category'))
-      change({ kind: next, content: draft.otherContent, otherContent: content })
-    else change({ kind: next })
+    // Garder un brouillon distinct pour chaque catalogue et pour la saisie libre.
+    const section = (type) => type === 'Category' || type === 'MediaType' ? type : 'free'
+    if (section(next) === section(kind)) return change({ kind: next })
+    const otherContent = { ...draft.otherContent }
+    if (content) otherContent[section(kind)] = content
+    const restored = otherContent[section(next)] ?? ''
+    delete otherContent[section(next)]
+    change({ kind: next, content: restored, otherContent })
   }
   function open(list, force = false) {
     if (!force && !mayLeave()) return
@@ -216,7 +223,7 @@ export function ListManager({ lists, initial, commit, insert, close }) {
           <CsvImport
             file={csvFile}
             draft={draft}
-            canChooseType={!current && !length && !draft.otherContent}
+            canChooseType={!current && !length && !hasOtherContent}
             apply={applyCsv}
             cancel={() => setCsvFile(null)}
           />
@@ -281,9 +288,9 @@ export function ListManager({ lists, initial, commit, insert, close }) {
                 L’ID « {listId} » est déjà utilisé.
               </span>
             )}
-            {draft.otherContent && (
+            {hasOtherContent && (
               <small className="warn">
-                Le contenu de l’autre type est mis de côté. Revenez au type précédent pour le retrouver avant
+                Les autres saisies sont mises de côté. Revenez au type correspondant pour les retrouver avant
                 d’enregistrer.
               </small>
             )}
@@ -312,9 +319,19 @@ export function ListManager({ lists, initial, commit, insert, close }) {
                 {dirty ? 'Enregistrez pour conserver les modifications.' : 'Contenu inchangé.'}
               </small>
             )}
-            {kind === 'Category' ? (
+            {kind === 'MediaType' ? (
               <CategoryPicker
-                key={selected}
+                key={'media-' + selected}
+                media
+                values={mediaSelection(content ? content.split('\n') : [], draft.mediaKeys)}
+                onChange={(keys) => change({
+                  content: keys.map(mediaLabel).join('\n'),
+                  mediaKeys: keys.map((key) => typeof key === 'number' ? key : null),
+                })}
+              />
+            ) : kind === 'Category' ? (
+              <CategoryPicker
+                key={'category-' + selected}
                 values={content ? content.split('\n') : []}
                 onChange={(values) => change({ content: values.join('\n') })}
               />

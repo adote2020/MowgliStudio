@@ -1,4 +1,4 @@
-import { parseValue } from './lists.js'
+import { catalogValidator, parseValue } from './lists.js'
 
 export const separators = { 'Point-virgule (;)': ';', 'Virgule (,)': ',', Tabulation: '\t' }
 const columns = (kind) => (kind === 'MAP' ? ['Clé', 'Valeur'] : ['Valeur'])
@@ -104,8 +104,9 @@ export function prepareImport(csv, draft, { header = !!csv.header, append = fals
     seen.add(k)
   }
   const lines = append && !map && draft.content ? [draft.content.replace(/\n+$/, '')] : []
-  if (draft.kind === 'Category' && lines.length)
-    for (const value of lines[0].split('\n')) seen.add(value.trim())
+  const existing = lines.length ? lines[0].split('\n').map((line) => line.trim()) : []
+  const validate = catalogValidator(draft.kind, existing)
+  if (validate) existing.forEach(validate)
   for (const [index, { line, fields }] of csv.rows.entries()) {
     const fail = (reason) => {
       throw Error('Ligne ' + line + ' · ' + reason)
@@ -126,20 +127,18 @@ export function prepareImport(csv, draft, { header = !!csv.header, append = fals
     } else {
       if (key.includes('\n')) fail('Une entrée de liste simple doit tenir sur une seule ligne.')
       try {
-        parseValue(draft.kind, draft.kind === 'STRING' ? key : key.trim())
+        if (validate) validate(key.trim())
+        else parseValue(draft.kind, draft.kind === 'STRING' ? key : key.trim())
       } catch (e) {
         fail(e.message)
       }
-      if (draft.kind === 'Category') {
-        const category = key.trim()
-        if (seen.has(category)) fail('Catégorie en double « ' + category + ' ».')
-        seen.add(category)
-        lines.push(category)
-      } else lines.push(key)
+      lines.push(validate ? key.trim() : key)
     }
   }
+  const changes = map ? { pairs } : { content: lines.join('\n') }
+  if (draft.kind === 'MediaType' && !append) changes.mediaKeys = undefined
   return {
-    changes: map ? { pairs } : { content: lines.join('\n') },
+    changes,
     count: data.length,
     preview: data.slice(0, 5),
     columns: columns(draft.kind),

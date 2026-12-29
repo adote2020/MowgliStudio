@@ -280,12 +280,12 @@ export function RulesetForm({ initial, groups, roots, save, close }) {
   )
 }
 
-function Group({ group, roots, edit, create, context, toggle, run, render, active }) {
+function Group({ group, roots, edit, create, context, toggle, run, render, active, dropZone }) {
   const [open, expand] = useState(true)
   const rows = group.members.flatMap((file) => roots.filter((row) => row.file === file))
   return (
     <div className="rulesetGroup">
-      <div className="groupHeading">
+      <div className="groupHeading" {...dropZone(null, expand, group)}>
         <button
           className="icon"
           aria-expanded={open}
@@ -303,7 +303,7 @@ function Group({ group, roots, edit, create, context, toggle, run, render, activ
         />
         <button
           className={'groupName' + (active === group.name ? ' chosen' : '')}
-          title={group.name + ' · ON ' + eventText(group.events)}
+          title={group.name + ' · ON ' + eventText(group.events) + '\nDéposer ici pour ajouter une règle à la fin du Ruleset'}
           onClick={() => expand(!open)}
           aria-haspopup="menu"
           onContextMenu={(e) => context(e, group, expand)}
@@ -322,7 +322,7 @@ function Group({ group, roots, edit, create, context, toggle, run, render, activ
         <div className="groupMembers">
           {rows.map((row) => render(row, group))}
           {!rows.length && (
-            <button className="textBtn" onClick={() => create(group, expand)}>
+            <button className="textBtn" {...dropZone(null, expand, group)} onClick={() => create(group, expand)}>
               <Plus size={14} /> Créer une règle…
             </button>
           )}

@@ -1,5 +1,6 @@
 import { index, keywords, types } from './catalog.js'
 import { urlCategories } from './urlCategories.js'
+import { mediaCount, mediaSelection } from './mediaCatalog.js'
 import { RE2JS } from 're2js'
 import ip from 'ipaddr.js'
 
@@ -128,6 +129,8 @@ export function smartMatch(url, patterns) {
 export function parseValue(kind, raw) {
   if (kind === 'Category' && !urlCategories.has(raw))
     throw Error('Catégorie « ' + raw + ' » absente du catalogue Skyhigh. Vérifiez le libellé et sa casse.')
+  if (kind === 'MediaType' && !mediaCount(raw))
+    throw Error('Type de média « ' + raw + ' » absent du catalogue Skyhigh. Vérifiez le libellé et sa casse.')
   if (kind === 'NUMBER') {
     if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(raw) || !Number.isFinite(Number(raw)))
       throw Error('Nombre invalide.')
@@ -138,8 +141,27 @@ export function parseValue(kind, raw) {
   if (kind === 'REGEX') RE2JS.compile(raw)
   return raw
 }
+
+// Même contrôle lors de l'enregistrement et dans l'aperçu d'un import CSV.
+export function catalogValidator(kind, original = []) {
+  if (kind !== 'Category' && kind !== 'MediaType') return null
+  const retained = new Map()
+  for (const value of original) retained.set(value, (retained.get(value) ?? 0) + 1)
+  const used = new Map()
+  return (value) => {
+    const count = (used.get(value) ?? 0) + 1
+    if (count > (retained.get(value) ?? 0)) {
+      if (kind === 'Category' && count > 1) throw Error('Catégorie en double « ' + value + ' ».')
+      parseValue(kind, value)
+      if (kind === 'MediaType' && count > mediaCount(value))
+        throw Error('Type de média « ' + value + ' » répété plus de fois que dans le catalogue.')
+    }
+    used.set(value, count)
+  }
+}
+
 export function makeList(
-  { name, kind, content = '', pairs = [] },
+  { name, kind, content = '', pairs = [], mediaKeys },
   lists,
   originalID = null,
   { restore = false } = {},
@@ -164,27 +186,27 @@ export function makeList(
     }
   } else {
     // Les anciens projets peuvent contenir des libellés libres ou répétés.
-    const retained = new Map()
-    if (kind === 'Category' && original?.kind === 'Category') {
-      for (const value of original.values) retained.set(value, (retained.get(value) || 0) + 1)
-    }
+    const validate = catalogValidator(kind, original?.kind === kind ? original.values : [])
     for (const [i, line] of content.split(/\r?\n/).entries()) {
       if (!line.trim()) continue
       try {
         const value = kind === 'STRING' ? line : line.trim()
-        if (kind === 'Category' && !restore) {
-          const remaining = retained.get(value)
-          if (remaining === 0) throw Error('Catégorie en double « ' + value + ' ».')
-          if (remaining === undefined) parseValue(kind, value)
-          retained.set(value, (remaining ?? 1) - 1)
-        }
-        values.push(kind === 'Category' ? value : parseValue(kind, value))
+        if (validate && !restore) validate(value)
+        values.push(validate ? value : parseValue(kind, value))
       } catch (e) {
         throw Error('Ligne ' + (i + 1) + ' · ' + e.message)
       }
     }
   }
-  return { id, name, kind, values, ...(current?.legacyId ? { legacyId: current.legacyId } : {}) }
+  const list = { id, name, kind, values, ...(current?.legacyId ? { legacyId: current.legacyId } : {}) }
+  if (kind === 'MediaType' && mediaKeys) {
+    // Conserver les cases ambiguës sans modifier les valeurs accessibles depuis MOWGLI.
+    const selection = mediaSelection(values, mediaKeys)
+    const automatic = mediaSelection(values)
+    if (selection.some((key, i) => key !== automatic[i]))
+      list.mediaKeys = selection.map((key) => typeof key === 'number' ? key : null)
+  }
+  return list
 }
 export function listValue(list) {
   return list.kind === 'MAP' ? new Map(list.values) : [...list.values]

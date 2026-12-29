@@ -1,9 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { analyzeProject, analyzePolicy, ROOT_POLICY } from '../src/language.js'
-import { moveRule } from '../src/ruleMove.js'
+import { moveRule, moveExplorerRule } from '../src/ruleMove.js'
+import { ruleTree } from '../src/ruleSettings.js'
+import { exportProject, importProject } from '../src/project.js'
 import { simulate } from '../src/runtime.js'
-import { defaults } from '../src/samples.js'
+import { defaults, examples } from '../src/samples.js'
 
 const files = {
   [ROOT_POLICY]: 'NUMBER n=0',
@@ -24,6 +26,106 @@ function debug(input, file = 'parent.mwg') {
     .logs.filter((l) => l.type === 'debug')
     .map((l) => l.message.slice(8))
 }
+
+const group = (name, ...members) => ({ name, members, enabled: true, events: ['Web.Request'] })
+const members = (project) => project.groups.map((g) => g.members)
+const standalone = (project) =>
+  ruleTree(tree(project.files).roots, project.groups).standalone.map((r) => r.file)
+function move(project, file, from, to, anchor, position = 'root') {
+  const includes = tree(project.files)
+  const find = (rows, name) =>
+    rows.find((r) => r.file === name) || rows.map((r) => find(r.children, name)).find(Boolean)
+  return moveExplorerRule(
+    project.files,
+    project.groups,
+    includes,
+    { row: find(includes.roots, file), group: project.groups[from] },
+    { row: anchor && find(includes.roots, anchor), group: project.groups[to] },
+    position,
+    (name, owner) => analyzeProject(project.files, name, [], new Map(), undefined, owner).valid,
+  )
+}
+function simulateGroup(project, index) {
+  const policy = analyzePolicy(project.files, [], new Map(), undefined, project.groups[index])
+  assert.deepEqual(policy.issues, [])
+  const r = simulate(policy, defaults)
+  assert.equal(r.decision, 'neutral', r.reason)
+  return r.logs.filter((log) => log.type === 'debug').map((log) => log.message.slice(8))
+}
+
+test('Transfert entre Standalone et deux Rulesets avec le sous-arbre, sans réécriture du code', () => {
+  const initial = { files, groups: [group('A'), group('B', 'autre.mwg')] }
+  const a = move(initial, 'parent.mwg', null, 0)
+  assert.equal(a.files, files)
+  assert.deepEqual(standalone(a), [])
+  assert.deepEqual(members(a), [['parent.mwg'], ['autre.mwg']])
+  const b = move(a, 'parent.mwg', 0, 1, 'autre.mwg', 'before')
+  assert.equal(b.files, files)
+  assert.deepEqual(members(b), [[], ['parent.mwg', 'autre.mwg']])
+  assert.deepEqual(simulateGroup(b, 1), ['INCLUDE', 'AI', 'C', 'B', 'autre'])
+  const c = move(b, 'parent.mwg', 1, 1, 'autre.mwg', 'after')
+  assert.deepEqual(simulateGroup(c, 1), ['autre', 'INCLUDE', 'AI', 'C', 'B'])
+  assert.equal(move(c, 'parent.mwg', 1, 1).groups, c.groups)
+  const d = move(c, 'autre.mwg', 1, null)
+  const e = move(d, 'parent.mwg', 1, null, 'autre.mwg', 'after')
+  assert.deepEqual(standalone(e), ['autre.mwg', 'parent.mwg'])
+  assert.deepEqual(members(e), [[], []])
+  assert.deepEqual(members(initial), [[], ['autre.mwg']])
+})
+
+test('Déplacer un enfant vers un autre groupe et changer le parent et l’ordre des INCLUDE', () => {
+  const initial = { files, groups: [group('A', 'parent.mwg'), group('B', 'autre.mwg')] }
+  const a = move(initial, 'a.mwg', 0, 1)
+  assert.deepEqual(members(a), [['parent.mwg'], ['autre.mwg', 'a.mwg']])
+  assert.deepEqual(simulateGroup(a, 0), ['INCLUDE', 'B'])
+  assert.deepEqual(simulateGroup(a, 1), ['autre', 'AI', 'C'])
+  const b = move(a, 'a.mwg', 1, 0, 'parent.mwg', 'inside')
+  assert.deepEqual(members(b), [['parent.mwg'], ['autre.mwg']])
+  assert.deepEqual(simulateGroup(b, 0), ['INCLUDE', 'B', 'AI', 'C'])
+  const c = move(b, 'a.mwg', 0, 0, 'b.mwg', 'before')
+  assert.deepEqual(simulateGroup(c, 0), ['INCLUDE', 'AI', 'C', 'B'])
+  assert.throws(() => move(c, 'parent.mwg', 0, 0, 'c.mwg', 'inside'), /circulaire/)
+})
+
+test('Variables, déplacement, changement de portée et export du nouvel ordre', () => {
+  const initial = {
+    files: {
+      [ROOT_POLICY]: '',
+      'init.mwg': 'ROUTINE Init ON ANY { NUMBER x = 1 }',
+      'fin.mwg': 'ROUTINE Fin ON ANY { DEBUG(x) }',
+      'extra.mwg': 'ROUTINE Extra ON ANY { DEBUG(x+1) }',
+    },
+    groups: [group('A', 'fin.mwg', 'init.mwg')],
+  }
+  assert.equal(analyzePolicy(initial.files, [], new Map(), undefined, initial.groups[0]).valid, false)
+  const a = move(initial, 'init.mwg', 0, 0, 'fin.mwg', 'before')
+  const b = move(a, 'extra.mwg', null, 0, 'fin.mwg', 'inside')
+  assert.deepEqual(simulateGroup(b, 0), ['1', '2'])
+  const restored = importProject(exportProject({
+    files: b.files, rulesets: b.groups, file: 'fin.mwg', tabs: ['fin.mwg'],
+    settings: { theme: 'Sombre', size: 14, wrap: false }, lists: [], configs: [], ctx: defaults,
+  }))
+  assert.deepEqual(simulateGroup({ files: restored.files, groups: restored.rulesets }, 0), ['1', '2'])
+})
+
+test('Une référence partagée reste dans les autres groupes et ne peut pas être dupliquée', () => {
+  const initial = { files, groups: [group('A', 'parent.mwg'), group('B', 'parent.mwg'), group('C')] }
+  const detached = move(initial, 'parent.mwg', 0, null)
+  assert.deepEqual(detached.alsoRemoved, ['B'])
+  assert.deepEqual(members(detached), [[], [], []])
+  assert.throws(() => move(initial, 'parent.mwg', 0, 1), /déjà/)
+  const moved = move(initial, 'parent.mwg', 0, 2)
+  assert.deepEqual(members(moved), [[], ['parent.mwg'], ['parent.mwg']])
+})
+
+test('Les règles de démonstration peuvent être regroupées dans les deux sens', () => {
+  const names = Object.keys(examples)
+  for (const order of [names, [...names].reverse()]) {
+    const policy = analyzePolicy(examples, [], new Map(), undefined, group('Exemples', ...order))
+    assert.deepEqual(policy.issues, [])
+    assert.equal(simulate(policy, defaults).decision, 'allowed')
+  }
+})
 
 test('Déposer après ou avant un frère change la simulation, conserve les fins de ligne et les commentaires', () => {
   const t = tree(),

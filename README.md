@@ -45,7 +45,7 @@ Pour échanger uniquement une règle, utiliser **Fichier → Exporter le fichier
 
 ## Listes SSE
 
-Dans l’explorateur, utiliser **Listes SSE → +**. Le bouton de la barre latérale et le menu **Affichage → Listes SSE** ouvrent le même gestionnaire. Saisir un nom et choisir un type. Pour **Category**, cocher les entrées du catalogue. Pour une **MAP**, ajouter des paires clé-valeur avec des clés uniques et non vides. Pour les autres types, entrer une valeur par ligne. Cliquer sur **Enregistrer**.
+Dans l’explorateur, utiliser **Listes SSE → +**. Le bouton de la barre latérale et le menu **Affichage → Listes SSE** ouvrent le même gestionnaire. Saisir un nom et choisir un type. Pour **Category** ou **MediaType**, cocher les entrées du catalogue. Pour une **MAP**, ajouter des paires clé-valeur avec des clés uniques et non vides. Pour les autres types, entrer une valeur par ligne. Cliquer sur **Enregistrer**.
 
 L’ID commence par `list_`. Seuls les caractères A à Z, a à z, les chiffres et les underscores du nom sont conservés, sans changement de casse. Par exemple, « Allow User : Facebook_Application Domains » donne `list_AllowUserFacebook_ApplicationDomains`. Les espaces et les caractères spéciaux sont supprimés. Deux listes de types différents ne peuvent pas partager un ID.
 
@@ -90,6 +90,19 @@ Le type **Category** propose les 105 catégories des 13 groupes du catalogue Sky
 La recherche filtre les groupes et leurs catégories. **Tous les résultats** agit uniquement sur les catégories visibles. Le panneau **Sélection** affiche toujours les choix de tous les groupes. Cliquer sur une entrée pour la retirer, puis sur **Enregistrer** pour valider la liste. Seuls les libellés des catégories sont transmis à MOWGLI.
 
 L’import CSV attend les libellés exacts du catalogue, un par ligne. Il signale les doublons et les catégories inconnues avant toute modification. Les anciens projets conservent leurs valeurs **Hors catalogue** tant que vous ne les retirez pas. Pour transférer ces valeurs historiques, utiliser l’export du projet complet.
+
+### Sélectionner des types de média
+
+Le type **MediaType** propose un catalogue hors ligne de **824 entrées réparties en 10 groupes**. Cocher un groupe entier ou cliquer sur son nom pour choisir des types MIME un par un. La recherche porte sur les groupes et les libellés MIME. **Tous les résultats** ne coche que les entrées correspondant au filtre. Le panneau **Sélection** récapitule tous les choix et permet de retirer une entrée avant d’enregistrer.
+
+Les 824 cases correspondent à 775 libellés distincts. Par exemple, `video/webm` peut être coché séparément dans **Audio**, **Streaming media** et **Video**. Chaque case cochée ajoute une valeur au vecteur MOWGLI, sans le nom du groupe. Une liste nommée « Fichiers » est accessible par `list_Fichiers` ou par son nom.
+
+```text
+VECTOR<MediaType> types = MWG.MediaTypeListByName("Fichiers")
+IF Contains(types, MediaType.FromHeader()) THEN MWG.Block("Type bloqué")
+```
+
+Le CSV attend un libellé MIME exact par ligne. Il accepte les répétitions dans la limite du nombre d’entrées du catalogue. Comme le CSV ne précise pas les groupes, l’import attribue les cases dans l’ordre du catalogue. Pour conserver le choix exact des groupes, exporter le projet complet. Les anciennes valeurs **Hors catalogue** restent disponibles tant qu’elles ne sont pas retirées.
 
 ### Importer et exporter un CSV
 
@@ -229,7 +242,7 @@ Dans **Standalone Rule**, les déclarations des autres règles du groupe ne sont
 
 1. Faites un clic droit sur le **nom du Ruleset** dans l’explorateur et choisissez **Créer une règle…**.
 2. Saisissez un nom, par exemple `Contrôle vidéo`. L’aperçu affiche le fichier `Controle_video.mwg` et le code de sa routine. La règle est active par défaut et reprend les déclencheurs du groupe. Vous pouvez ajuster **Enabled**, **Web.Request**, **Web.Response** et **EmbeddedObject** avant de valider.
-3. Cliquez sur **Créer la règle**. Studio ouvre le fichier et l’ajoute en dernière position dans ce Ruleset. Utilisez le crayon pour modifier son ordre d’exécution.
+3. Cliquez sur **Créer la règle**. Studio ouvre le fichier et l’ajoute en dernière position dans ce Ruleset. Faites ensuite glisser la règle dans l’explorateur pour modifier son ordre d’exécution.
 
 La nouvelle règle est une racine du groupe. Sa création n’ajoute aucun `INCLUDE` aux autres routines. Pour créer un enfant, faites un clic droit sur le nom d’une règle et choisissez **Créer une règle enfant…**.
 
@@ -253,11 +266,16 @@ Avec **Web.Request**, essayer `https://example.org/setup.exe` puis `https://exam
 
 ### Déplacer une règle
 
-Dans **Standalone Rule**, faites glisser une règle avec ses descendants. Pour réordonner les membres d’un Ruleset, ouvrez **Modifier le Ruleset…** et utilisez les flèches.
+Dans l’explorateur, faites glisser le nom d’une règle. Ses enfants la suivent. Vous pouvez la déplacer dans un même groupe, entre deux Rulesets ou entre un Ruleset et **Standalone Rule**.
 
-- Déposez-la au centre d’une autre règle pour l’ajouter en dernier enfant.
-- Visez le bord supérieur ou inférieur d’une règle pour placer la règle déplacée avant ou après, au même niveau. Un trait indique la position.
-- Déposez-la sur **Standalone Rule** pour la replacer à la racine.
+- **Déposer sur le nom d’un Ruleset** ajoute la règle en fin de groupe, même si le groupe est vide ou replié.
+- **Déposer sur Standalone Rule** replace la règle en fin de liste des règles autonomes.
+- **Viser le bord supérieur ou inférieur** d’une règle la place avant ou après cette règle, au même niveau. Un trait indique sa future position dans l’ordre d’exécution.
+- **Viser le centre** d’une règle affiche **+ Enfant** et ajoute la règle déplacée à la fin de ses `INCLUDE`.
+
+Les autres groupes qui utilisent le même fichier conservent leur référence lors d’un transfert entre Rulesets. Si le déplacement doit retirer la règle de plusieurs groupes pour la rendre autonome ou en faire un enfant, Studio affiche les autres groupes concernés et demande confirmation. Modifier les `INCLUDE` d’un parent partagé modifie son code dans tous ses groupes.
+
+Après un déplacement, vérifiez que les règles qui déclarent des variables précèdent toujours celles qui les utilisent. Relancez la simulation pour tester le nouvel ordre. Les flèches de **Modifier le Ruleset…** restent disponibles.
 
 Studio modifie les `INCLUDE` concernés et enregistre le projet. Le bouton **Annuler** apparaît pendant sept secondes. Les cycles et les doublons sont refusés. Pour préserver la logique des conditions et des boucles, modifiez à la main les inclusions situées dans ces blocs. Dans un même fichier, l’ordre des routines racines suit leurs déclarations.
 
@@ -373,6 +391,7 @@ Version testée avec Node.js 22.23.5. Depuis ce répertoire, exécuter `npm ci`,
 | `src/language.js` | Analyse lexicale, syntaxique et typage |
 | `src/runtime.js` | Interprétation et contexte de test local |
 | `src/lists.js` et `src/ListManager.jsx` | Listes typées, accès par nom et gestion des entrées |
+| `src/MediaTypes.json` et `src/mediaCatalog.js` | Catalogue des types de média et sélection par groupe |
 | `src/listCsv.js` et `src/CsvImport.jsx` | Lecture, validation, aperçu et export des CSV |
 | `src/project.js` et `src/ProjectTransfer.jsx` | Format versionné, validation et transfert du projet complet |
 | `src/Debugger.jsx` | Navigation dans les états enregistrés et inspection des conditions |

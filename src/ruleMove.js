@@ -50,23 +50,31 @@ function reachable(edges, source, destination) {
   return false
 }
 
-function validParent(target) {
+function validParent(target, group, validInGroup) {
   const p = target.program
-  if (!p.valid && lex(p.source, p.lists).length > 1)
+  if (!p.valid && lex(p.source, p.lists).length > 1 && !(group && validInGroup?.(p.file, group)))
     throw Error('Corrigez les erreurs de ' + p.file + ' avant le déplacement.')
 }
 
-function orderRoot(files, file, anchor, position) {
+function insertAt(order, file, anchor, position) {
   if (file === anchor)
     throw Error('Dans un même fichier, l’ordre des routines racines suit leurs déclarations.')
-  const names = Object.keys(files).filter((f) => f !== file)
+  if (anchor && !order.includes(anchor)) throw Error('La destination a changé. Recommencez le déplacement.')
+  const names = order.filter((f) => f !== file)
   const index = anchor ? names.indexOf(anchor) + Number(position === 'after') : names.length
   names.splice(index, 0, file)
+  return names.length === order.length && names.every((name, i) => name === order[i]) ? order : names
+}
+
+function orderRoot(files, file, anchor, position) {
+  const order = Object.keys(files)
+  const names = insertAt(order, file, anchor, position)
+  if (names === order) return files
   return Object.fromEntries(names.map((name) => [name, files[name]]))
 }
 
 // Préparer toutes les modifications avant de toucher au stockage ou à CodeMirror.
-export function moveRule(files, includes, row, anchor, position) {
+export function moveRule(files, includes, row, anchor, position, options = {}) {
   if (!row?.target || (position !== 'root' && !anchor?.target)) throw Error('Règle introuvable.')
   if (row === anchor) return files
   if (row.ambiguous || (position === 'inside' && anchor.ambiguous))
@@ -81,11 +89,11 @@ export function moveRule(files, includes, row, anchor, position) {
     edits.get(program).push(change)
   }
   if (old) {
-    validParent(old.parent)
+    validParent(old.parent, options.from, options.validInGroup)
     edit(old.parent.program, remove(old, !dest))
   }
   if (dest) {
-    validParent(dest)
+    validParent(dest, options.to, options.validInGroup)
     if (reachable(edges, row.target, dest)) throw Error('Déplacement impossible : inclusion circulaire.')
     const siblings = edges.get(dest) || []
     if (siblings.some((e) => e.child === row.target && e.n !== old?.instruction))
@@ -114,12 +122,58 @@ export function moveRule(files, includes, row, anchor, position) {
     }
   }
 
-  let next = { ...files }
+  let next = edits.size ? { ...files } : files
   for (const [program, changes] of edits) {
     let raw = program.raw
     for (const change of changes.sort((a, b) => b.from - a.from)) raw = applyEdit({ raw }, change)
     next[program.file] = raw
   }
-  if (!dest) next = orderRoot(next, row.file, anchor?.file, position)
+  if (!dest && !options.to) next = orderRoot(next, row.file, anchor?.file, position)
   return next
+}
+
+// L’ordre des fichiers régit Standalone Rule, celui des membres régit chaque Ruleset.
+// Seuls les changements de parent et d’ordre des enfants réécrivent les INCLUDE.
+export function moveExplorerRule(files, groups, includes, source, destination, position, validInGroup) {
+  const { row, group: from } = source
+  const { row: anchor, group: to } = destination
+  if (!row?.target || (position !== 'root' && !anchor?.target)) throw Error('Règle introuvable.')
+  if (row === anchor && from === to) return { files, groups }
+  const file = row.file
+  const root = position === 'root' || (position !== 'inside' && !anchor.incoming)
+  if ((from && !groups.includes(from)) || (to && !groups.includes(to)))
+    throw Error('Le Ruleset a changé. Recommencez le déplacement.')
+  if (row === anchor) throw Error('Cette règle est déjà présente dans les deux Rulesets.')
+  if (root && from !== to && to?.members.includes(file) && !row.incoming)
+    throw Error('Cette règle appartient déjà au Ruleset « ' + to.name + ' ».')
+  const otherRoot = includes.roots.some((r) => r !== row && r.file === file)
+  if (row.incoming && root && otherRoot)
+    throw Error('Ce fichier contient déjà une règle racine. Séparez les routines avant le déplacement.')
+
+  let nextFiles = files
+  if (row.incoming || !root) {
+    nextFiles = moveRule(files, includes, row, anchor, position, { from, to, validInGroup })
+  } else if (!to) {
+    nextFiles = orderRoot(files, file, anchor?.file, position)
+  }
+
+  // Une racine autonome ne peut appartenir à aucun groupe. Une règle devenue
+  // enfant n'est plus membre direct, sauf s'il reste une autre racine dans son fichier.
+  const detachAll = root ? !to : !row.incoming && !otherRoot
+  const alsoRemoved = []
+  const nextGroups = groups.map((group) => {
+    let members = group.members
+    if (group === to && root) {
+      members = insertAt(members, file, anchor?.file, position)
+    } else if ((detachAll || (root && group === from)) && members.includes(file)) {
+      if (group !== from) alsoRemoved.push(group.name)
+      members = members.filter((name) => name !== file)
+    }
+    return members === group.members ? group : { ...group, members }
+  })
+  return {
+    files: nextFiles,
+    groups: nextGroups.every((g, i) => g === groups[i]) ? groups : nextGroups,
+    alsoRemoved,
+  }
 }

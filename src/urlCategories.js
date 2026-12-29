@@ -143,12 +143,12 @@ export function withCategories(ctx, values) {
   return { ...ctx, urlCategories: values, urlCategory: values[0] ?? '' }
 }
 
-export function filterCategories(query) {
+export function filterCategories(query, groups = categoryGroups, label = String) {
   const search = query.trim().toLowerCase()
-  if (!search) return categoryGroups
+  if (!search) return groups
   const matches = (label) => label.toLowerCase().includes(search)
-  return categoryGroups
-    .map(([group, items]) => [group, matches(group) ? items : items.filter(matches)])
+  return groups
+    .map(([group, items]) => [group, matches(group) ? items : items.filter((item) => matches(label(item)))])
     .filter(([, items]) => items.length)
 }
 

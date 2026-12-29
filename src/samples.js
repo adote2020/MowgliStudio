@@ -45,10 +45,10 @@ ROUTINE FiltrageWeb ON (Web.Request) [enabled="true"] {
 }`,
   'controle-acces.mwg': `// Bloquer les envois anonymes
 ROUTINE ControleAcces ON (Web.Request) [enabled="true"] {
-    STRING method = MWG.CommandName
+    STRING accessMethod = MWG.CommandName
     BOOLEAN anonymous = MWG.Username == ""
 
-    IF anonymous AND method == "POST" THEN {
+    IF anonymous AND accessMethod == "POST" THEN {
         MWG.Block("Authentification requise")
     }
 }`,

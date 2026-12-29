@@ -71,7 +71,7 @@ import { fontSizes, installProject, projectExtension } from './project.js'
 import { ProjectTransfer } from './ProjectTransfer.jsx'
 import { ChildRuleForm, childTitle } from './ChildRuleForm.jsx'
 import { upgradeLists } from './lists.js'
-import { moveRule } from './ruleMove.js'
+import { moveExplorerRule } from './ruleMove.js'
 import {
   RuleCheck,
   RuleCriteria,
@@ -122,7 +122,7 @@ function Logo() {
     </svg>
   )
 }
-function RuleBranch({ row, selected, select, context, drag, change, nested = false }) {
+function RuleBranch({ row, group, selected, select, context, drag, change, nested = false }) {
   const [expanded, setExpanded] = useState(true)
   const { file, name, line, children, missing, reference } = row
   const label = missing || row.showName ? name : file
@@ -131,7 +131,7 @@ function RuleBranch({ row, selected, select, context, drag, change, nested = fal
     : (nested ? 'Règle enfant · ' : '') + file + ' · ligne ' + line + (name ? ' · ' + name : '')
   return (
     <div className="ruleBranch">
-      <div className="ruleRow" {...drag?.dropZone(row, setExpanded)}>
+      <div className="ruleRow" {...drag.dropZone(row, setExpanded, group)}>
         {children.length > 0 && (
           <button
             className="ruleToggle"
@@ -145,13 +145,13 @@ function RuleBranch({ row, selected, select, context, drag, change, nested = fal
         {!missing && <RuleCheck row={row} label={label} change={change} />}
         <button
           title={
-            missing || !drag
+            missing
               ? title
-              : title + '\nGlisser sur une règle pour l’inclure, ou entre deux règles pour les réordonner.'
+              : title + '\nGlisser sur un groupe pour déplacer, entre deux règles pour réordonner ou au centre pour inclure.'
           }
-          draggable={!!drag && !missing}
-          onDragStart={(e) => drag?.start(e, row)}
-          onDragEnd={drag?.end}
+          draggable={!missing}
+          onDragStart={(e) => drag.start(e, row, group)}
+          onDragEnd={drag.end}
           aria-haspopup={missing ? undefined : 'menu'}
           onContextMenu={missing ? undefined : (e) => context(e, row, setExpanded)}
           className={'file ' + (!missing && selected(row) ? 'chosen ' : '') + (missing ? 'error' : '')}
@@ -159,7 +159,7 @@ function RuleBranch({ row, selected, select, context, drag, change, nested = fal
         >
           {missing ? <TriangleAlert /> : reference ? <ArrowRight /> : <FileCode2 />}
           <span>{label}</span>
-          {!missing && drag && <GripVertical className="grip" aria-hidden="true" />}
+          {!missing && <GripVertical className="grip" aria-hidden="true" />}
         </button>
       </div>
       {expanded && children.length > 0 && (
@@ -168,6 +168,7 @@ function RuleBranch({ row, selected, select, context, drag, change, nested = fal
             <RuleBranch
               key={child.file + ':' + child.name + ':' + i}
               row={child}
+              group={group}
               selected={selected}
               select={select}
               context={context}
@@ -468,22 +469,24 @@ function Workspace({ existing, importedName, replace }) {
     }
   }
   function applyMove(next, undoing = false) {
-    if (next === files) return
+    if (next.files === files && next.groups === groups) return
     try {
-      localStorage.setItem(key, JSON.stringify({ ...latest.current, files: next }))
+      localStorage.setItem(key, JSON.stringify({ ...latest.current, files: next.files, rulesets: next.groups }))
     } catch {
       return toast('Déplacement annulé. Vérifiez le stockage local du navigateur.')
     }
     invalidate()
-    setFiles(next)
+    setFiles(next.files)
+    setGroups(next.groups)
+    if (next.file === file) setScope(next.scope)
     toast(
       undoing ? 'Déplacement annulé.' : 'Règle déplacée.',
-      undoing ? null : { before: files, after: next },
+      undoing ? null : { before: { files, groups, scope, file }, after: next },
     )
   }
   const drag = {
-    start(e, row) {
-      dragged.current = row
+    start(e, row, group) {
+      dragged.current = { row, group, includes }
       e.dataTransfer.effectAllowed = 'move'
       e.dataTransfer.setData('application/x-mowgli-rule', row.file)
     },
@@ -491,31 +494,53 @@ function Workspace({ existing, importedName, replace }) {
       dragged.current = null
       hint(null)
     },
-    dropZone(row, show) {
+    dropZone(row, show, group) {
+      const matches = (item) => item?.row === row && item?.group === group
       const position = (e) => {
         if (!row) return 'root'
         const bounds = e.currentTarget.getBoundingClientRect()
         const y = (e.clientY - bounds.top) / bounds.height
-        return y < 0.27 ? 'before' : y > 0.73 ? 'after' : 'inside'
+        return y < 1 / 3 ? 'before' : y > 2 / 3 ? 'after' : 'inside'
       }
       return {
-        'data-drop': dropHint?.row === row ? dropHint?.position : undefined,
+        'data-drop': matches(dropHint) ? dropHint.position : undefined,
         onDragOver(e) {
-          if (!dragged.current || row?.missing || dragged.current === row) return
+          if (!dragged.current || row?.missing || matches(dragged.current)) return
           e.preventDefault()
           e.dataTransfer.dropEffect = 'move'
           const pos = position(e)
-          if (dropHint?.row !== row || dropHint?.position !== pos) hint({ row, position: pos })
+          if (!matches(dropHint) || dropHint.position !== pos) hint({ row, group, position: pos })
         },
         onDragLeave(e) {
-          if (!e.currentTarget.contains(e.relatedTarget)) hint((old) => (old?.row === row ? null : old))
+          if (!e.currentTarget.contains(e.relatedTarget)) hint((old) => (matches(old) ? null : old))
         },
         onDrop(e) {
           if (!dragged.current) return
           e.preventDefault()
           const pos = position(e)
           try {
-            const next = moveRule(files, includes, dragged.current, row, pos)
+            const source = dragged.current
+            if (source.includes !== includes) throw Error('Le projet a changé. Recommencez le déplacement.')
+            const next = moveExplorerRule(
+              files,
+              groups,
+              includes,
+              source,
+              { row, group },
+              pos,
+              (name, owner) => analyzeProject(files, name, lists, parsed.current, configs, owner).valid,
+            )
+            if (next.alsoRemoved?.length) {
+              const names = next.alsoRemoved.join('\n')
+              const message = 'Ce déplacement retire aussi « ' + source.row.file + ' » des Rulesets suivants.'
+              if (!window.confirm(message + '\n\n' + names + '\n\nContinuer ?')) return
+            }
+            const containsActive = (r) => r.file === file || r.children.some(containsActive)
+            const movesActive = source.group === activeGroup || next.alsoRemoved?.includes(activeGroup?.name)
+            if (movesActive && containsActive(source.row)) {
+              next.file = file
+              next.scope = group?.name ?? null
+            }
             applyMove(next)
             if (pos === 'inside' || pos === 'root') show(true)
           } catch (error) {
@@ -858,11 +883,12 @@ function Workspace({ existing, importedName, replace }) {
       <RuleBranch
         key={row.file + ':' + (row.showName ? row.name : '')}
         row={row}
+        group={group}
         selected={(r) => activeGroup === group && selectedRule(r)}
         select={(r) => selectRule(r, group)}
         context={(e, row, expand) => ruleMenu(e, { row, parentGroup: group }, expand)}
         change={changeHeader}
-        drag={group ? null : drag}
+        drag={drag}
       />
     )
   }
@@ -1012,11 +1038,10 @@ function Workspace({ existing, importedName, replace }) {
                 Configuration
                 <span className="count">{configs.length}</span>
               </button>
-              <div className="row ruleFolder">
+              <div className="row ruleFolder" {...drag.dropZone(null, expand)}>
                 <button
                   className="folder"
-                  {...drag.dropZone(null, expand)}
-                  title="Déposer ici pour placer une règle à la racine"
+                  title="Déposer ici pour ajouter une règle à la fin de Standalone Rule"
                   onClick={() => expand(!open)}
                 >
                   {open ? <ChevronDown /> : <ChevronRight />}
@@ -1032,6 +1057,7 @@ function Workspace({ existing, importedName, replace }) {
               </div>
               {open && standalone.map((row) => renderRule(row))}
               <Rulesets
+                dropZone={drag.dropZone}
                 groups={groups}
                 roots={includes.roots}
                 edit={editGroup}
@@ -1469,7 +1495,7 @@ function Workspace({ existing, importedName, replace }) {
                   ))}
               {dialog === 'À propos' && (
                 <>
-                  <b>Mowgli Studio · 0.13.5</b>
+                  <b>Mowgli Studio · 0.15.0</b>
                   <p>
                     IDE indépendant pour le langage de politique Skyhigh SSE. Les fichiers et les paramètres
                     sont enregistrés dans ce navigateur. Utilisez Fichier → Exporter le projet pour les
@@ -1493,7 +1519,7 @@ function Workspace({ existing, importedName, replace }) {
       {note && (
         <div className="toast" role="status">
           {note}
-          {lastMove.current?.after === files && (
+          {lastMove.current?.after.files === files && lastMove.current.after.groups === groups && (
             <button className="textBtn" onClick={() => applyMove(lastMove.current.before, true)}>
               Annuler
             </button>
