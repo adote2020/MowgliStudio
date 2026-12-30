@@ -67,6 +67,29 @@ Sur un ID de liste, un nom passé à une fonction de liste ou un objet de config
 
 **Error Lens** affiche les erreurs en rouge et les avertissements en orange en fin de ligne. Survoler le message pour lire tous les diagnostics de la ligne. Désactiver **Paramètres → Error Lens** conserve les soulignements et l’onglet **Problèmes**. Ce réglage accompagne le projet exporté.
 
+### Formater le code
+
+**Édition → Formater le document** (**Maj+Alt+F**) aligne les blocs du fichier actif ou de la Root Policy. Studio ajuste les espaces et les sauts de ligne tout en préservant les chaînes, les commentaires et l’ordre des instructions. Si une chaîne ou un bloc reste ouvert, terminer la saisie avant de relancer le formatage.
+
+Dans **Paramètres**, choisir une indentation de **2, 4 ou 8 espaces**. L’option **Formater à l’enregistrement** applique le formatage avec **Ctrl+S** ou **Fichier → Enregistrer**. Elle est désactivée par défaut. La sauvegarde en arrière-plan laisse la saisie intacte. **Ctrl+Z** annule le formatage en une seule fois.
+
+### Documenter des routines
+
+Placer le curseur dans une routine et appuyer sur **Maj+Alt+D**, ou faire un clic droit sur une règle dans l’explorateur et choisir **Documenter la routine**. Pour traiter toutes les déclarations du fichier actif, choisir **Édition → Documenter toutes les routines du fichier**.
+
+Studio insère des commentaires entre `// @routine` et `// @endroutine`. Compléter la ligne **Description** avec l’intention de la règle. Relancer la commande après une modification pour actualiser les attributs, les variables partagées, les listes, les configurations, les `CALL`, les `INCLUDE` et les actions possibles. Les notes personnelles en commentaires `//` et la description sont conservées. Les balises générées décrivent les dépendances directes détectées dans le code. Elles ne prédisent pas la branche exécutée.
+
+### Suivre les tâches du projet
+
+Ouvrir **Affichage → TODO Tree** ou l’icône de liste dans la barre latérale. Studio regroupe par fichier les marqueurs **TODO**, **FIXME**, **BUG**, **HACK** et **NOTE** des commentaires `//` ou `#`, y compris dans les règles fermées et la Root Policy.
+
+```mowgli
+// TODO Vérifier les groupes du service Finance
+STRING host = MWG.Url.Host  # FIXME Traiter les domaines internes
+```
+
+Filtrer par texte ou par nom de fichier, choisir un marqueur puis cliquer sur une tâche pour atteindre sa ligne. Cliquer à nouveau sur le même marqueur pour enlever le filtre. La liste s’actualise pendant la saisie.
+
 ## Listes SSE
 
 Dans l’explorateur, utiliser **Listes SSE → +**. Le bouton de la barre latérale et le menu **Affichage → Listes SSE** ouvrent le même gestionnaire. Saisir un nom et choisir un type. Pour **Category** ou **MediaType**, cocher les entrées du catalogue. Pour une **MAP**, ajouter des paires clé-valeur avec des clés uniques et non vides. Pour les autres types, entrer une valeur par ligne. Cliquer sur **Enregistrer**.

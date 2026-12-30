@@ -57,6 +57,13 @@ function workspace() {
   }
 }
 
+test('Préférences de formatage facultatives, contrôlées et transférées', () => {
+  const project = workspace()
+  Object.assign(project.settings, { indent: 2, formatOnSave: true })
+  assert.deepEqual(importProject(exportProject(project)).settings, project.settings)
+  project.settings.indent = -1
+  assert.throws(() => importProject(exportProject(project)), /éditeur/)
+})
 test('Le choix Error Lens est facultatif et conservé au transfert', () => {
   const project = workspace()
   project.settings.errorLens = false

@@ -19,7 +19,7 @@ const priority = {
   '/': 5,
 }
 const tokenPattern = /\/\/[^\n]*|#[^\n]*|"(?:\\[^\n]|[^"\\\n])*"?|[A-Za-z_]\w*|\d+(?:\.\d+)?|==|!=|>=|<=|\S/g
-export function lex(src, lists = []) {
+export function lex(src, lists = [], includeComments = false) {
   const out = []
   // Traiter comme un jeton les ID connus, y compris les noms accentués ou avec tiret.
   const special = lists
@@ -36,7 +36,10 @@ export function lex(src, lists = []) {
       )
     : tokenPattern
   for (const m of src.matchAll(pattern)) {
-    if (m[0].startsWith('#') || m[0].startsWith('//')) continue
+    if (m[0].startsWith('#') || m[0].startsWith('//')) {
+      if (includeComments) out.push({ v: m[0], from: m.index, to: m.index + m[0].length, comment: true })
+      continue
+    }
     out.push({ v: m[0], from: m.index, to: m.index + m[0].length })
   }
   out.push({ v: '', from: src.length, to: src.length })

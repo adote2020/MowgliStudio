@@ -67,6 +67,29 @@ On a list ID, a name passed to a list lookup or a configuration object, **F12** 
 
 **Error Lens** shows errors in red and warnings in amber at the end of the line. Hover over the message to see all diagnostics on that line. Turning it off in **Settings → Error Lens** keeps the underlines and the **Problems** tab. Exported projects include this setting.
 
+### Format code
+
+Use **Edit → Format Document** (**Shift+Alt+F**) to indent blocks in the active file or Root Policy. Studio adjusts spaces and line breaks while preserving strings, comments and statement order. Close any unfinished strings or blocks before trying again.
+
+In **Settings**, choose **2, 4 or 8 spaces** for indentation. Enable **Format on save** to apply formatting on **Ctrl+S** or **File → Save**. This option is off by default. Background saves leave your typing untouched. Press **Ctrl+Z** to undo formatting in one step.
+
+### Document routines
+
+Place the cursor inside a routine and press **Shift+Alt+D**, or right-click a rule in the explorer and select **Document Routine**. To process every declaration in the active file, choose **Edit → Document All Routines in File**.
+
+Studio inserts comments between `// @routine` and `// @endroutine`. Fill in the **Description** line with the intent of the rule. Run the command again after editing to refresh attributes, shared variables, lists, configurations, `CALL` and `INCLUDE` targets and possible actions. Studio preserves your description and personal `//` comments. The generated tags describe direct dependencies found in the code. They do not predict which branch will run.
+
+### Track project tasks
+
+Choose **View → TODO Tree** or use the list icon on the activity bar. Studio groups **TODO**, **FIXME**, **BUG**, **HACK** and **NOTE** markers by file. It scans `//` and `#` comments across all rules, including closed files and Root Policy.
+
+```mowgli
+// TODO Check Finance group memberships
+STRING host = MWG.Url.Host  # FIXME Handle internal domains
+```
+
+Filter by text or filename, select a marker and click a task to jump to the line. Select the same marker again to clear the filter. The list updates as you type.
+
 ## SSE lists
 
 Click **+** next to **SSE lists** in the explorer. The sidebar button and **View → SSE lists** open the same manager. Enter a name, choose a type and fill in the values.

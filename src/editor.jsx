@@ -428,7 +428,7 @@ const frenchPhrases = {
   'Unfold line': 'Déplier la ligne', unfold: 'Déplier', 'folded code': 'Code replié',
   'Folded lines': 'Lignes repliées de', 'Unfolded lines': 'Lignes dépliées de', to: 'à',
 }
-export function CodeEditor({ file, program, onChange, onCursor, editor, cache, wrapLines, debugLine, locale, lines, togglePoint, errorLens, onDefinition }) {
+export function CodeEditor({ file, program, onChange, onCursor, editor, cache, wrapLines, debugLine, locale, lines, togglePoint, errorLens, onDefinition, indentSize }) {
   const { source, lists } = program
   const host = useRef(null),
     active = useRef(program),
@@ -469,7 +469,6 @@ export function CodeEditor({ file, program, onChange, onCursor, editor, cache, w
             info,
             parameters,
             folds,
-            indentUnit.of('    '),
             wrap.of([]),
             debug.of([]),
             autocompletion({
@@ -508,6 +507,8 @@ export function CodeEditor({ file, program, onChange, onCursor, editor, cache, w
   }, [file, lines, locale])
   useLayoutEffect(() => {
     const extensions = [
+      indentUnit.of(' '.repeat(indentSize)),
+      EditorState.tabSize.of(indentSize),
       EditorView.contentAttributes.of({ 'aria-label': tr('Éditeur MOWGLI'), spellcheck: 'false' }),
       EditorState.phrases.of(locale === 'fr' ? frenchPhrases : {}),
     ]
@@ -515,7 +516,7 @@ export function CodeEditor({ file, program, onChange, onCursor, editor, cache, w
       tr('Déclarez ici les valeurs partagées par toutes les routines.\nElles sont réinitialisées à chaque simulation.\n\nNUMBER compteur = 0\nSTRING domaine = MWG.Url.Host\nVECTOR<STRING> sites = "example.org", "example.net"'),
     ))
     editor.current.dispatch({ effects: editorLocale.reconfigure(extensions) })
-  }, [file, locale])
+  }, [file, locale, indentSize])
   useLayoutEffect(() => {
     editor.current.dispatch({ effects: listConfig.reconfigure(resources.of(lists)) })
   }, [lists, file])

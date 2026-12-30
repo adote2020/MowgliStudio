@@ -1,14 +1,20 @@
 import { currentLanguage, languages, setLanguage, tr } from './i18n.js'
 import { ExplorerPanel } from './ExplorerPanel.jsx'
 import { ProjectSearch } from './ProjectSearch.jsx'
+import { TodoTree } from './TodoTree.jsx'
+import { formatChanges, indentSizes } from './format.js'
+import { documentationChanges } from './routineDocs.js'
 import { symbolAt } from './navigation.js'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { undo, redo } from '@codemirror/commands'
+import { flushSync } from 'react-dom'
+import { undo, redo, isolateHistory } from '@codemirror/commands'
 import { openSearchPanel } from '@codemirror/search'
 import { startCompletion } from '@codemirror/autocomplete'
 import {
   Files,
+  ListTodo,
+  FileText,
   Search,
   BookOpen,
   Settings,
@@ -436,10 +442,51 @@ function Workspace({ existing, importedName, replace }) {
       move ? 7000 : 2700,
     )
   }
-  const save = () =>
-    toast(
-      persist() ? tr('Espace enregistré dans ce navigateur.') : tr('Stockage indisponible. Exportez votre projet.'),
-    )
+  function applyChanges(changes) {
+    const view = editor.current
+    if (changes.length) view.dispatch({ changes, annotations: isolateHistory.of('full'), scrollIntoView: true })
+    view.focus()
+  }
+  function formatDocument() {
+    try {
+      const changes = formatChanges(program, settings.indent)
+      applyChanges(changes)
+      if (!changes.length) toast(tr('Le code est déjà formaté.'))
+    } catch (error) {
+      toast(error.message)
+    }
+  }
+  function save() {
+    let warning
+    if (settings.formatOnSave) {
+      try {
+        const changes = formatChanges(program, settings.indent)
+        if (changes.length) flushSync(() => applyChanges(changes))
+      } catch (error) {
+        warning = error.message
+      }
+    }
+    toast(persist() ? warning || tr('Espace enregistré dans ce navigateur.') :
+      tr('Stockage indisponible. Exportez votre projet.'))
+  }
+  function documentRoutine(options = {}) {
+    try {
+      const position = editor.current.state.selection.main.head
+      const changes = documentationChanges(program, { position, ...options })
+      applyChanges(changes)
+      toast(changes.length ? tr('Documentation mise à jour.') : tr('Documentation déjà à jour.'))
+    } catch (error) {
+      toast(error.message)
+    }
+  }
+  // Ouvrir la règle avant d'insérer le commentaire pour conserver son historique d'annulation.
+  const [docRequest, requestDocs] = useState(null)
+  useEffect(() => {
+    if (docRequest && docRequest.file === file) {
+      requestDocs(null)
+      documentRoutine({ name: docRequest.routine, all: !docRequest.routine })
+    }
+  }, [docRequest, file])
   function invalidate() {
     if (result) {
       setMessages([infoLog(() => tr('Données modifiées · relancez la simulation.'))])
@@ -878,6 +925,13 @@ function Workspace({ existing, importedName, replace }) {
     focusMode(false)
     if (screenSmall()) showRight(false)
   }
+  function showTodos() {
+    toggle('')
+    setSide({ todos: true })
+    showLeft(true)
+    focusMode(false)
+    if (screenSmall()) showRight(false)
+  }
   function visit(row, remember = true, origin = editor.current.state.selection.main.head) {
     if (remember) {
       const line = editor.current.state.doc.lineAt(origin)
@@ -930,6 +984,9 @@ function Workspace({ existing, importedName, replace }) {
     Édition: [
       [tr('Annuler la modification'), cmd(undo), 'Ctrl+Z'],
       ['Rétablir', cmd(redo), 'Ctrl+Y'],
+      ['Formater le document', formatDocument, 'Maj+Alt+F'],
+      ['Documenter la routine', () => documentRoutine(), 'Maj+Alt+D', isRoot],
+      ['Documenter toutes les routines du fichier', () => documentRoutine({ all: true }), '', isRoot],
       ['Rechercher', cmd(openSearchPanel), 'Ctrl+F'],
       ['Rechercher dans le projet', () => showSearch(), 'Ctrl+Maj+F'],
       ['Aller à la définition', () => navigate(), 'F12'],
@@ -944,6 +1001,7 @@ function Workspace({ existing, importedName, replace }) {
     ],
     Affichage: [
       ['Explorateur', explorer],
+      ['TODO Tree', showTodos],
       [ROOT_POLICY, () => activate(ROOT_POLICY)],
       ['Configuration', manageConfigs],
       ['Listes SSE', () => manageLists(lists[0]?.id)],
@@ -968,6 +1026,13 @@ function Workspace({ existing, importedName, replace }) {
         return
       }
       if (dialog) return
+      if (e.altKey && e.shiftKey && !e.ctrlKey && !e.metaKey && ['f', 'd'].includes(e.key.toLowerCase())) {
+        e.preventDefault()
+        toggle('')
+        if (e.key.toLowerCase() === 'f') formatDocument()
+        else documentRoutine()
+        return
+      }
       if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'f') {
         e.preventDefault()
         showSearch()
@@ -1067,7 +1132,7 @@ function Workspace({ existing, importedName, replace }) {
           aria-label={target.group ? tr('Actions du Ruleset') : tr('Actions de la règle')}
           style={{
             left: Math.max(4, Math.min(target.x, window.innerWidth - 246)),
-            top: Math.max(4, Math.min(target.y, window.innerHeight - (target.group ? 86 : 295))),
+            top: Math.max(4, Math.min(target.y, window.innerHeight - (target.group ? 86 : 335))),
           }}
         >
           {target.row && (
@@ -1084,6 +1149,15 @@ function Workspace({ existing, importedName, replace }) {
           >
             <FilePlus2 size={16} /> {tr(target.group ? 'Créer une règle' : childTitle)}…
           </button>
+          {target.row && (
+            <button role="menuitem" onClick={() => {
+              requestDocs(target.row)
+              activate(target.row.file, target.parentGroup?.name)
+            }}>
+              <FileText size={16} />
+              {tr(target.row.ambiguous ? 'Documenter les routines' : 'Documenter la routine')}
+            </button>
+          )}
           {target.group && (
             <button
               role="menuitem"
@@ -1156,7 +1230,8 @@ function Workspace({ existing, importedName, replace }) {
         {!focus && (
           <div className="rail">
             <Icon icon={Files} title={tr('Explorateur')} active={left && !side} onClick={explorer} />
-            <Icon icon={Search} title={tr('Rechercher dans le projet')} active={left && !!side} onClick={() => showSearch()} />
+            <Icon icon={Search} title={tr('Rechercher dans le projet')} active={left && !!side && !side.todos} onClick={() => showSearch()} />
+            <Icon icon={ListTodo} title="TODO Tree" active={left && side?.todos} onClick={showTodos} />
             <Icon icon={Database} title={tr('Listes SSE')} onClick={() => manageLists(lists[0]?.id)} />
             <Icon icon={SlidersHorizontal} title="Configuration" onClick={manageConfigs} />
             <Icon icon={BookOpen} title={tr('Référence MOWGLI')} onClick={ref} />
@@ -1168,7 +1243,10 @@ function Workspace({ existing, importedName, replace }) {
         )}
         {!focus && left && (
           <ExplorerPanel simulatorOpen={right}>
-            {side ? (
+            {side?.todos ? (
+              <TodoTree files={files} programs={parsed.current} open={row => visit(row)}
+                close={() => { setSide(null); editor.current.focus() }} />
+            ) : side ? (
               <ProjectSearch files={files} mode={side} options={searchOptions} change={setSearchOptions}
                 open={row => visit(row)} close={() => { setSide(null); editor.current.focus() }}
                 search={() => showSearch()} />
@@ -1358,6 +1436,7 @@ function Workspace({ existing, importedName, replace }) {
             lines={points.get(file)}
             togglePoint={toggleBreakpoint}
             wrapLines={settings.wrap}
+            indentSize={settings.indent ?? 4}
             errorLens={settings.errorLens !== false}
             onDefinition={pos => navigate(false, pos)}
             debugLine={highlighted?.file === file ? highlighted.line : 0}
@@ -1520,7 +1599,7 @@ function Workspace({ existing, importedName, replace }) {
         <span>
           Ln {cursor[0]}, Col {cursor[1]}
         </span>
-        <span className="extras">{tr('Espaces : 4')}</span>
+        <span className="extras">{tr('Espaces : ')}{settings.indent ?? 4}</span>
         <span className="extras">UTF-8</span>
         <button onClick={ref}>
           <CodeXml />
@@ -1668,6 +1747,16 @@ function Workspace({ existing, importedName, replace }) {
                     />
                     {tr('Retour automatique à la ligne')}
                   </label>
+                  <label>
+                    {tr('Indentation')}
+                    <Select options={indentSizes} value={settings.indent ?? 4}
+                      labelFor={n => n + tr(' espaces')} onChange={n => configure({ ...settings, indent: Number(n) })} />
+                  </label>
+                  <label className="check">
+                    <input type="checkbox" checked={!!settings.formatOnSave}
+                      onChange={e => configure({ ...settings, formatOnSave: e.target.checked })} />
+                    {tr('Formater à l’enregistrement (Ctrl+S)')}
+                  </label>
                   <label className="check">
                     <input type="checkbox" checked={settings.errorLens !== false}
                       onChange={e => configure({ ...settings, errorLens: e.target.checked })} />
@@ -1693,7 +1782,7 @@ function Workspace({ existing, importedName, replace }) {
                   ))}
               {dialog === 'À propos' && (
                 <>
-                  <b>Mowgli Studio · 0.20.0</b>
+                  <b>Mowgli Studio · 0.21.0</b>
                   <p>
                     {tr('IDE indépendant pour le langage de politique Skyhigh SSE. Les fichiers et les paramètres sont enregistrés dans ce navigateur. Utilisez Fichier → Exporter le projet pour les partager ou les sauvegarder.')}
                   </p>

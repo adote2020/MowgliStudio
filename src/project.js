@@ -6,6 +6,7 @@ import { makeList, legacyListID, listIDs, upgradeLists } from './lists.js'
 import { makeConfig } from './configuration.js'
 import { simulatedCategories, withCategories } from './urlCategories.js'
 import { restoreRulesets } from './ruleSettings.js'
+import { indentSizes } from './format.js'
 
 const format = 'mowgli-studio-project'
 const version = 1
@@ -178,13 +179,17 @@ export function importProject(text) {
       ['Clair', 'Sombre'].includes(settings.theme) &&
       typeof settings.wrap === 'boolean' &&
       (settings.errorLens === undefined || typeof settings.errorLens === 'boolean') &&
+      (settings.indent === undefined || indentSizes.includes(settings.indent)) &&
+      (settings.formatOnSave === undefined || typeof settings.formatOnSave === 'boolean') &&
       fontSizes.some((n) => settings.size === n || settings.size === String(n)),
     tr('Préférences de l’éditeur invalides.'),
   )
   const { theme, size, wrap } = settings
   const groups = data.rulesets === undefined ? {} : { rulesets: restoreRulesets(data.rulesets, files) }
-  const lens = settings.errorLens === undefined ? {} : { errorLens: settings.errorLens }
-  return { files, file, tabs, lists, configs, ctx, ...groups, settings: { theme, size, wrap, ...lens } }
+  const editor = { theme, size, wrap }
+  for (const key of ['errorLens', 'indent', 'formatOnSave'])
+    if (settings[key] !== undefined) editor[key] = settings[key]
+  return { files, file, tabs, lists, configs, ctx, ...groups, settings: editor }
 }
 
 // Vérifier que l’analyseur peut charger les sources sans exécuter la politique.
