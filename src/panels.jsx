@@ -236,7 +236,7 @@ export function Simulator({ ctx, setCtx, result, go, close, run, chooseCategorie
             />
             {scpError && <small id="scpError" className="error" role="status">{scpError}</small>}
           </div>
-          <label>{tr('Utilisateur')}{input('user', UserRound)}</label>
+          <label title="MWG.Username() → STRING">{tr('Nom d’utilisateur')}{input('user', UserRound)}</label>
           <label>
             {tr('Groupe Utilisateurs')}
             <textarea
@@ -429,8 +429,8 @@ export function Generator({ insert, create }) {
     </div>
   )
 }
-export function Library({ insert }) {
-  const [q, setQ] = useState(''),
+export function Library({ insert, initial = '' }) {
+  const [q, setQ] = useState(initial),
     [mode, setMode] = useState('Tout')
   const matches = signatures.filter(
     (s) =>

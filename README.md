@@ -18,7 +18,7 @@ Le code, les noms de fichiers, les valeurs des listes et les libellés des catal
 
 [Télécharger le projet complet au format ZIP](https://github.com/adote2020/MowgliStudio/archive/refs/heads/main.zip), extraire l’archive et ouvrir [dist/index.html](dist/index.html) dans Chrome ou Edge. Le fichier contient l’application, les polices et les références de signatures. Pour le déplacer sur un autre ordinateur, seul ce fichier est nécessaire.
 
-1. Le fichier **filtrage-web.mwg** contient une règle de démonstration. Avec les valeurs initiales, la branche du domaine de confiance appelle `MWG.Allow`.
+1. Ouvrir **filtrage-web.mwg**. Avec le champ **Nom d’utilisateur** vide, la règle ne prend aucune décision. Saisir `demo@example.org` dans ce champ et cliquer sur **Simuler** pour déclencher `MWG.Allow` sur le domaine de confiance.
 2. Dans **Simulateur**, saisir `https://example.org/doc`, puis **Simuler** ou **Ctrl+Entrée**. La règle appelle `MWG.Block`. Cliquer sur une ligne de la console pour retrouver l’instruction. **Variables** affiche les dernières valeurs observées.
 3. Essayer `https://example.net/`. La règle ne prend aucune décision. Aucun accès réseau n’est effectué vers les URL saisies.
 4. Essayer **telechargements.mwg** avec le déclencheur **Web.Response** et `https://example.net/outils.exe`.
@@ -51,6 +51,21 @@ Pour échanger uniquement une règle, utiliser **Fichier → Exporter le fichier
 - Le livre ouvre la référence locale. Les noms `arg1`, `arg2` insérés par la bibliothèque sont à remplacer par vos arguments.
 - Dans **Paramètres**, choisir le thème, la taille et le retour à la ligne. Le séparateur de la console est déplaçable.
 - Pour lire les noms de règles longs, faites glisser le bord droit de l’explorateur. Le navigateur mémorise la largeur choisie. Un double-clic sur le séparateur rétablit la largeur initiale. Au clavier, placez le focus sur le séparateur avec **Tab**, puis utilisez **←** ou **→** pour ajuster la largeur et **Entrée** pour la réinitialiser.
+
+### Naviguer et rechercher dans le projet
+
+| Action du menu Édition | Raccourci | Résultat |
+|---|---|---|
+| Aller à la définition | **F12** ou **Ctrl+clic** | Ouvre la déclaration, même dans un onglet fermé. |
+| Trouver toutes les références | **Maj+F12** | Regroupe les déclarations et les utilisations par fichier. Cliquer sur un résultat pour sélectionner le passage. |
+| Position précédente | **Alt+←** | Revient à la position précédant le saut. |
+| Rechercher dans le projet | **Ctrl+Maj+F** ou la loupe | Recherche du texte dans toutes les règles et la Root Policy, commentaires compris. Les options permettent de respecter la casse et de chercher un mot entier. |
+
+Par exemple, placer le curseur sur le nom dans `CALL "Telechargements"`, puis appuyer sur **F12**. Sur la déclaration de la routine, **Maj+F12** retrouve les appels et les `INCLUDE` associés. Les références tiennent compte de la portée des variables locales, globales et partagées dans un Ruleset.
+
+Sur un ID de liste, un nom passé à une fonction de liste ou un objet de configuration, **F12** ouvre la fiche correspondante. Sur une fonction, il ouvre la référence MOWGLI. Sur la clé de `MWG.UserDefinedVar` ou `MWG.ConnectionVariablesGet`, il retrouve les écritures. En présence de plusieurs définitions, choisir dans le panneau des références. Les noms calculés uniquement à l’exécution nécessitent une recherche textuelle.
+
+**Error Lens** affiche les erreurs en rouge et les avertissements en orange en fin de ligne. Survoler le message pour lire tous les diagnostics de la ligne. Désactiver **Paramètres → Error Lens** conserve les soulignements et l’onglet **Problèmes**. Ce réglage accompagne le projet exporté.
 
 ## Listes SSE
 
@@ -173,6 +188,18 @@ IF Contains(vect, "Accès VPN") THEN {
 La recherche ignore la casse du nom. Un compte inconnu renvoie `[]` avec un avertissement. Un compte enregistré sans groupe renvoie `[]` sans avertissement. Pour tester le compte du simulateur, remplacez `"thierry"` par `MWG.Username()`. La lecture conserve les groupes de la transaction. Utilisez `MWG.SetUserGroups(vect)` pour les remplacer explicitement.
 
 Chaque objet de type `MWG.AzureDirLookupSetting` dispose de son propre annuaire. Les données restent dans le navigateur et figurent dans les exports de projet. Utilisez des données fictives. Le simulateur ne contacte pas Microsoft Graph.
+
+## Parcours visuel des règles
+
+Lancez une simulation et ouvrez **Parcours** dans le panneau du bas, ou choisissez **Affichage → Parcours**. Vous pouvez aussi lancer la simulation depuis cet onglet. Le schéma se lit de gauche à droite. Les numéros indiquent l’ordre des passages. Un même appel répété dans une boucle possède une carte par passage.
+
+- Les liens **CALL** en bleu indiquent les appels immédiats. Les liens **INCLUDE** en violet mènent aux règles enfants évaluées à la fin de la routine parente.
+- Une carte grisée signale une règle désactivée ou un déclencheur incompatible. Une branche jamais atteinte reste absente. La carte qui arrête la simulation indique la décision ou l’erreur et sa ligne.
+- Cliquez sur une carte pour ouvrir la règle, ou sur **CALL** ou **INCLUDE** pour retrouver l’instruction dans le parent. L’icône de débogage ouvre les variables à l’étape enregistrée.
+- Les flèches et le bouton de lecture parcourent la trace sans exécuter le code à nouveau. Pour avancer réellement dans le programme, utilisez **F10** et **F5**. En pause, seuls les passages déjà atteints apparaissent.
+- Agrandissez le panneau en tirant son bord supérieur. Utilisez le zoom et **Ajuster le schéma** pour les grands projets. Le schéma conserve les 1 000 premiers passages et indique le nombre de passages omis.
+
+**Essai guidé.** Sauvegardez votre projet avant d’importer [parcours.mowgli.json](exemples/parcours.mowgli.json). Simulez le Ruleset **Filtrage Web** avec `Web.Request`. Vous verrez six passages sur trois niveaux. Remplacez ensuite l’URL par `https://blocked.example.org/` et relancez le Ruleset. La règle **Domaine** bloque la requête avant **Decision**.
 
 ## Débogage et sortie console
 
@@ -456,6 +483,8 @@ La console affiche successivement `poste.example.org` et `desktop-demo`. Les deu
 Le générateur propose les deux champs et permet de choisir la clé SCP. Studio enregistre ces données dans le navigateur et dans les projets exportés. Avant de partager un projet, remplacer les données réelles du poste par des valeurs fictives.
 
 ### Simuler les groupes Active Directory
+
+Le champ **Nom d’utilisateur** est vide par défaut et après réinitialisation du simulateur. `MWG.Username()` renvoie la valeur saisie ou une chaîne vide pour simuler un utilisateur anonyme.
 
 Dans **Simulateur → Groupe Utilisateurs**, saisir les groupes AD de l’utilisateur, un par ligne ou séparés par des virgules. Un nom distinctif commençant par `CN=` occupe une ligne entière, par exemple `CN=Support,OU=Groupes,DC=exemple,DC=fr`. Un champ vide donne un vecteur vide. Studio enregistre la saisie dans le projet et ne se connecte pas à l’annuaire.
 

@@ -123,7 +123,8 @@ test('Les règles de démonstration peuvent être regroupées dans les deux sens
   for (const order of [names, [...names].reverse()]) {
     const policy = analyzePolicy(examples, [], new Map(), undefined, group('Exemples', ...order))
     assert.deepEqual(policy.issues, [])
-    assert.equal(simulate(policy, defaults).decision, 'allowed')
+    assert.equal(simulate(policy, defaults).decision, 'neutral')
+    assert.equal(simulate(policy, { ...defaults, user: 'demo@example.org' }).decision, 'allowed')
   }
 })
 

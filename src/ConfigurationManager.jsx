@@ -8,9 +8,10 @@ import './configuration.css'
 
 const empty = { id: '', type: internal, description: '' }
 
-export function ConfigurationManager({ configs, commit, close, insert }) {
-  const [selected, select] = useState(configs[0]?.id)
-  const [draft, setDraft] = useState(configs[0] || empty)
+export function ConfigurationManager({ configs, commit, close, insert, initial }) {
+  const first = configs.find(c => c.id === initial) ?? configs[0]
+  const [selected, select] = useState(first?.id)
+  const [draft, setDraft] = useState(first || empty)
   const [filter, search] = useState('')
   const [error, setError] = useState('')
   const [deleting, confirmDelete] = useState(false)

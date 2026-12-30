@@ -60,7 +60,13 @@ function parse(src, lists, file, globals = [], configs = defaultConfigs, binding
     settings.push(node)
     return node
   }
-  const inherited = new Map(globals.map((s) => [s.name, s.type]))
+  const inherited = new Map(globals.map((s) => [s.name, { type: s.type, file: ROOT_POLICY }]))
+  const references = []
+  function variable(t) {
+    const origin = scope.get(t.v)
+    if (origin) references.push({ t, origin })
+    return origin?.type
+  }
   const ids = new Map(lists.flatMap((l) => listIDs(l).map((id) => [id, l])))
   const ts = lex(src, lists),
     issues = [],
@@ -119,6 +125,7 @@ function parse(src, lists, file, globals = [], configs = defaultConfigs, binding
     return name + '<' + item + '>'
   }
   function call(t, name, subject) {
+    const nameEnd = at(-1).to
     const args = subject ? [subject] : []
     const open = eat('(')
     if (open) {
@@ -162,7 +169,7 @@ function parse(src, lists, file, globals = [], configs = defaultConfigs, binding
           '.',
       )
     }
-    const node = { kind: 'call', name, args, type: result, t, from: t.from, to: at(-1).to, open: open?.from }
+    const node = { kind: 'call', name, nameEnd, args, type: result, t, from: t.from, to: at(-1).to, open: open?.from }
     const lookup = lookups.get(name)
     if (lookup && !lookup.exists && args[0]?.kind === 'literal' && args[0].type === 'STRING') {
       const list =
@@ -198,6 +205,7 @@ function parse(src, lists, file, globals = [], configs = defaultConfigs, binding
     }
     if (ids.has(s) && !scope.has(s)) {
       const list = ids.get(s)
+      references.push({ t, list })
       next()
       return { kind: 'list', name: s, type: listTypes.get(list.kind).type, t, list }
     }
@@ -207,7 +215,7 @@ function parse(src, lists, file, globals = [], configs = defaultConfigs, binding
     }
     if (eat('TRUE') || eat('FALSE')) return { kind: 'literal', value: s === 'TRUE', type: 'BOOLEAN', t }
     id()
-    if (scope.has(s)) return { kind: 'var', name: s, type: scope.get(s), t }
+    if (scope.has(s)) return { kind: 'var', name: s, type: variable(t), t }
     let name = s
     if (is('.') && !index.has(name)) {
       next()
@@ -390,7 +398,7 @@ function parse(src, lists, file, globals = [], configs = defaultConfigs, binding
       }
       header.to = at(-1).to
       const attributes = routineAttributes(header)
-      const node = { kind: 'routine', name, t, events, attributes, header, visible: [...scope.keys()] }
+      const node = { kind: 'routine', name, nameToken: n, t, events, attributes, header, visible: [...scope.keys()] }
       symbols.push(node)
       const old = routine
       routine = name
@@ -418,7 +426,7 @@ function parse(src, lists, file, globals = [], configs = defaultConfigs, binding
         node.declarations = [...declarations.values()]
         for (const decl of node.declarations) {
           decl.conditional = true
-          scope.set(decl.name, decl.type)
+          scope.set(decl.name, { type: decl.type, file })
         }
       }
       return node
@@ -426,14 +434,16 @@ function parse(src, lists, file, globals = [], configs = defaultConfigs, binding
     if (eat('LOOP') || eat('FOR')) {
       let name
       if (s === 'FOR') {
-        name = id().v
+        const token = id()
+        name = token.v
+        variable(token)
         need('IN')
       }
       const x = expression()
       if (name) {
         need('DO')
         if (!scope.has(name)) report(t, tr('Variable de boucle inconnue.'))
-        else check(x.t, x.type, 'VECTOR<' + scope.get(name) + '>')
+        else check(x.t, x.type, 'VECTOR<' + scope.get(name).type + '>')
       } else check(x.t, x.type, 'NUMBER')
       loop++
       try {
@@ -481,7 +491,7 @@ function parse(src, lists, file, globals = [], configs = defaultConfigs, binding
             ? tr('La liste « ') + s + tr(' » est en lecture seule. Modifiez-la dans Listes SSE.')
             : tr('Variable non déclarée « ') + s + ' ».',
         )
-      const tp = scope.get(s) || '?'
+      const tp = variable(t) || '?'
       return { kind: 'assign', name: s, type: tp, x: init(tp), t }
     }
     let n = 1
@@ -508,8 +518,8 @@ function parse(src, lists, file, globals = [], configs = defaultConfigs, binding
         )
       }
       const x = eat('=') ? init(tp) : null
-      scope.set(name, tp)
-      const node = { kind: 'declare', name, type: tp, t, x, sorted: t.sorted, routine }
+      scope.set(name, { type: tp, file, from: nt.from })
+      const node = { kind: 'declare', name, nameToken: nt, type: tp, t, x, sorted: t.sorted, routine }
       symbols.push(node)
       return node
     }
@@ -527,7 +537,7 @@ function parse(src, lists, file, globals = [], configs = defaultConfigs, binding
           const variables = rulesetVariables({ bindings }, at().from)
           if (variables !== previous) {
             scope = new Map(inherited)
-            for (const s of variables) scope.set(s.name, s.type)
+            for (const s of variables) scope.set(s.name, s)
             previous = variables
           }
         }
@@ -571,6 +581,7 @@ function parse(src, lists, file, globals = [], configs = defaultConfigs, binding
     roots,
     issues,
     symbols,
+    references,
     calls,
     invocations,
     line,
@@ -688,7 +699,7 @@ function rulesetScopes(layout) {
       } else if (publish && node.kind === 'declare') {
         const { name, type, t } = node
         if (!declared.has(name))
-          declared.set(name, { name, type, file: program.file, line: program.line(t.from) })
+          declared.set(name, { name, type, file: program.file, line: program.line(t.from), from: node.nameToken.from })
         bindings.exported.add(t.from)
       } else calls(program, node, depth)
     }
@@ -706,7 +717,7 @@ function rulesetScopes(layout) {
 }
 
 // Ne proposer que les clés connues sans exécuter les règles.
-function staticKey(node) {
+export function staticKey(node) {
   const pending = [node], parts = []
   while (pending.length) {
     const part = pending.pop()
@@ -804,6 +815,7 @@ function link(entry, programs, allRules = false, ruleset, members = ruleset?.mem
     issues,
     valid: !issues.some((i) => i.severity === 'error'),
     resolveRoutine,
+    programs,
     routineRefs,
     userDefinedRefs: () => temporaryRefs(programs, 'MWG.SetUserDefinedVar'),
     connectionRefs: () => temporaryRefs(programs, 'MWG.ConnectionVariablesAdd'),

@@ -18,7 +18,7 @@ The interface changes immediately. Your browser remembers the language independe
 
 To work offline, [download the project ZIP](https://github.com/adote2020/MowgliStudio/archive/refs/heads/main.zip), extract it and open [dist/index.html](dist/index.html) in Chrome or Edge. This file contains the application, fonts and signature reference. To run Studio on another computer, you only need this HTML file.
 
-1. Open **filtrage-web.mwg**. With the default simulator settings, the trusted domain branch calls `MWG.Allow`.
+1. Open **filtrage-web.mwg**. With **Username** empty, the rule makes no decision. Enter `demo@example.org` in this field and click **Simulate** to trigger `MWG.Allow` on the trusted domain.
 2. In **Simulator**, set **Target URL** to `https://example.org/doc`, then click **Simulate** or press **Ctrl+Enter**. This time the rule calls `MWG.Block`. Click a console entry to jump to the statement. **Variables** shows the last observed values.
 3. Try `https://example.net/`. The rule makes no decision. The simulator never sends network requests to the URLs you enter.
 4. Open **telechargements.mwg**, set **Trigger** to **Web.Response** and try `https://example.net/outils.exe`.
@@ -51,6 +51,21 @@ To share just one rule, use **File → Export file** and **File → Import file�
 - Click the book icon to open the local **MOWGLI reference**. Replace placeholders such as `arg1` and `arg2` with your own arguments.
 - Open **Settings** to choose the theme, editor font size and word wrap. Drag the divider above the console to resize it.
 - Drag the right edge of the explorer to read long rule names. Your browser remembers the width. Double-click the divider to restore the default width. To use the keyboard, press **Tab** to focus the divider, then **←** or **→** to resize and **Enter** to reset.
+
+### Navigate and search the project
+
+| Edit menu command | Shortcut | Result |
+|---|---|---|
+| Go to Definition | **F12** or **Ctrl+click** | Opens the declaration, including files with no open tab. |
+| Find All References | **Shift+F12** | Groups definitions and uses by file. Click a result to select the matching code. |
+| Go Back | **Alt+←** | Returns to the position before the jump. |
+| Search in Project | **Ctrl+Shift+F** or the magnifying glass | Searches all rules and Root Policy, including comments. Use the match case and whole word options to narrow the results. |
+
+For example, place the cursor on the name in `CALL "Telechargements"` and press **F12**. From the routine declaration, press **Shift+F12** to find related calls and `INCLUDE` statements. References respect local, global and shared Ruleset variable scopes.
+
+On a list ID, a name passed to a list lookup or a configuration object, **F12** opens the corresponding entry. On a function, it opens the MOWGLI reference. On a key in `MWG.UserDefinedVar` or `MWG.ConnectionVariablesGet`, it finds the writes. If there are multiple definitions, choose one in the references panel. Use text search for names computed only at runtime.
+
+**Error Lens** shows errors in red and warnings in amber at the end of the line. Hover over the message to see all diagnostics on that line. Turning it off in **Settings → Error Lens** keeps the underlines and the **Problems** tab. Exported projects include this setting.
 
 ## SSE lists
 
@@ -179,6 +194,18 @@ IF Contains(vect, "Accès VPN") THEN {
 Username matching is case-insensitive. An unknown user returns `[]` with a warning. A known user with no groups returns `[]` without a warning. To test the simulated account, replace `"thierry"` with `MWG.Username()`. The lookup leaves the transaction’s groups unchanged. Use `MWG.SetUserGroups(vect)` to replace them explicitly.
 
 Each `MWG.AzureDirLookupSetting` object has its own directory. The browser stores these entries and project exports include them. Use fictional data. The simulator makes no Microsoft Graph requests.
+
+## Visual rule flow
+
+Run a simulation and open **Flow** in the bottom panel, or choose **View → Flow**. You can also start the simulation from this tab. Read the diagram from left to right. Numbers show the order of visits. Repeated calls in a loop create one card per visit.
+
+- Blue **CALL** links show immediate calls. Purple **INCLUDE** links lead to children evaluated at the end of their parent routine.
+- Dimmed cards identify disabled rules and trigger mismatches. Branches that were never reached stay out of the diagram. The card that stops the simulation shows the decision or error and the corresponding line.
+- Click a card to open its rule, or click **CALL** or **INCLUDE** to find the instruction in the parent. The debug icon opens the variables at the recorded step.
+- Use the arrows and playback button to review the trace without running code again. To advance execution, use **F10** and **F5**. While paused, the diagram shows only visits reached so far.
+- Drag the top edge of the panel to resize it. Use the zoom controls and **Fit diagram** for larger projects. The diagram retains the first 1,000 visits and reports any additional visits omitted.
+
+**Try it.** Back up your project before importing [parcours.mowgli.json](exemples/parcours.mowgli.json). Simulate the **Filtrage Web** ruleset with `Web.Request`. You will see six visits across three levels. Then change the URL to `https://blocked.example.org/` and run the ruleset again. **Domaine** blocks the request before **Decision** runs.
 
 ## Debugging and console output
 
@@ -466,6 +493,8 @@ The console prints `poste.example.org` followed by `desktop-demo`. The two field
 The generator offers both fields and lets you choose the SCP key. Studio saves these values in the browser and in exported projects. Replace real device data with fictional values before sharing a project.
 
 ### Simulate Active Directory groups
+
+The **Username** field starts empty and clears when you reset the simulator. `MWG.Username()` returns the entered value or an empty string to simulate an anonymous user.
 
 In **Simulator → User groups**, enter the user’s AD groups on separate lines or separate them with commas. Give each distinguished name starting with `CN=` its own line, for example `CN=Support,OU=Groups,DC=example,DC=org`. An empty field produces an empty vector. Studio saves the input with the project and does not connect to a directory.
 

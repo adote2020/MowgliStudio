@@ -1,5 +1,7 @@
 import { currentLanguage, languages, setLanguage, tr } from './i18n.js'
 import { ExplorerPanel } from './ExplorerPanel.jsx'
+import { ProjectSearch } from './ProjectSearch.jsx'
+import { symbolAt } from './navigation.js'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { undo, redo } from '@codemirror/commands'
@@ -45,6 +47,7 @@ import {
   HardDrive,
   ArrowRight,
   Bug,
+  Workflow,
   Split,
   Database,
   Globe2,
@@ -67,6 +70,7 @@ import { analyzeProject, analyzePolicy, analyzeStandalone, ROOT_POLICY } from '.
 import { createSimulation } from './runtime.js'
 import { movePoints, restoreBreakpoints, togglePoint } from './breakpoints.js'
 import { Debugger, VariableType, variableKey } from './Debugger.jsx'
+import { RuleFlow } from './RuleFlow.jsx'
 import { ListManager } from './ListManager.jsx'
 import { ConfigurationManager } from './ConfigurationManager.jsx'
 import { defaultConfigs } from './configuration.js'
@@ -94,7 +98,10 @@ import './lists.css'
 const key = 'mowgli-studio-v1'
 function read() {
   try {
-    return JSON.parse(localStorage.getItem(key))
+    const saved = JSON.parse(localStorage.getItem(key))
+    // Les versions précédentes enregistraient automatiquement l'adresse d'exemple.
+    if (!saved?.usernameExplicit && saved?.ctx?.user === 'jean@entreprise.fr') saved.ctx.user = ''
+    return saved
   } catch {
     return null
   }
@@ -203,7 +210,7 @@ const screenSmall = () => window.innerWidth <= 930
 function App() {
   const [session, setSession] = useState(() => ({ initial: read(), revision: 0 }))
   function replace(project, name) {
-    installProject(project, (json) => localStorage.setItem(key, json))
+    installProject({ ...project, usernameExplicit: true }, (json) => localStorage.setItem(key, json))
     // Une session neuve sépare les caches, les historiques d’édition et le débogueur.
     setSession((previous) => ({ initial: project, revision: previous.revision + 1, name }))
   }
@@ -251,11 +258,24 @@ function Workspace({ existing, importedName, replace }) {
   const [lists, setLists] = useState(() => upgradeLists(existing?.lists || []))
   const [incoming, setIncoming] = useState(null)
   const [configs, setConfigs] = useState(() => existing?.configs?.map(withDirectory) ?? defaultConfigs)
-  const manageConfigs = () => modal('Configuration')
+  const [resourceName, setResourceName] = useState('')
+  const manageConfigs = () => openResource('Configuration')
+  function openResource(title, name = '') {
+    setResourceName(name)
+    modal(title)
+  }
   const [initialList, chooseList] = useState(null)
   const [settings, configure] = useState(
     existing?.settings || { size: 14, wrap: screenSmall(), theme: 'Sombre' },
   )
+  const [side, setSide] = useState(null)
+  const [searchOptions, setSearchOptions] = useState({ query: '', matchCase: false, wholeWord: false })
+  const backStack = useRef([])
+  useEffect(() => {
+    // Les positions des références sont liées à une version précise du projet.
+    setSide(old => old?.item ? null : old)
+    backStack.current = []
+  }, [files, groups, lists, configs])
   const [saved, setSaved] = useState(true)
   const [left, showLeft] = useState(window.innerWidth > 1070),
     [right, showRight] = useState(!screenSmall())
@@ -309,21 +329,31 @@ function Workspace({ existing, importedName, replace }) {
   const paused = validResult?.session
   const [step, setStep] = useState(null)
   const debugOpen = page === 'Débogage' && bottom && !focus
+  const flowOpen = page === 'Parcours' && bottom && !focus
+  const [flowLocation, setFlowLocation] = useState(null)
+  function visitRule(name, line, index) {
+    setStep(index ?? null)
+    setFlowLocation({ file: name, line })
+    showLocation(name, line, false)
+  }
   const stepIndex = validResult
     ? Math.min(step ?? preferredStep(validResult), validResult.history.length - 1)
     : 0
   const variables = step != null && validResult ? validResult.history[stepIndex].vars : validResult?.vars
+  const highlighted = flowOpen && validResult && flowLocation
+    ? flowLocation
+    : (debugOpen || paused) && validResult?.history[stepIndex]
   function preferredStep(r) {
     const failed = r.history.findIndex((s) => s.ok === false)
     return r.decision === 'unknown' || failed === -1 ? r.history.length - 1 : failed
   }
-  function showLocation(name, line, focus = true, column = 1) {
-    if (!name || name === file) return go(line, column, focus)
+  function showLocation(name, line, focus = true, column = 1, length = 0) {
+    if (!name || name === file) return go(line, column, focus, length)
     if (!Object.hasOwn(files, name)) return
     setTabs((t) => (t.includes(name) ? t : [...t, name]))
     setFile(name)
     requestAnimationFrame(() => {
-      if (latest.current.file === name) go(line, column, focus)
+      if (latest.current.file === name) go(line, column, focus, length)
     })
   }
   function inspect(i) {
@@ -365,7 +395,7 @@ function Workspace({ existing, importedName, replace }) {
     ]
   }
   const latest = useRef({})
-  latest.current = { files, file, tabs, ctx, settings, lists, configs, rulesets: groups, breakpoints }
+  latest.current = { files, file, tabs, ctx, settings, lists, configs, rulesets: groups, breakpoints, usernameExplicit: true }
   function manageLists(id) {
     chooseList(id)
     modal('Listes SSE')
@@ -440,7 +470,7 @@ function Workspace({ existing, importedName, replace }) {
     if (!paused && (name !== file || group !== scope)) {
       setResult(null)
       setMessages([infoLog(() => tr('Ouverture de ') + name)])
-      setPage('Console')
+      if (!flowOpen) setPage('Console')
     }
     setFile(name)
     setTabs((t) => (t.includes(name) ? t : [...t, name]))
@@ -716,11 +746,12 @@ function Workspace({ existing, importedName, replace }) {
     a.click()
     setTimeout(() => URL.revokeObjectURL(url), 2000)
   }
-  function go(line, col = 1, focusEditor = true) {
+  function go(line, col = 1, focusEditor = true, length = 0) {
     if (!line) return
     const v = editor.current,
       l = v.state.doc.line(Math.min(line, v.state.doc.lines))
-    v.dispatch({ selection: { anchor: Math.min(l.to, l.from + col - 1) }, scrollIntoView: true })
+    const head = Math.min(l.to, l.from + col - 1)
+    v.dispatch({ selection: { anchor: Math.min(head + length, v.state.doc.length), head }, scrollIntoView: true })
     if (focusEditor) v.focus()
     if (screenSmall()) {
       showRight(false)
@@ -751,7 +782,8 @@ function Workspace({ existing, importedName, replace }) {
     insert(code)
   }
   function panel(p) {
-    if (p === 'Débogage' && screenSmall()) {
+    if (p !== 'Parcours') setFlowLocation(null)
+    if ((p === 'Débogage' || p === 'Parcours') && screenSmall()) {
       showRight(false)
       showLeft(false)
     }
@@ -813,22 +845,64 @@ function Workspace({ existing, importedName, replace }) {
   function runSimulation(target, single, session) {
     const r = execute(target, ctx, files, points, single, session)
     setResult(r)
+    setFlowLocation(null)
     setMessages(output(r))
     if (r.session || session || single) {
       setStep(r.history.length - 1)
-      panel('Débogage')
+      panel(flowOpen ? 'Parcours' : 'Débogage')
       showLocation(r.file, r.line, false)
       return
     }
     setStep(null)
+    if (flowOpen) return panel('Parcours')
     panel('Console')
     showRight(true)
     if (screenSmall()) showLeft(false)
   }
   function explorer() {
-    showLeft(!left || focus)
+    showLeft(!left || focus || !!side)
+    setSide(null)
     focusMode(false)
     if (screenSmall()) showRight(false)
+  }
+  function showSearch(item = null) {
+    if (!item) {
+      const state = editor.current.state
+      const { from, to } = state.selection.main
+      const selection = state.sliceDoc(from, to)
+      if (selection && !selection.includes('\n')) setSearchOptions(old => ({ ...old, query: selection }))
+    }
+    toggle('')
+    setSide({ item })
+    showLeft(true)
+    focusMode(false)
+    if (screenSmall()) showRight(false)
+  }
+  function visit(row, remember = true, origin = editor.current.state.selection.main.head) {
+    if (remember) {
+      const line = editor.current.state.doc.lineAt(origin)
+      backStack.current.push({ file, line: line.number, column: origin - line.from + 1, group: scope })
+      if (backStack.current.length > 100) backStack.current.shift()
+    }
+    setScope(row.group ?? null)
+    showLocation(row.file, row.line, true, row.column, row.to - row.from || 0)
+    if (window.innerWidth <= 1070) showLeft(false)
+  }
+  function goBack() {
+    const last = backStack.current.pop()
+    if (last) visit(last, false)
+  }
+  function navigate(all = false, pos = editor.current.state.selection.main.head) {
+    const item = symbolAt({ files, file, groups, activeGroup, lists, configs, cache: parsed.current }, pos)
+    if (!item) return toast(tr('Aucun symbole identifiable à cet emplacement.'))
+    if (all) return showSearch(item)
+    if (item.kind === 'list') return manageLists(item.name)
+    if (item.kind === 'config') return openResource('Configuration', item.name)
+    if (item.kind === 'catalog') return openResource('Référence MOWGLI', item.name)
+    const definitions = item.rows.filter(row => row.definition)
+    if (!definitions.length) return toast(tr('Aucune définition trouvée dans le projet.'))
+    if (definitions.length > 1) return showSearch(item)
+    visit(definitions[0], true, pos)
   }
   function simulator() {
     showRight(!right || focus)
@@ -839,7 +913,7 @@ function Workspace({ existing, importedName, replace }) {
     editor.current.focus()
     fn(editor.current)
   }
-  const ref = () => modal('Référence MOWGLI'),
+  const ref = () => openResource('Référence MOWGLI'),
     generator = () => modal('Générer une règle')
   const menus = {
     Fichier: [
@@ -857,6 +931,10 @@ function Workspace({ existing, importedName, replace }) {
       [tr('Annuler la modification'), cmd(undo), 'Ctrl+Z'],
       ['Rétablir', cmd(redo), 'Ctrl+Y'],
       ['Rechercher', cmd(openSearchPanel), 'Ctrl+F'],
+      ['Rechercher dans le projet', () => showSearch(), 'Ctrl+Maj+F'],
+      ['Aller à la définition', () => navigate(), 'F12'],
+      ['Trouver toutes les références', () => navigate(true), 'Maj+F12'],
+      ['Position précédente', goBack, 'Alt+←'],
       ['Suggestions', cmd(startCompletion), 'Ctrl+Espace'],
       ['Basculer un point d’arrêt', toggleBreakpoint, 'F9'],
       ['Supprimer tous les points d’arrêt', () => setPoints(new Map()), '', !points.size],
@@ -870,6 +948,7 @@ function Workspace({ existing, importedName, replace }) {
       ['Configuration', manageConfigs],
       ['Listes SSE', () => manageLists(lists[0]?.id)],
       ['Simulateur', simulator],
+      ['Parcours', () => panel('Parcours')],
       ['Console', () => showBottom(!bottom)],
       ['Mode concentration', () => focusMode(!focus)],
       ['Paramètres', () => modal('Paramètres')],
@@ -889,6 +968,18 @@ function Workspace({ existing, importedName, replace }) {
         return
       }
       if (dialog) return
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'f') {
+        e.preventDefault()
+        showSearch()
+        return
+      }
+      if (e.key === 'F12' || (e.altKey && e.key === 'ArrowLeft' && backStack.current.length)) {
+        e.preventDefault()
+        toggle('')
+        if (e.key === 'F12') navigate(e.shiftKey)
+        else goBack()
+        return
+      }
       if (e.ctrlKey || e.metaKey) {
         const act = { s: save, Enter: simulateNow }[e.key]
         if (act) {
@@ -1064,8 +1155,8 @@ function Workspace({ existing, importedName, replace }) {
       <main>
         {!focus && (
           <div className="rail">
-            <Icon icon={Files} title={tr('Explorateur')} active={left} onClick={explorer} />
-            <Icon icon={Search} title={tr('Rechercher dans le fichier')} onClick={cmd(openSearchPanel)} />
+            <Icon icon={Files} title={tr('Explorateur')} active={left && !side} onClick={explorer} />
+            <Icon icon={Search} title={tr('Rechercher dans le projet')} active={left && !!side} onClick={() => showSearch()} />
             <Icon icon={Database} title={tr('Listes SSE')} onClick={() => manageLists(lists[0]?.id)} />
             <Icon icon={SlidersHorizontal} title="Configuration" onClick={manageConfigs} />
             <Icon icon={BookOpen} title={tr('Référence MOWGLI')} onClick={ref} />
@@ -1077,6 +1168,11 @@ function Workspace({ existing, importedName, replace }) {
         )}
         {!focus && left && (
           <ExplorerPanel simulatorOpen={right}>
+            {side ? (
+              <ProjectSearch files={files} mode={side} options={searchOptions} change={setSearchOptions}
+                open={row => visit(row)} close={() => { setSide(null); editor.current.focus() }}
+                search={() => showSearch()} />
+            ) : <>
             <div className="explorerHead">
               {tr('Explorateur')}
               <div className="spacer" />
@@ -1198,6 +1294,7 @@ function Workspace({ existing, importedName, replace }) {
               <BookOpen size={16} />
               {tr('Référence MOWGLI')}
             </button>
+            </>}
           </ExplorerPanel>
         )}
         <div className="center">
@@ -1261,20 +1358,18 @@ function Workspace({ existing, importedName, replace }) {
             lines={points.get(file)}
             togglePoint={toggleBreakpoint}
             wrapLines={settings.wrap}
-            debugLine={
-              (debugOpen || paused) && validResult?.history[stepIndex]?.file === file
-                ? validResult.history[stepIndex].line
-                : 0
-            }
+            errorLens={settings.errorLens !== false}
+            onDefinition={pos => navigate(false, pos)}
+            debugLine={highlighted?.file === file ? highlighted.line : 0}
           />
           {!focus && (
             <section
-              className={'console ' + (!bottom ? 'collapsed' : debugOpen ? 'debugOpen' : '')}
+              className={'console ' + (!bottom ? 'collapsed' : debugOpen || flowOpen ? 'debugOpen' : '')}
               style={bottom && height ? { height } : undefined}
             >
               {bottom && <div className="drag" onPointerDown={resizePanel} />}
               <div className="consoleTabs">
-                {['Console', 'Problèmes', 'Variables', 'Débogage'].map((p, i) => (
+                {['Console', 'Problèmes', 'Variables', 'Débogage', 'Parcours'].map((p, i) => (
                   <button
                     key={p}
                     className={p === page ? 'selected' : ''}
@@ -1282,6 +1377,7 @@ function Workspace({ existing, importedName, replace }) {
                   >
                     {i === 0 && <Terminal size={16} />}
                     {i === 3 && <Bug size={15} />}
+                    {i === 4 && <Workflow size={15} />}
                     {tr(p)}
                     {i === 1 && (
                       <span className={'count ' + (errors ? 'error' : '')}>{program.issues.length}</span>
@@ -1311,7 +1407,18 @@ function Workspace({ existing, importedName, replace }) {
                   stop={stopDebug}
                 />
               )}
-              {bottom && !debugOpen && (
+              {flowOpen && (
+                <RuleFlow
+                  result={validResult}
+                  simulate={simulateNow}
+                  visit={visitRule}
+                  inspect={inspect}
+                  step={step}
+                  stepForward={() => advance(true)}
+                  stop={stopDebug}
+                />
+              )}
+              {bottom && !debugOpen && !flowOpen && (
                 <div
                   className="logs"
                   key={page + messages[0]?.time}
@@ -1439,6 +1546,7 @@ function Workspace({ existing, importedName, replace }) {
       )}
       {dialog === 'Configuration' && (
         <ConfigurationManager
+          initial={resourceName}
           configs={configs}
           commit={(next) => commitResources('configs', next)}
           close={close}
@@ -1492,7 +1600,7 @@ function Workspace({ existing, importedName, replace }) {
           ) : dialog === 'Générer une règle' ? (
             <Generator insert={isRoot ? null : insert} create={create} />
           ) : dialog === 'Référence MOWGLI' ? (
-            <Library insert={insert} />
+            <Library insert={insert} initial={resourceName} />
           ) : (
             <div className="modalBody">
               {['Nouveau fichier', 'Renommer le fichier'].includes(dialog) && (
@@ -1560,6 +1668,11 @@ function Workspace({ existing, importedName, replace }) {
                     />
                     {tr('Retour automatique à la ligne')}
                   </label>
+                  <label className="check">
+                    <input type="checkbox" checked={settings.errorLens !== false}
+                      onChange={e => configure({ ...settings, errorLens: e.target.checked })} />
+                    {tr('Error Lens · Diagnostics en fin de ligne')}
+                  </label>
                 </>
               )}
               {dialog === 'Raccourcis clavier' &&
@@ -1580,7 +1693,7 @@ function Workspace({ existing, importedName, replace }) {
                   ))}
               {dialog === 'À propos' && (
                 <>
-                  <b>Mowgli Studio · 0.18.2</b>
+                  <b>Mowgli Studio · 0.20.0</b>
                   <p>
                     {tr('IDE indépendant pour le langage de politique Skyhigh SSE. Les fichiers et les paramètres sont enregistrés dans ce navigateur. Utilisez Fichier → Exporter le projet pour les partager ou les sauvegarder.')}
                   </p>

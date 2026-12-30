@@ -3,7 +3,7 @@ import { configDescription } from './configuration.js'
 import React, { useLayoutEffect, useRef } from 'react'
 import { EditorState, Compartment, Facet, Transaction } from '@codemirror/state'
 import { listTypes, lookups, listIDs } from './lists.js'
-import { Decoration, EditorView, keymap, hoverTooltip, showTooltip, placeholder, gutter, GutterMarker } from '@codemirror/view'
+import { Decoration, EditorView, keymap, hoverTooltip, showTooltip, placeholder, gutter, GutterMarker, WidgetType } from '@codemirror/view'
 import { documentChange } from './breakpoints.js'
 import { basicSetup } from 'codemirror'
 import { indentWithTab } from '@codemirror/commands'
@@ -357,6 +357,38 @@ function syncDocument(state, source) {
     annotations: [Transaction.remote.of(true), Transaction.addToHistory.of(false)],
   })
 }
+const lens = new Compartment()
+class InlineIssue extends WidgetType {
+  constructor(issues) {
+    super()
+    const first = issues.find(i => i.severity === 'error') ?? issues[0]
+    this.severity = first.severity
+    this.label = (first.severity === 'error' ? '⊗ ' : '⚠ ') + first.message +
+      (issues.length > 1 ? ' (+' + (issues.length - 1) + ')' : '')
+    this.details = issues.map(i => i.message).join('\n')
+  }
+  eq(other) {
+    return this.details === other.details && this.label === other.label
+  }
+  toDOM() {
+    const span = document.createElement('span')
+    span.className = 'cm-errorLens ' + this.severity
+    span.title = this.details
+    span.textContent = this.label
+    return span
+  }
+}
+function inlineIssues(doc, issues) {
+  const lines = new Map()
+  for (const issue of issues) {
+    const end = doc.lineAt(issue.from).to
+    if (!lines.has(end)) lines.set(end, [])
+    lines.get(end).push(issue)
+  }
+  const marks = Decoration.set([...lines].map(([end, group]) =>
+    Decoration.widget({ widget: new InlineIssue(group), side: 1 }).range(end)), true)
+  return EditorView.decorations.compute(['doc'], state => state.doc === doc ? marks : Decoration.none)
+}
 const wrap = new Compartment()
 const debug = new Compartment()
 const points = new Compartment()
@@ -396,7 +428,7 @@ const frenchPhrases = {
   'Unfold line': 'Déplier la ligne', unfold: 'Déplier', 'folded code': 'Code replié',
   'Folded lines': 'Lignes repliées de', 'Unfolded lines': 'Lignes dépliées de', to: 'à',
 }
-export function CodeEditor({ file, program, onChange, onCursor, editor, cache, wrapLines, debugLine, locale, lines, togglePoint }) {
+export function CodeEditor({ file, program, onChange, onCursor, editor, cache, wrapLines, debugLine, locale, lines, togglePoint, errorLens, onDefinition }) {
   const { source, lists } = program
   const host = useRef(null),
     active = useRef(program),
@@ -405,6 +437,8 @@ export function CodeEditor({ file, program, onChange, onCursor, editor, cache, w
   update.current = onChange
   const toggle = useRef(togglePoint)
   toggle.current = togglePoint
+  const definition = useRef(onDefinition)
+  definition.current = onDefinition
   useLayoutEffect(() => {
     const stored = cache.current.get(file)
     const state = stored
@@ -415,6 +449,17 @@ export function CodeEditor({ file, program, onChange, onCursor, editor, cache, w
           doc: source,
           extensions: [
             editorLocale.of([]),
+            lens.of([]),
+            EditorView.domEventHandlers({
+              mousedown(e, view) {
+                if (e.button !== 0 || !(e.ctrlKey || e.metaKey) || !view.contentDOM.contains(e.target)) return false
+                const pos = view.posAtCoords({ x: e.clientX, y: e.clientY })
+                if (pos == null) return false
+                e.preventDefault()
+                definition.current(pos)
+                return true
+              },
+            }),
             points.of([]),
             breakpointGutter(toggle),
             keymap.of([{ key: 'Tab', run: acceptCompletion }, indentWithTab]),
@@ -477,11 +522,12 @@ export function CodeEditor({ file, program, onChange, onCursor, editor, cache, w
   useLayoutEffect(() => {
     const view = editor.current
     if (view.state.doc.toString() !== source) view.dispatch(syncDocument(view.state, source))
+    const issues = program.issues.filter((a) => !a.file || a.file === file)
+    view.dispatch({ effects: lens.reconfigure(errorLens ? inlineIssues(view.state.doc, issues) : []) })
     view.dispatch(
       setDiagnostics(
         view.state,
-        program.issues
-          .filter((a) => !a.file || a.file === file)
+        issues
           .map((issue) =>
             issue.replacement
               ? {
@@ -499,7 +545,7 @@ export function CodeEditor({ file, program, onChange, onCursor, editor, cache, w
           ),
       ),
     )
-  }, [program])
+  }, [program, errorLens])
   useLayoutEffect(() => {
     editor.current.dispatch({ effects: wrap.reconfigure(wrapLines ? [EditorView.lineWrapping] : []) })
   }, [wrapLines, file])

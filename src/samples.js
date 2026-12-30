@@ -18,7 +18,7 @@ export const defaults = {
   ip: '192.168.1.25',
   clientHostname: '',
   scpClientInfo: '',
-  user: 'jean@entreprise.fr',
+  user: '',
   groups: 'Employés, IT',
   status: '200',
   headers: 'User-Agent: Mozilla/5.0\nAccept: text/html',

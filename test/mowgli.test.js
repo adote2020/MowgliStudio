@@ -56,7 +56,9 @@ test('1 010 signatures du catalogue, types et arité', () => {
 test('exemples du projet', () => {
   for (const src of Object.values(examples)) assert.deepEqual(analyze(src).issues, [])
   const s = examples['filtrage-web.mwg']
-  assert.equal(run(s).decision, 'allowed')
+  assert.equal(defaults.user, '')
+  assert.equal(run(s).decision, 'neutral')
+  assert.equal(run(s, { user: 'demo@example.org' }).decision, 'allowed')
   assert.equal(run(s, { url: 'https://example.org/' }).decision, 'blocked')
   assert.equal(run(s, { user: '' }).decision, 'neutral')
   assert.equal(run(s, { trigger: 'Web.Response' }).decision, 'neutral')

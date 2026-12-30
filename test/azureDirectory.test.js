@@ -9,10 +9,10 @@ import { exportProject, importProject } from '../src/project.js'
 
 const azure = defaultConfigs.find((item) => item.id === azureType)
 const source = 'VECTOR<STRING> vect = MWG.GetUserAzureGroups(MWG.AzureDirLookupSetting, "thierry")'
-function run(code, configs = defaultConfigs) {
+function run(code, configs = defaultConfigs, ctx = defaults) {
   const p = analyze(code, [], [], configs)
   assert.deepEqual(p.issues, [])
-  const result = simulate(p, defaults)
+  const result = simulate(p, ctx)
   assert.notEqual(result.decision, 'unknown', result.reason)
   return result
 }
@@ -39,17 +39,18 @@ test('Un utilisateur absent génère un avertissement, un compte sans groupe res
 })
 
 test('Annuaires indépendants, utilisateur calculé, comparaison sans casse et groupes courants inchangés', () => {
+  const ctx = { ...defaults, user: 'sarah' }
   const other = makeConfig({ ...azure, id: 'Filiale', azureGroups: { Thierry: ['Audit'] } }, defaultConfigs)
   const result = run(source + '\nSTRING nom=" THIERRY "\n' +
     'MWG.AzureDirLookupSetting autre=MWG.Filiale\n' +
     'VECTOR<STRING> distant=MWG.GetUserAzureGroups(autre,nom)\n' +
     'VECTOR<STRING> local=MWG.UserGroups()\n' +
     'VECTOR<STRING> client=MWG.GetUserAzureGroups(MWG.AzureDirLookupSetting,MWG.Username())',
-    [...defaultConfigs, other])
+    [...defaultConfigs, other], ctx)
   assert.deepEqual(groups(result), exampleDirectory.thierry)
   assert.deepEqual(groups(result, 'distant'), ['Audit'])
   assert.deepEqual(groups(result, 'local'), ['Employés', 'IT'])
-  assert.deepEqual(groups(result, 'client'), exampleDirectory[defaults.user])
+  assert.deepEqual(groups(result, 'client'), exampleDirectory[ctx.user])
 })
 
 test('Validation du JSON et des doublons, conservation des groupes avec accents et antislashs', () => {

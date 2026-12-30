@@ -57,6 +57,13 @@ function workspace() {
   }
 }
 
+test('Le choix Error Lens est facultatif et conservé au transfert', () => {
+  const project = workspace()
+  project.settings.errorLens = false
+  assert.equal(importProject(exportProject(project)).settings.errorLens, false)
+  project.settings.errorLens = 'false'
+  assert.throws(() => importProject(exportProject(project)), /éditeur/)
+})
 test('Transfert intégral de tous les types et exécution après restauration', () => {
   const project = workspace()
   const restored = importProject('\uFEFF' + exportProject(project))

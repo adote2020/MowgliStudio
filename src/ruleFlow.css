@@ -1,0 +1,171 @@
+.ruleFlow {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.flowEmpty {
+  text-align: center;
+  font-size: 13px;
+  overflow: auto;
+}
+.flowToolbar {
+  display: flex;
+  align-items: center;
+  color: var(--muted);
+  gap: 3px;
+  padding: 5px 12px;
+  font-size: 12px;
+  border-bottom: 1px solid var(--border);
+  overflow-x: auto;
+  flex: none;
+  white-space: nowrap;
+}
+.flowToolbar .icon:hover,
+.flowZoom:hover {
+  color: var(--accent);
+}
+.flowToolbar .flowCounter,
+.flowZoom {
+  font-variant-numeric: tabular-nums;
+  margin: 0 6px;
+  color: var(--mid);
+}
+.flowZoom {
+  flex: none;
+  width: 38px;
+  margin: 0;
+  font-size: 11px;
+  height: 26px;
+  border-radius: 5px;
+}
+.flowEntry {
+  margin: 0 10px;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.flowVerdict {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-right: 7px;
+}
+.flowVerdict.paused {
+  color: var(--gold);
+}
+.flowViewport {
+  min-height: 0;
+  flex: 1;
+  overflow: auto;
+  display: flex;
+  background-color: var(--bg);
+  background-image: radial-gradient(circle, color-mix(in srgb, var(--outline) 56%, transparent) 0.8px, transparent 1px);
+  background-size: 16px 16px;
+  overscroll-behavior: contain;
+}
+.flowBounds {
+  flex: none;
+  position: relative;
+  margin: auto;
+  overflow: clip;
+}
+.flowCanvas {
+  position: absolute;
+  transform-origin: top left;
+}
+.flowCanvas .CALL {
+  color: var(--call);
+}
+.flowCanvas .INCLUDE {
+  color: var(--accent);
+}
+.flowCanvas svg path {
+  stroke-width: 1.4;
+}
+.flowLink {
+  position: absolute;
+  width: 54px;
+  height: 18px;
+  font: 600 11px Jet, monospace;
+  border-radius: 4px;
+  background: var(--bg);
+}
+.flowLink:hover {
+  text-decoration: underline;
+}
+.flowCard {
+  position: absolute;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-rows: 1fr 1fr;
+  text-align: left;
+  border: 1px solid var(--outline);
+  border-radius: 8px;
+  padding: 6px 9px;
+  background: var(--panel);
+  column-gap: 7px;
+  row-gap: 1px;
+  box-shadow: 0 2px 4px #0001;
+}
+.flowCard.skipped {
+  border-style: dashed;
+  color: var(--muted);
+}
+.flowCard[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--active) 70%, var(--panel));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+.flowOrder {
+  font: 500 10px Jet, monospace;
+  background: var(--hover);
+  color: var(--muted);
+  border-radius: 4px;
+  padding: 2px 4px;
+  min-width: 18px;
+  text-align: center;
+}
+.flowCard[aria-pressed='true'] .flowOrder {
+  color: var(--accent);
+  background: var(--panel);
+}
+.flowCard b,
+.flowCard small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.flowCard b {
+  font-size: 13px;
+  font-weight: 600;
+}
+.flowCard small {
+  grid-column: 2 / -1;
+  color: var(--muted);
+  font-size: 11px;
+}
+.flowCard small span, .flowCard svg {
+  color: var(--status);
+}
+@container (max-width: 610px) {
+  .consoleTabs button:not(.icon) {
+    margin-right: 11px;
+  }
+  .flowToolbar {
+    padding: 4px 6px;
+    gap: 0;
+  }
+  .flowToolbar .icon {
+    width: 25px;
+  }
+  .flowEntry {
+    width: 0;
+    margin: 0;
+  }
+}
+@container (max-width: 430px) {
+  .flowVerdict {
+    font-size: 0;
+    margin: 0;
+  }
+}

@@ -1,0 +1,87 @@
+.projectQuery, .referenceName, .hitSummary {
+  margin: 0 12px 10px;
+}
+.referenceName {
+  overflow-wrap: anywhere;
+  color: var(--accent);
+}
+.projectQuery {
+  display: flex;
+  align-items: center;
+  background: var(--field);
+  border: 1px solid var(--outline);
+  border-radius: 6px;
+  padding-right: 3px;
+}
+.projectQuery:focus-within { border-color: var(--accent) }
+.projectQuery input {
+  min-width: 0;
+  flex: 1;
+  background: transparent;
+  border: none;
+  padding: 9px;
+  outline: none;
+  box-shadow: none;
+}
+.projectQuery .active, .projectHits .currentHit {
+  background: var(--active);
+  color: var(--accent);
+}
+.hitSummary {
+  font-size: 12px;
+  color: var(--muted);
+}
+.projectHits { overflow: auto; padding-bottom: 12px }
+.projectHits summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--raised);
+  padding: 7px 10px;
+  cursor: pointer;
+}
+.projectHits summary::before { content: '›'; color: var(--muted) }
+.projectHits details[open] summary::before { transform: rotate(90deg) }
+.projectHits summary svg, .projectHits b, .projectHits .moreHits { color: var(--accent) }
+.projectHits summary span {
+  flex: 1;
+  font-size: 12px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.projectHits button {
+  width: 100%;
+  padding: 7px 10px;
+  font: 12px/1.5 Jet, monospace;
+  text-align: left;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  align-items: baseline;
+  justify-content: flex-start;
+}
+.projectHits small { color: var(--muted); min-width: 2ch; text-align: right }
+.projectHits mark {
+  background: color-mix(in srgb, var(--gold) 22%, transparent);
+  color: var(--gold);
+  border-radius: 2px;
+}
+.editor .cm-errorLens {
+  color: var(--red);
+  margin-left: 1.5em;
+  padding: 1px 6px;
+  background: color-mix(in srgb, currentColor 9%, transparent);
+  border-radius: 4px;
+  font: 500 0.88em/1.45 Inter, sans-serif;
+  user-select: none;
+  cursor: help;
+}
+.editor .cm-errorLens.warning { color: var(--gold) }
+.editor .cm-errorLens.info { color: var(--call) }
+.editor .cm-line:has(.cm-errorLens) {
+  background-image: linear-gradient(to right, color-mix(in srgb, var(--red) 5%, transparent), transparent);
+}
+.editor .cm-line:has(.cm-errorLens.warning) {
+  background-image: linear-gradient(to right, color-mix(in srgb, var(--gold) 6%, transparent), transparent);
+}

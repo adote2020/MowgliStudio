@@ -1,0 +1,70 @@
+{
+  "format": "mowgli-studio-project",
+  "version": 1,
+  "rootPolicy": "",
+  "files": [
+    {
+      "name": "Web.mwg",
+      "source": "ROUTINE Web ON ANY {\n    CALL \"Journal\"\n    INCLUDE \"Acces\"\n    INCLUDE \"Decision\"\n}"
+    },
+    {
+      "name": "Journal.mwg",
+      "source": "ROUTINE Journal ON () {\n    DEBUG(MWG.Username)\n}"
+    },
+    {
+      "name": "Acces.mwg",
+      "source": "ROUTINE Acces ON (Web.Request) {\n    CALL \"Identite\"\n    INCLUDE \"Domaine\"\n}"
+    },
+    {
+      "name": "Identite.mwg",
+      "source": "ROUTINE Identite ON () {\n    IF MWG.Username == \"\" THEN {\n        MWG.Block(\"Utilisateur anonyme\")\n    }\n}"
+    },
+    {
+      "name": "Domaine.mwg",
+      "source": "ROUTINE Domaine ON ANY {\n    IF MWG.Host(MWG.Url()) == \"blocked.example.org\" THEN {\n        MWG.Block(\"Domaine interdit\")\n    }\n}"
+    },
+    {
+      "name": "Decision.mwg",
+      "source": "ROUTINE Decision ON ANY {\n    MWG.Allow(\"Accès autorisé\")\n}"
+    }
+  ],
+  "lists": [],
+  "configurations": [],
+  "rulesets": [
+    {
+      "name": "Filtrage Web",
+      "events": [
+        "Web.Request",
+        "Web.Response"
+      ],
+      "enabled": true,
+      "members": [
+        "Web.mwg"
+      ]
+    }
+  ],
+  "simulation": {
+    "trigger": "Web.Request",
+    "initial": "Web.Request",
+    "url": "https://example.org/article",
+    "urlCategory": "",
+    "method": "GET",
+    "ip": "192.0.2.1",
+    "user": "demo@example.org",
+    "groups": "Employés",
+    "status": "200",
+    "headers": "",
+    "responseHeaders": ""
+  },
+  "editor": {
+    "activeFile": "Web.mwg",
+    "tabs": [
+      "Web.mwg"
+    ],
+    "settings": {
+      "theme": "Sombre",
+      "size": 14,
+      "wrap": true
+    }
+  }
+}

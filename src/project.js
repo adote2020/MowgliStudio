@@ -177,12 +177,14 @@ export function importProject(text) {
     record(settings) &&
       ['Clair', 'Sombre'].includes(settings.theme) &&
       typeof settings.wrap === 'boolean' &&
+      (settings.errorLens === undefined || typeof settings.errorLens === 'boolean') &&
       fontSizes.some((n) => settings.size === n || settings.size === String(n)),
     tr('Préférences de l’éditeur invalides.'),
   )
   const { theme, size, wrap } = settings
   const groups = data.rulesets === undefined ? {} : { rulesets: restoreRulesets(data.rulesets, files) }
-  return { files, file, tabs, lists, configs, ctx, ...groups, settings: { theme, size, wrap } }
+  const lens = settings.errorLens === undefined ? {} : { errorLens: settings.errorLens }
+  return { files, file, tabs, lists, configs, ctx, ...groups, settings: { theme, size, wrap, ...lens } }
 }
 
 // Vérifier que l’analyseur peut charger les sources sans exécuter la politique.

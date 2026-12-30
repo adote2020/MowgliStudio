@@ -1,4 +1,5 @@
 import { tr } from './i18n.js'
+import { createRuleFlow } from './ruleFlow.js'
 import { indexDirectory, userKey, withDirectory } from './azureDirectory.js'
 import { ROOT_POLICY } from './language.js'
 import { address, inRange, regexMatches, smartMatch, lookups, resolveList, listValue } from './lists.js'
@@ -446,6 +447,7 @@ function* interpret(program, ctx, control) {
     droppedLogs = 0,
     lastRoutine
   const history = []
+  const flow = createRuleFlow()
   // Capturer les valeurs avant toute sortie de portée. Les objets MWG peuvent être mutables.
   function capture(title, extra) {
     const values = []
@@ -456,7 +458,7 @@ function* interpret(program, ctx, control) {
       vars.set(name, item)
     }
     withTemporaryVariables(values)
-    return { title, file: program.file, line: current, routine: frames.join(' → '), vars: values, ...extra }
+    return { title, file: program.file, line: current, routine: frames.join(' → '), flowId: flow.id, vars: values, ...extra }
   }
   function snapshot(title, extra = {}, terminal = false) {
     if (!terminal && (history.length >= 1000 || cells + env.size + userDefined.size + connection.size > 40000)) {
@@ -481,6 +483,7 @@ function* interpret(program, ctx, control) {
     // Afficher la pause même si la trace est pleine, sans décaler les indices des journaux.
     yield {
       decision: 'paused', reason, file: program.file, line: current, steps,
+      flow: flow.read('paused', current),
       logs: [...logs], vars: live.vars, history: [...history, live], omitted,
     }
   }
@@ -695,16 +698,23 @@ function* interpret(program, ctx, control) {
       : routines.has(name)
         ? { program, node: routines.get(name) }
         : resolveRoutine(name, program)
-    if (target.message) throw Error(target.message)
+    const link = { kind: n.kind, from: current }
+    if (target.message) {
+      flow.enter(name, program.file, current, link)
+      throw Error(target.message)
+    }
     if (child && !target.program.valid) throw Error(tr('Règle enfant invalide · ') + target.program.file)
     const title = n.kind + ' "' + name + '"'
     if (!isEnabled(target.node) || (child && !matchesTrigger(target.node))) {
       const skipped =
         title + (isEnabled(target.node) ? tr(' · ignoré pour ') + ctx.trigger : tr(' · règle désactivée'))
+      const leave = flow.enter(target.node.name, target.program.file, target.program.line(target.node.t.from), link)
       trace(skipped, snapshot(skipped))
+      leave(isEnabled(target.node) ? 'trigger' : 'disabled')
       return
     }
-    trace(title, snapshot(title))
+    link.callStep = snapshot(title)
+    trace(title, link.callStep)
     const caller = { program, env, vars, routines, current }
     // Un appel explicite partage la transaction HTTP et le budget de simulation.
     // Les variables d'un autre fichier et ses déclarations restent locales.
@@ -721,7 +731,7 @@ function* interpret(program, ctx, control) {
       env.set(key, caller.env.get(key))
       vars.set(key, caller.vars.get(key))
     }
-    const result = yield* runRoutine(target.node)
+    const result = yield* runRoutine(target.node, link)
     for (const [key, value] of env) {
       caller.env.set(key, value)
       caller.vars.set(key, vars.get(key))
@@ -753,8 +763,9 @@ function* interpret(program, ctx, control) {
     pending = outer
     return result
   }
-  function* runRoutine(n) {
+  function* runRoutine(n, link) {
     current = program.line(n.t.from)
+    const leave = flow.enter(n.name, program.file, current, link)
     if (frames.length >= 40) throw Error(tr('Trop d’appels imbriqués.'))
     frames.push(n.name)
     yield* checkpoint(n)
@@ -762,6 +773,7 @@ function* interpret(program, ctx, control) {
     const title = 'Routine ' + n.name
     trace(title, snapshot(title))
     const result = yield* block(n.body, n)
+    leave(result?.kind === 'END' ? 'end' : 'done')
     frames.pop()
     if (result?.kind === 'END') {
       if (result.target === n.name || result.target === 1) return
@@ -800,13 +812,15 @@ function* interpret(program, ctx, control) {
         case 'routine':
           routines.set(n.name, n)
           if (!includes.localChildren.has(n)) {
-            if (!isEnabled(n)) {
-              const skipped = 'Routine ' + n.name + tr(' · désactivée')
-              trace(skipped, snapshot(skipped))
-            } else if (matchesTrigger(n)) result = yield* runRoutine(n)
-            else if (ruleset) {
-              const skipped = 'Routine ' + n.name + tr(' · ignorée pour ') + ctx.trigger
-              trace(skipped, snapshot(skipped))
+            if (isEnabled(n) && matchesTrigger(n)) result = yield* runRoutine(n)
+            else if (n.events.length || ruleset || !isEnabled(n)) {
+              const leave = flow.enter(n.name, program.file, current)
+              const enabled = isEnabled(n)
+              if (!enabled || ruleset) {
+                const skipped = 'Routine ' + n.name + (enabled ? tr(' · ignorée pour ') + ctx.trigger : tr(' · désactivée'))
+                trace(skipped, snapshot(skipped))
+              }
+              leave(enabled ? 'trigger' : 'disabled')
             }
           }
           break
@@ -894,9 +908,11 @@ function* interpret(program, ctx, control) {
       const entry = program
       program = entry.policy
       current = program.line(program.roots[0].t.from)
+      const leave = flow.enter(ROOT_POLICY, program.file, current)
       const title = tr('Root Policy · Initialisation des variables globales')
       trace(title, snapshot(title))
       yield* run(program.roots)
+      leave()
       program = entry
       current = 0
     }
@@ -910,7 +926,12 @@ function* interpret(program, ctx, control) {
         env = new Map([...env].filter(([key]) => shared.has(key)))
         vars = new Map([...vars].filter(([key]) => shared.has(key)))
       }
+      // Les fichiers sans en-tête peuvent eux aussi contenir CALL ou INCLUDE.
+      const leave = root.roots.some((n) => n.kind !== 'routine')
+        ? flow.enter(root.file?.replace(/\.mwg$/i, '') || 'MOWGLI', root.file, root.line(root.roots[0].t.from))
+        : null
       const result = yield* runScope(root.roots)
+      leave?.(result?.kind === 'END' ? 'end' : 'done')
       if (result?.kind === 'END' && result.target !== 1) break
     }
     if (
@@ -950,6 +971,7 @@ function* interpret(program, ctx, control) {
   return {
     decision,
     reason,
+    flow: flow.read(decision, current),
     logs,
     vars: withTemporaryVariables([...vars.values()]),
     file: program.file,
