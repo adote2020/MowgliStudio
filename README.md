@@ -234,6 +234,27 @@ Cliquez dans la marge à gauche d’un numéro de ligne ou appuyez sur **F9** su
 | **F5** · Continuer | Reprend jusqu’au prochain point d’arrêt ou à la fin de la simulation. |
 | **Maj+F5** · Arrêter | Met fin à la simulation en pause. |
 | **F9** | Ajoute ou retire le point d’arrêt de la ligne du curseur. |
+| **Maj+F9** | Crée ou modifie un point d’arrêt conditionnel sur cette ligne. |
+
+### Débogage avancé
+
+Dans **Paramètres → Débogage avancé**, activez ou désactivez les trois outils ensemble ou séparément. Ils sont activés par défaut. Les points simples et le pas à pas restent disponibles dans tous les cas.
+
+- **Watch** — Cliquez sur l’œil dans **Variables** ou **Débogage**, ou saisissez dans **Watch** un nom comme `compteur`, `MWG.UserDefinedVar("autoriser")` ou `MWG.ConnectionVariablesGet("groupes")`. Le tableau suit l’étape sélectionnée, indique les variables hors portée et affiche la valeur précédente lors d’un changement. La sélection est conservée dans ce navigateur et exclue des fichiers de projet.
+- **Valeurs en ligne** — Pendant une pause ou à la lecture de l’historique dans **Débogage** ou **Watch**, l’éditeur annote les variables à côté du code. Survolez une annotation abrégée pour lire son contenu. Les annotations ne modifient pas le fichier.
+- **Points d’arrêt conditionnels** — Faites un clic droit dans la marge des points d’arrêt ou appuyez sur **Maj+F9**. Saisissez une expression MOWGLI booléenne, sans `IF` ni `THEN`. Un losange indique le point. Si vous désactivez l’option, les losanges deviennent creux et la simulation les ignore. Enregistrez une condition vide pour revenir à un point simple.
+
+Pour essayer, placez le point conditionnel `compteur == 2` sur la ligne de l’addition et ajoutez `compteur` à **Watch**.
+
+```text
+NUMBER compteur = 0
+LOOP 5 {
+    compteur = compteur + 1
+    DEBUG(compteur)
+}
+```
+
+**Simuler** s’arrête avant la troisième addition. **F10** exécute l’addition et Watch montre le passage de 2 à 3. **F5** termine la boucle. Une condition ne peut appeler ni procédure ni `Math.Random`. Si son évaluation échoue, la console signale le problème et la simulation se poursuit.
 
 Dans **Débogage**, vérifiez le fichier, la pile des routines et les variables visibles. Par exemple, placez un point sur `STRING host` dans la règle ci-dessous. Appuyez sur **F10** pour voir la valeur de `host`. Le pas à pas suit la Root Policy, les règles du Ruleset, les appels `CALL` et les enfants `INCLUDE` au moment de leur exécution. Une boucle peut repasser plusieurs fois par le même point.
 
@@ -521,6 +542,35 @@ DEBUG(MWG.UserGroups())
 ```
 
 La console affiche d’abord `["Employés","IT"]`, puis `["Employés","IT","Accès Web"]`. `MWG.SetUserGroups` **remplace** le vecteur complet. Ici, `Add` conserve les groupes existants. Les routines appelées par `CALL`, les enfants `INCLUDE` et les règles suivantes du Ruleset partagent la nouvelle valeur. Chaque simulation repart des groupes saisis dans le panneau.
+
+### Simuler les types de média
+
+Ouvrez **Simulateur → Types de média simulés**, sous les catégories URL. Dans **Confirmés**, cochez `application/pdf` puis `image/png`. Dans **Possibles**, cochez `text/html`. Cliquez sur **Appliquer**. Le symbole `(?)` identifie les types possibles. Les deux sélections sont enregistrées avec le projet.
+
+Vous pouvez aussi **Charger une liste SSE** de type MediaType si elle est non vide et entièrement issue du catalogue. Le chargement remplace la sélection active par une copie de la liste. Un type déplacé dans une sélection disparaît de l’autre. Chaque case cochée ajoute une entrée au vecteur, dans l’ordre de sélection. Une sélection vide donne `[]`.
+
+Importez [MediaType_Check.mwg](exemples/MediaType_Check.mwg). La règle affiche les types confirmés et possibles séparément, puis bloque la requête si elle détecte une image.
+
+```text
+VECTOR<MediaType> current_mediatype = MediaType.Ensured()
+DEBUG(current_mediatype)
+DEBUG(MediaType.NotEnsured())
+DEBUG(MediaType.FindMatch(current_mediatype, "image/*"))
+```
+
+Avec les choix ci-dessus, la console affiche `["application/pdf","image/png"]`, puis `["text/html"]` et enfin `1`. Les indices commencent à zéro. `FindMatch` accepte les jokers `*` et `?` et renvoie `-1` en l’absence de correspondance.
+
+Studio simule les [fonctions MediaType](https://success.skyhighsecurity.com/docs/clone-function-references-v2) et [FixContentType](https://success.skyhighsecurity.com/docs/procedures-reference) localement, sans télécharger ni analyser de fichier.
+
+| Appel | Comportement dans Studio |
+| --- | --- |
+| `MediaType.IsArchive()`, `IsAudio`, `IsDatabase`, `IsDocument`, `IsExecutable`, `IsImage`, `IsText`, `IsVideo` | Vrai si au moins un type confirmé appartient au groupe correspondant. Un même MIME peut appartenir à plusieurs groupes. |
+| `MediaType.IsCompositeobject()` | En mode automatique, Studio reconnaît les archives, les types multipart, les messages RFC 822 et certains documents Office et OpenDocument. Le sélecteur permet de forcer TRUE ou FALSE. |
+| `MediaType.FromHeader()`, `MWG.BodyMediaTypeFromHeader()` | Lisent le Content-Type du côté actif. Pour EmbeddedObject, le déclencheur initial détermine le côté. |
+| `MediaType.NormalizedName(s)` | Normalise la casse, retire les paramètres et reconnaît des alias MIME courants. |
+| `MediaType.FromExtension()` | Cherche le nom de fichier dans Content-Disposition, puis dans le chemin URL. La table locale couvre 106 extensions courantes. Une extension inconnue donne `[]`. |
+| `MediaType.IsMagicBytesMismatch()` | Compare le Content-Type aux types confirmés qui simulent la détection. Renvoie FALSE si l’en-tête ou la sélection manque. |
+| `MediaType.FixContentType()` | Si le Content-Type est absent ou incompatible, utilise le premier type confirmé dans la réponse simulée. La modification prend fin avec la simulation. |
 
 ### Tester plusieurs catégories pour une URL
 

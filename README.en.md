@@ -240,6 +240,27 @@ Click the gutter to the left of a line number or press **F9** on the current lin
 | **F5** · Continue | Resume until the next breakpoint or the end of the simulation. |
 | **Shift+F5** · Stop | End a paused simulation. |
 | **F9** | Toggle a breakpoint on the line containing the cursor. |
+| **Shift+F9** | Create or edit a conditional breakpoint on this line. |
+
+### Advanced debugging
+
+Under **Settings → Advanced debugging**, switch all three tools on or off together or individually. All three are on by default. Regular breakpoints and stepping remain available in either case.
+
+- **Watch** — Click the eye in **Variables** or **Debug**, or enter a name such as `compteur`, `MWG.UserDefinedVar("allow")` or `MWG.ConnectionVariablesGet("groups")` in **Watch**. The table follows the selected step, marks variables that are out of scope and shows the previous value when a value changes. The watch list stays in this browser and is excluded from project exports.
+- **Inline values** — While paused or reviewing history in **Debug** or **Watch**, the editor shows values beside the code. Hover over a shortened annotation to read its contents. Annotations leave the source file unchanged.
+- **Conditional breakpoints** — Right-click the breakpoint gutter or press **Shift+F9**. Enter a boolean MOWGLI expression without `IF` or `THEN`. A diamond marks the breakpoint. Disabling the option turns the diamonds into outlines and skips those breakpoints. Save a blank condition to restore a regular breakpoint.
+
+To try it, set the condition `compteur == 2` on the addition line and add `compteur` to **Watch**.
+
+```text
+NUMBER compteur = 0
+LOOP 5 {
+    compteur = compteur + 1
+    DEBUG(compteur)
+}
+```
+
+**Simulate** pauses before the third addition. **F10** runs the addition and Watch shows the change from 2 to 3. **F5** finishes the loop. Conditions cannot call procedures or `Math.Random`. If evaluation fails, the console reports the problem and execution continues.
 
 Open **Debug** to inspect the file, routine stack and variables in scope. For example, set a breakpoint on `STRING host` in the rule below. Press **F10** to see the value of `host`. Stepping follows Root Policy, ruleset members, `CALL` and deferred `INCLUDE` children in execution order. Loops can hit the same breakpoint several times.
 
@@ -531,6 +552,35 @@ DEBUG(MWG.UserGroups())
 ```
 
 The console first shows `["Employees","IT"]`, then `["Employees","IT","Web Access"]`. `MWG.SetUserGroups` **replaces the entire vector**. Here, `Add` keeps the existing groups. Routines called with `CALL`, children included with `INCLUDE` and later rules in the ruleset share the updated value. Each new simulation starts with the groups entered in the panel.
+
+### Simulate media types
+
+Open **Simulator → Simulated media types** below the URL categories. Under **Ensured**, select `application/pdf` followed by `image/png`. Under **Not ensured**, select `text/html`. Click **Apply**. The panel marks low-confidence types with `(?)`. Project exports include both selections.
+
+Use **Load an SSE list** to copy a nonempty MediaType list containing only catalog entries into the active selection. Loading replaces that selection. Choosing a MIME type in one selection removes it from the other. Each checkbox adds one entry in selection order. An empty selection returns `[]`.
+
+Import [MediaType_Check.mwg](exemples/MediaType_Check.mwg). The rule prints both vectors separately and blocks the request if it detects an image.
+
+```mowgli
+VECTOR<MediaType> current_mediatype = MediaType.Ensured()
+DEBUG(current_mediatype)
+DEBUG(MediaType.NotEnsured())
+DEBUG(MediaType.FindMatch(current_mediatype, "image/*"))
+```
+
+With the selections above, the console prints `["application/pdf","image/png"]`, then `["text/html"]` and finally `1`. Indices start at zero. `FindMatch` accepts the wildcards `*` and `?` and returns `-1` if no element matches.
+
+Studio simulates the [MediaType functions](https://success.skyhighsecurity.com/docs/clone-function-references-v2) and [FixContentType](https://success.skyhighsecurity.com/docs/procedures-reference) locally without downloading or inspecting any files.
+
+| Call | Behavior in Studio |
+| --- | --- |
+| `MediaType.IsArchive()`, `IsAudio`, `IsDatabase`, `IsDocument`, `IsExecutable`, `IsImage`, `IsText`, `IsVideo` | True when any ensured MIME type belongs to the corresponding group. A MIME type can belong to several groups. |
+| `MediaType.IsCompositeobject()` | Automatic mode recognizes archives, multipart types, RFC 822 messages and some Office and OpenDocument files. You can override the result with TRUE or FALSE. |
+| `MediaType.FromHeader()`, `MWG.BodyMediaTypeFromHeader()` | Read Content-Type from the active request or response. EmbeddedObject uses the initial trigger. |
+| `MediaType.NormalizedName(s)` | Normalizes casing, removes parameters and recognizes common MIME aliases. |
+| `MediaType.FromExtension()` | Uses the filename in Content-Disposition or the URL path. The local table covers 106 common extensions. Unknown extensions return `[]`. |
+| `MediaType.IsMagicBytesMismatch()` | Compares Content-Type with the ensured types that stand in for signature detection. Returns FALSE when either input is missing. |
+| `MediaType.FixContentType()` | Uses the first ensured type to correct a missing or incompatible Content-Type in the simulated response. The change lasts for this simulation only. |
 
 ### Test multiple categories for a URL
 

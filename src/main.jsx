@@ -13,6 +13,7 @@ import { openSearchPanel } from '@codemirror/search'
 import { startCompletion } from '@codemirror/autocomplete'
 import {
   Files,
+  Eye,
   ListTodo,
   FileText,
   Search,
@@ -68,14 +69,18 @@ import {
   Library,
   decisions,
   categoryDialog,
+  mediaDialog,
+  SimulationMedia,
   SimulationCategories,
 } from './panels.jsx'
 import { CodeEditor } from './editor.jsx'
 import { examples, defaults } from './samples.js'
 import { analyzeProject, analyzePolicy, analyzeStandalone, ROOT_POLICY } from './language.js'
 import { createSimulation } from './runtime.js'
-import { movePoints, restoreBreakpoints, togglePoint } from './breakpoints.js'
-import { Debugger, VariableType, variableKey } from './Debugger.jsx'
+import { movePoints, restoreBreakpoints, serializeBreakpoints, togglePoint } from './breakpoints.js'
+import { Debugger, VariableType } from './Debugger.jsx'
+import { ConditionForm, DebugPreferences, WatchButton } from './DebugTools.jsx'
+import { restoreWatches, variableKey } from './watch.js'
 import { RuleFlow } from './RuleFlow.jsx'
 import { ListManager } from './ListManager.jsx'
 import { ConfigurationManager } from './ConfigurationManager.jsx'
@@ -114,10 +119,10 @@ function read() {
 }
 const projectDialog = 'Transfert de projet'
 const clock = () => new Date().toLocaleTimeString(currentLanguage(), { hourCycle: 'h23' })
-function execute(p, ctx, files, points, single = false, previous) {
+function execute(p, ctx, files, points, single = false, previous, conditional = true) {
   const runner = previous?.runner ?? createSimulation(p, ctx)
   const start = performance.now()
-  const r = runner.resume(points, single)
+  const r = runner.resume(points, single, conditional)
   const ms = Math.max(0.01, performance.now() - start) + (previous?.ms ?? 0)
   return {
     ...r,
@@ -242,7 +247,9 @@ function Workspace({ existing, importedName, replace }) {
   }
   const [files, updateFiles] = useState(() => ({ [ROOT_POLICY]: '', ...(existing?.files || examples) }))
   const [points, setPoints] = useState(() => restoreBreakpoints(existing?.breakpoints, files))
-  const breakpoints = useMemo(() => Object.fromEntries([...points].map(([k, v]) => [k, [...v]])), [points])
+  const breakpoints = useMemo(() => serializeBreakpoints(points), [points])
+  const [conditionLine, setConditionLine] = useState(null)
+  const [watches, setWatches] = useState(() => restoreWatches(existing?.watches))
   function setFiles(next, update) {
     invalidate()
     if (points.size) setPoints((old) => movePoints(old, files, next, update))
@@ -252,6 +259,17 @@ function Workspace({ existing, importedName, replace }) {
     const { doc, selection } = editor.current.state
     line ??= doc.lineAt(selection.main.head).number
     setPoints((old) => togglePoint(old, file, line))
+  }
+  function editPoint(line) {
+    if (!conditional) return toast(tr('Activez les points d’arrêt conditionnels dans les paramètres.'))
+    const { doc, selection } = editor.current.state
+    setConditionLine(line ?? doc.lineAt(selection.main.head).number)
+    modal('Point d’arrêt conditionnel')
+  }
+  function savePoint(condition) {
+    setPoints(old => togglePoint(old, file, conditionLine, condition))
+    close()
+    editor.current.focus()
   }
   const [file, setFile] = useState(existing?.file || openDefault[0])
   const [tabs, setTabs] = useState(existing?.tabs || openDefault)
@@ -334,7 +352,20 @@ function Workspace({ existing, importedName, replace }) {
   const validResult = result && result.files === files && result.ctx === ctx ? result : null
   const paused = validResult?.session
   const [step, setStep] = useState(null)
-  const debugOpen = page === 'Débogage' && bottom && !focus
+  const advanced = settings.debugTools !== false
+  const conditional = advanced && settings.conditional !== false
+  const watchEnabled = advanced && settings.watch !== false
+  const watch = watchEnabled ? {
+    keys: watches, program,
+    toggle(key) {
+      setWatches(old => old.includes(key) ? old.filter(k => k !== key) : [...old, key])
+    },
+  } : null
+  useEffect(() => {
+    if (!watchEnabled && page === 'Watch') setPage('Débogage')
+  }, [watchEnabled, page])
+  const watchOpen = watchEnabled && page === 'Watch' && bottom && !focus
+  const debugOpen = watchOpen || (page === 'Débogage' && bottom && !focus)
   const flowOpen = page === 'Parcours' && bottom && !focus
   const [flowLocation, setFlowLocation] = useState(null)
   function visitRule(name, line, index) {
@@ -362,9 +393,9 @@ function Workspace({ existing, importedName, replace }) {
       if (latest.current.file === name) go(line, column, focus, length)
     })
   }
-  function inspect(i) {
+  function inspect(i, tab = 'Débogage') {
     setStep(validResult ? i : null)
-    panel('Débogage')
+    panel(tab)
     if (screenSmall()) {
       showRight(false)
       showLeft(false)
@@ -401,7 +432,7 @@ function Workspace({ existing, importedName, replace }) {
     ]
   }
   const latest = useRef({})
-  latest.current = { files, file, tabs, ctx, settings, lists, configs, rulesets: groups, breakpoints, usernameExplicit: true }
+  latest.current = { files, file, tabs, ctx, settings, lists, configs, rulesets: groups, breakpoints, watches, usernameExplicit: true }
   function manageLists(id) {
     chooseList(id)
     modal('Listes SSE')
@@ -429,7 +460,7 @@ function Workspace({ existing, importedName, replace }) {
   }
   useEffect(() => {
     persist()
-  }, [files, file, tabs, ctx, settings, lists, configs, groups, breakpoints])
+  }, [files, file, tabs, ctx, settings, lists, configs, groups, breakpoints, watches])
   const toast = (m, move = null) => {
     lastMove.current = move
     notify(m)
@@ -517,7 +548,7 @@ function Workspace({ existing, importedName, replace }) {
     if (!paused && (name !== file || group !== scope)) {
       setResult(null)
       setMessages([infoLog(() => tr('Ouverture de ') + name)])
-      if (!flowOpen) setPage('Console')
+      if (!flowOpen && !watchOpen) setPage('Console')
     }
     setFile(name)
     setTabs((t) => (t.includes(name) ? t : [...t, name]))
@@ -830,7 +861,7 @@ function Workspace({ existing, importedName, replace }) {
   }
   function panel(p) {
     if (p !== 'Parcours') setFlowLocation(null)
-    if ((p === 'Débogage' || p === 'Parcours') && screenSmall()) {
+    if (['Débogage', 'Watch', 'Parcours'].includes(p) && screenSmall()) {
       showRight(false)
       showLeft(false)
     }
@@ -890,13 +921,13 @@ function Workspace({ existing, importedName, replace }) {
     runSimulation(policy, single)
   }
   function runSimulation(target, single, session) {
-    const r = execute(target, ctx, files, points, single, session)
+    const r = execute(target, ctx, files, points, single, session, conditional)
     setResult(r)
     setFlowLocation(null)
     setMessages(output(r))
-    if (r.session || session || single) {
+    if (r.session || session || single || watchOpen) {
       setStep(r.history.length - 1)
-      panel(flowOpen ? 'Parcours' : 'Débogage')
+      panel(flowOpen ? 'Parcours' : watchOpen ? 'Watch' : 'Débogage')
       showLocation(r.file, r.line, false)
       return
     }
@@ -994,6 +1025,7 @@ function Workspace({ existing, importedName, replace }) {
       ['Position précédente', goBack, 'Alt+←'],
       ['Suggestions', cmd(startCompletion), 'Ctrl+Espace'],
       ['Basculer un point d’arrêt', toggleBreakpoint, 'F9'],
+      ['Point d’arrêt conditionnel', () => editPoint(), 'Maj+F9', !conditional],
       ['Supprimer tous les points d’arrêt', () => setPoints(new Map()), '', !points.size],
       ['Pas à pas', () => advance(true), 'F10'],
       ['Continuer', simulateNow, 'F5', !paused],
@@ -1006,6 +1038,7 @@ function Workspace({ existing, importedName, replace }) {
       ['Configuration', manageConfigs],
       ['Listes SSE', () => manageLists(lists[0]?.id)],
       ['Simulateur', simulator],
+      ...(watch ? [['Watch', () => inspect(stepIndex, 'Watch')]] : []),
       ['Parcours', () => panel('Parcours')],
       ['Console', () => showBottom(!bottom)],
       ['Mode concentration', () => focusMode(!focus)],
@@ -1058,7 +1091,7 @@ function Workspace({ existing, importedName, replace }) {
         e.preventDefault()
         if (e.repeat) return
         toggle('')
-        if (e.key === 'F9') toggleBreakpoint()
+        if (e.key === 'F9') e.shiftKey ? editPoint() : toggleBreakpoint()
         else if (e.key === 'F10') advance(true)
         else if (e.shiftKey) stopDebug()
         else simulateNow()
@@ -1435,6 +1468,9 @@ function Workspace({ existing, importedName, replace }) {
             cache={cache}
             lines={points.get(file)}
             togglePoint={toggleBreakpoint}
+            conditional={conditional}
+            editPoint={editPoint}
+            debugStep={advanced && settings.inlineValues !== false && (debugOpen || paused) ? validResult?.history[stepIndex] : null}
             wrapLines={settings.wrap}
             indentSize={settings.indent ?? 4}
             errorLens={settings.errorLens !== false}
@@ -1448,16 +1484,18 @@ function Workspace({ existing, importedName, replace }) {
             >
               {bottom && <div className="drag" onPointerDown={resizePanel} />}
               <div className="consoleTabs">
-                {['Console', 'Problèmes', 'Variables', 'Débogage', 'Parcours'].map((p, i) => (
+                {['Console', 'Problèmes', 'Variables', 'Débogage', 'Parcours', ...(watch ? ['Watch'] : [])].map((p, i) => (
                   <button
                     key={p}
                     className={p === page ? 'selected' : ''}
-                    onClick={() => (i === 3 ? inspect(stepIndex) : panel(p))}
+                    onClick={() => (p === 'Débogage' || p === 'Watch' ? inspect(stepIndex, p) : panel(p))}
                   >
                     {i === 0 && <Terminal size={16} />}
                     {i === 3 && <Bug size={15} />}
                     {i === 4 && <Workflow size={15} />}
+                    {p === 'Watch' && <Eye size={15} />}
                     {tr(p)}
+                    {p === 'Watch' && !!watches.length && <span className="count">{watches.length}</span>}
                     {i === 1 && (
                       <span className={'count ' + (errors ? 'error' : '')}>{program.issues.length}</span>
                     )}
@@ -1480,7 +1518,9 @@ function Workspace({ existing, importedName, replace }) {
                 <Debugger
                   result={validResult}
                   index={stepIndex}
-                  select={inspect}
+                  watch={watch}
+                  watchOpen={watchOpen}
+                  select={i => inspect(i, watchOpen ? 'Watch' : 'Débogage')}
                   simulate={simulateNow}
                   stepForward={() => advance(true)}
                   stop={stopDebug}
@@ -1554,6 +1594,7 @@ function Workspace({ existing, importedName, replace }) {
                     (variables?.length ? (
                       variables.map((v) => (
                         <div className="log variable" key={variableKey(v)}>
+                          <WatchButton watch={watch} variable={v} />
                           <b>{v.name}</b>
                           <VariableType variable={v} />
                           <span>{v.value}</span>
@@ -1570,6 +1611,7 @@ function Workspace({ existing, importedName, replace }) {
         {!focus && right && (
           <Simulator
             chooseCategories={() => modal(categoryDialog)}
+            chooseMedia={() => modal(mediaDialog)}
             ctx={ctx}
             setCtx={(c) => {
               invalidate()
@@ -1635,7 +1677,11 @@ function Workspace({ existing, importedName, replace }) {
       {dialog === projectDialog && (
         <ProjectTransfer current={latest.current} source={incoming} replace={replace} close={close} />
       )}
-      {dialog && dialog !== 'Listes SSE' && dialog !== 'Configuration' && dialog !== projectDialog && (
+      {dialog === 'Point d’arrêt conditionnel' && (
+        <ConditionForm line={conditionLine} program={program} lines={points.get(file)}
+          save={savePoint} remove={() => savePoint()} close={close} />
+      )}
+      {dialog && !['Listes SSE', 'Configuration', projectDialog, 'Point d’arrêt conditionnel'].includes(dialog) && (
         <Modal
           title={tr(dialog)}
           close={close}
@@ -1655,6 +1701,12 @@ function Workspace({ existing, importedName, replace }) {
               save={saveGroup}
               close={close}
             />
+          ) : dialog === mediaDialog ? (
+            <SimulationMedia ctx={ctx} lists={lists} close={close} apply={next => {
+              invalidate()
+              setCtx(next)
+              close()
+            }} />
           ) : dialog === categoryDialog ? (
             <SimulationCategories
               ctx={ctx}
@@ -1762,6 +1814,7 @@ function Workspace({ existing, importedName, replace }) {
                       onChange={e => configure({ ...settings, errorLens: e.target.checked })} />
                     {tr('Error Lens · Diagnostics en fin de ligne')}
                   </label>
+                  <DebugPreferences settings={settings} configure={configure} />
                 </>
               )}
               {dialog === 'Raccourcis clavier' &&
@@ -1782,7 +1835,7 @@ function Workspace({ existing, importedName, replace }) {
                   ))}
               {dialog === 'À propos' && (
                 <>
-                  <b>Mowgli Studio · 0.21.0</b>
+                  <b>Mowgli Studio · 0.22.0</b>
                   <p>
                     {tr('IDE indépendant pour le langage de politique Skyhigh SSE. Les fichiers et les paramètres sont enregistrés dans ce navigateur. Utilisez Fichier → Exporter le projet pour les partager ou les sauvegarder.')}
                   </p>

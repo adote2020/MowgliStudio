@@ -5,6 +5,7 @@ import { defaults, httpMethods } from './samples.js'
 import { makeList, legacyListID, listIDs, upgradeLists } from './lists.js'
 import { makeConfig } from './configuration.js'
 import { simulatedCategories, withCategories } from './urlCategories.js'
+import { mediaLabel, mediaSelection } from './mediaCatalog.js'
 import { restoreRulesets } from './ruleSettings.js'
 import { indentSizes } from './format.js'
 
@@ -122,6 +123,23 @@ function restoreContext(sim) {
   }
   check(triggers.includes(ctx.trigger) && triggers.slice(0, 2).includes(ctx.initial), tr('Déclencheur inconnu.'))
   check(httpMethods.includes(ctx.method), tr('Méthode HTTP inconnue.'))
+  for (const [field, ids] of [['mediaTypes', 'mediaKeys'], ['notEnsuredMediaTypes', 'notEnsuredMediaKeys']]) {
+    const values = sim[field], keys = sim[ids]
+    if (values === undefined && keys === undefined) continue
+    check(Array.isArray(values) && values.every(string) &&
+      (keys === undefined || (Array.isArray(keys) && keys.length === values.length &&
+        keys.every((key, i) => Number.isInteger(key) && mediaLabel(key) === values[i]) &&
+        new Set(keys).size === keys.length)) &&
+      mediaSelection(values, keys).every(Number.isInteger), tr('Sélection MediaType invalide.'))
+    ctx[field] = values
+    if (keys !== undefined) ctx[ids] = keys
+  }
+  const ensured = new Set(ctx.mediaTypes)
+  check(!ctx.notEnsuredMediaTypes?.some(t => ensured.has(t)), tr('Sélection MediaType invalide.'))
+  if (sim.compositeObject !== undefined) {
+    check(typeof sim.compositeObject === 'boolean', tr('Sélection MediaType invalide.'))
+    ctx.compositeObject = sim.compositeObject
+  }
   if (sim.urlCategories !== undefined) {
     check(
       Array.isArray(sim.urlCategories) &&
@@ -174,20 +192,20 @@ export function importProject(text) {
       new Set(tabs).size === tabs.length,
     tr('Onglets ou fichier actif incohérents.'),
   )
+  const flags = ['errorLens', 'formatOnSave', 'debugTools', 'watch', 'inlineValues', 'conditional']
   check(
     record(settings) &&
       ['Clair', 'Sombre'].includes(settings.theme) &&
       typeof settings.wrap === 'boolean' &&
-      (settings.errorLens === undefined || typeof settings.errorLens === 'boolean') &&
+      flags.every(key => settings[key] === undefined || typeof settings[key] === 'boolean') &&
       (settings.indent === undefined || indentSizes.includes(settings.indent)) &&
-      (settings.formatOnSave === undefined || typeof settings.formatOnSave === 'boolean') &&
       fontSizes.some((n) => settings.size === n || settings.size === String(n)),
     tr('Préférences de l’éditeur invalides.'),
   )
   const { theme, size, wrap } = settings
   const groups = data.rulesets === undefined ? {} : { rulesets: restoreRulesets(data.rulesets, files) }
   const editor = { theme, size, wrap }
-  for (const key of ['errorLens', 'indent', 'formatOnSave'])
+  for (const key of [...flags, 'indent'])
     if (settings[key] !== undefined) editor[key] = settings[key]
   return { files, file, tabs, lists, configs, ctx, ...groups, settings: editor }
 }

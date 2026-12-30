@@ -1,0 +1,134 @@
+.editor .cm-breakpoints .cm-gutterElement.conditionDot::before {
+  display: none;
+}
+.editor .conditionDot span {
+  display: inline-block;
+  vertical-align: middle;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  transform: rotate(45deg);
+  background: var(--gold);
+}
+.editor .conditionDot.inactive span {
+  background: transparent;
+  border: 1.5px solid var(--muted);
+}
+.editor .cm-liveValue {
+  margin-left: 1.4em;
+  padding: 1px 6px;
+  font-size: .9em;
+  border-radius: 4px;
+  color: var(--call);
+  background: color-mix(in srgb, currentColor 9%, transparent);
+  user-select: none;
+  cursor: help;
+  unicode-bidi: isolate;
+}
+.editor .cm-liveValue.changed {
+  color: var(--green);
+}
+.debugPreferences {
+  display: grid;
+  gap: 12px;
+  border-top: 1px solid var(--border);
+  padding-top: 15px;
+}
+.debugPreferences .check:not(:first-child) {
+  margin-left: 21px;
+}
+.debugPreferences .check:has(:disabled) {
+  color: var(--muted);
+}
+.pointForm code {
+  display: block;
+  margin-top: 8px;
+  background: var(--field);
+  color: var(--call);
+  padding: 9px;
+  border-radius: 5px;
+  white-space: pre;
+  overflow: auto;
+}
+.pointForm input {
+  font-family: var(--mono, monospace);
+}
+.pointForm .error {
+  overflow-wrap: anywhere;
+}
+.snapshotVar.watchable {
+  grid-template-columns: auto auto auto 1fr;
+  align-items: center;
+  margin-top: 3px;
+  gap: 6px;
+}
+.snapshotVar.watchable code:first-of-type {
+  color: var(--call);
+}
+.snapshotVar.watchable .icon, .log.variable .icon {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+}
+.snapshotVar.watchable .icon svg {
+  width: 14px;
+}
+.watches {
+  flex: 1;
+  overflow: auto;
+  padding: 0 14px 10px;
+  font-size: 13px;
+}
+.watchForm {
+  display: flex;
+  gap: 8px;
+  padding: 8px 0;
+  position: sticky;
+  top: 0;
+  left: 0;
+  background: var(--panel);
+}
+.watchForm input {
+  flex: 1;
+  min-width: 0;
+  height: 31px;
+  font-size: 13px;
+}
+.watchForm button.secondary {
+  height: 31px;
+  font-size: 13px;
+}
+.watches table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+.watches td, .watches th {
+  border-bottom: 1px solid var(--border);
+  padding: 4px 8px;
+  overflow-wrap: anywhere;
+  max-width: 30ch;
+}
+.watches th, .watches small, .watches p, .watches td:nth-child(2) {
+  color: var(--muted);
+  font-weight: normal;
+}
+.watches td:first-child {
+  color: var(--call);
+}
+.watches td:last-child {
+  width: 32px;
+}
+.watches tr.changed td:nth-child(3) {
+  color: var(--green);
+  background: color-mix(in srgb, var(--green) 8%, transparent);
+}
+@container (max-width: 510px) {
+  .watches {
+    font-size: 12px;
+    padding: 0 5px;
+  }
+  .watches td, .watches th {
+    padding: 4px;
+  }
+}

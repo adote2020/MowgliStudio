@@ -55,7 +55,7 @@ export function rulesetVariables({ bindings }, position) {
   return range?.variables ?? bindings.initial
 }
 
-function parse(src, lists, file, globals = [], configs = defaultConfigs, bindings) {
+function parse(src, lists, file, globals = [], configs = defaultConfigs, bindings, options = {}) {
   const objects = new Map(configs.map((c) => [c.id, c]))
   const settings = []
   function setting(t, config) {
@@ -271,14 +271,16 @@ function parse(src, lists, file, globals = [], configs = defaultConfigs, binding
     if (eat('[')) {
       const ref = expression()
       // Une référence SSE entre crochets contient une seule expression.
-      // L’exemple de Contains emploie plusieurs libellés de catégories entre crochets.
-      if (typeName === 'VECTOR<MWG.UrlCategory>' && is(',')) {
+      // Les exemples Contains et MediaType.FindMatch utilisent aussi des vecteurs littéraux.
+      const media = typeName === 'VECTOR<MediaType>'
+      if ((typeName === 'VECTOR<MWG.UrlCategory>' && is(',')) ||
+          (media && (is(',') || (ref.kind === 'literal' && typeof ref.value === 'string' && ref.value.includes('/'))))) {
         const items = [ref]
         while (eat(',')) items.push(expression())
         need(']')
         for (const item of items) {
           if (item.kind !== 'literal' || item.type !== 'STRING')
-            report(item.t, tr('Libellé de catégorie entre guillemets attendu.'))
+            report(item.t, tr(media ? 'Type MIME entre guillemets attendu.' : 'Libellé de catégorie entre guillemets attendu.'))
         }
         return { kind: 'vector', items, type: typeName, t }
       }
@@ -378,6 +380,7 @@ function parse(src, lists, file, globals = [], configs = defaultConfigs, binding
   function statement() {
     const t = at(),
       s = t.v
+    options.beforeStatement?.(t.from, scope)
     if (eat('ROUTINE')) {
       if (loop) report(t, tr('Déclaration de routine dans une boucle non prise en charge.'))
       const n = id(),
@@ -553,6 +556,21 @@ function parse(src, lists, file, globals = [], configs = defaultConfigs, binding
     }
     return body
   }
+  if (options.expressionOnly) {
+    let node
+    try {
+      node = expression()
+      if (at().v) fail(tr('Une seule expression MOWGLI est attendue.'))
+    } catch (e) {
+      if (e instanceof RangeError) throw Error(tr('Imbrication trop profonde.'))
+      if (e !== 'syntax') throw e
+    }
+    if (issues.length) throw Error(issues[0].message)
+    if (calls.some(c => c.type === 'VOID' || c.name === 'Math.Random'))
+      throw Error(tr('Les procédures et Math.Random sont interdits dans une condition de débogage.'))
+    if (node.type !== 'BOOLEAN') throw Error(tr('La condition doit renvoyer un BOOLEAN.'))
+    return node
+  }
   try {
     roots.push(...sequence(false))
   } catch (e) {
@@ -595,6 +613,25 @@ function parse(src, lists, file, globals = [], configs = defaultConfigs, binding
     source: src,
     valid: !issues.some((a) => a.severity === 'error'),
   }
+}
+
+export function breakpointExpression(text, program, line, live) {
+  if (!text.trim() || text.length > 1000 || /[\r\n]/.test(text))
+    throw Error(tr('Saisissez une condition sur une ligne (1 000 caractères maximum).'))
+  const { source, lists, file, globals, configs, bindings } = program
+  let scope
+  if (live) scope = [...globals, ...live]
+  else {
+    // À la saisie, reprendre la portée exacte avant l’instruction, y compris dans les branches.
+    parse(source, lists, file, file === ROOT_POLICY ? [] : globals, configs, bindings, {
+      beforeStatement(pos, visible) {
+        if (!scope && program.line(pos) === line)
+          scope = [...visible].map(([name, v]) => ({ name, type: v.type }))
+      },
+    })
+    if (!scope) throw Error(tr('Choisissez une ligne contenant une instruction.'))
+  }
+  return parse(text, lists, undefined, scope, configs, undefined, { expressionOnly: true })
 }
 
 export function analyze(src, lists = [], globals = [], configs = defaultConfigs, bindings) {

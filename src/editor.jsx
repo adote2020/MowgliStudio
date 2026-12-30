@@ -5,6 +5,7 @@ import { EditorState, Compartment, Facet, Transaction } from '@codemirror/state'
 import { listTypes, lookups, listIDs } from './lists.js'
 import { Decoration, EditorView, keymap, hoverTooltip, showTooltip, placeholder, gutter, GutterMarker, WidgetType } from '@codemirror/view'
 import { documentChange } from './breakpoints.js'
+import { inlineValues, isChanged, variableText } from './watch.js'
 import { basicSetup } from 'codemirror'
 import { indentWithTab } from '@codemirror/commands'
 import {
@@ -389,6 +390,26 @@ function inlineIssues(doc, issues) {
     Decoration.widget({ widget: new InlineIssue(group), side: 1 }).range(end)), true)
   return EditorView.decorations.compute(['doc'], state => state.doc === doc ? marks : Decoration.none)
 }
+class InlineValue extends WidgetType {
+  constructor(values, step) {
+    super()
+    this.details = values.map(v => {
+      const prefix = v.connection ? 'CONN · ' : v.userDefined ? 'UDV · ' : ''
+      return prefix + v.name + ' = ' + variableText(v)
+    }).join('   ·   ')
+    this.changed = values.some(v => isChanged(v, step))
+  }
+  eq(other) {
+    return this.details === other.details && this.changed === other.changed
+  }
+  toDOM() {
+    const span = document.createElement('span')
+    span.className = 'cm-liveValue' + (this.changed ? ' changed' : '')
+    span.title = this.details
+    span.textContent = '→ ' + (this.details.length > 78 ? this.details.slice(0, 77) + '…' : this.details)
+    return span
+  }
+}
 const wrap = new Compartment()
 const debug = new Compartment()
 const points = new Compartment()
@@ -396,19 +417,45 @@ const pointLines = Facet.define({ combine: (values) => values[0] })
 const redDot = new (class extends GutterMarker {
   elementClass = 'hasPoint'
 })()
-function breakpointGutter(toggle) {
+class ConditionalDot extends GutterMarker {
+  constructor(condition, enabled) {
+    super()
+    this.condition = condition
+    this.enabled = enabled
+    this.elementClass = 'conditionDot' + (enabled ? '' : ' inactive')
+  }
+  eq(other) {
+    return this.condition === other.condition && this.enabled === other.enabled
+  }
+  toDOM() {
+    const dot = document.createElement('span')
+    dot.title = this.condition
+    dot.setAttribute('aria-label', this.condition)
+    return dot
+  }
+}
+function breakpointGutter(toggle, edit) {
   return gutter({
     class: 'cm-breakpoints',
     renderEmptyElements: true,
     lineMarker(view, line) {
       const { state } = view
-      return state.facet(pointLines)?.has(state.doc.lineAt(line.from).number) ? redDot : null
+      const { lines, enabled } = state.facet(pointLines) || {}
+      const number = state.doc.lineAt(line.from).number
+      const condition = lines?.get?.(number)
+      if (condition) return new ConditionalDot(condition, enabled)
+      return lines?.has(number) ? redDot : null
     },
     lineMarkerChange: (u) => u.startState.facet(pointLines) !== u.state.facet(pointLines),
     domEventHandlers: {
       mousedown(view, line, e) {
         if (e.button !== 0) return false
         toggle.current(view.state.doc.lineAt(line.from).number)
+        return true
+      },
+      contextmenu(view, line, e) {
+        e.preventDefault()
+        edit.current(view.state.doc.lineAt(line.from).number)
         return true
       },
     },
@@ -428,7 +475,7 @@ const frenchPhrases = {
   'Unfold line': 'Déplier la ligne', unfold: 'Déplier', 'folded code': 'Code replié',
   'Folded lines': 'Lignes repliées de', 'Unfolded lines': 'Lignes dépliées de', to: 'à',
 }
-export function CodeEditor({ file, program, onChange, onCursor, editor, cache, wrapLines, debugLine, locale, lines, togglePoint, errorLens, onDefinition, indentSize }) {
+export function CodeEditor({ file, program, onChange, onCursor, editor, cache, wrapLines, debugLine, debugStep, locale, lines, togglePoint, editPoint, conditional, errorLens, onDefinition, indentSize }) {
   const { source, lists } = program
   const host = useRef(null),
     active = useRef(program),
@@ -437,6 +484,8 @@ export function CodeEditor({ file, program, onChange, onCursor, editor, cache, w
   update.current = onChange
   const toggle = useRef(togglePoint)
   toggle.current = togglePoint
+  const edit = useRef(editPoint)
+  edit.current = editPoint
   const definition = useRef(onDefinition)
   definition.current = onDefinition
   useLayoutEffect(() => {
@@ -461,7 +510,7 @@ export function CodeEditor({ file, program, onChange, onCursor, editor, cache, w
               },
             }),
             points.of([]),
-            breakpointGutter(toggle),
+            breakpointGutter(toggle, edit),
             keymap.of([{ key: 'Tab', run: acceptCompletion }, indentWithTab]),
             basicSetup,
             language,
@@ -502,9 +551,10 @@ export function CodeEditor({ file, program, onChange, onCursor, editor, cache, w
   }, [file])
   useLayoutEffect(() => {
     const view = editor.current
-    view.dispatch({ effects: points.reconfigure(pointLines.of(lines)) })
-    view.dom.querySelector('.cm-breakpoints').title = tr('Basculer un point d’arrêt') + ' (F9)'
-  }, [file, lines, locale])
+    view.dispatch({ effects: points.reconfigure(pointLines.of({ lines, enabled: conditional })) })
+    view.dom.querySelector('.cm-breakpoints').title = tr('Basculer un point d’arrêt') + ' (F9)' +
+      (conditional ? '\n' + tr('Clic droit pour définir une condition') : '')
+  }, [file, lines, locale, conditional])
   useLayoutEffect(() => {
     const extensions = [
       indentUnit.of(' '.repeat(indentSize)),
@@ -552,16 +602,20 @@ export function CodeEditor({ file, program, onChange, onCursor, editor, cache, w
   }, [wrapLines, file])
   useLayoutEffect(() => {
     const view = editor.current
-    const mark = debugLine
-      ? EditorView.decorations.compute(['doc'], (state) => {
-          const line = state.doc.line(Math.min(debugLine, state.doc.lines))
-          return Decoration.set(Decoration.line({ class: 'cm-debugLine' }).range(line.from))
-        })
-      : []
-    const effects = [debug.reconfigure(mark)]
-    if (debugLine)
-      effects.push(EditorView.scrollIntoView(view.state.doc.line(debugLine).from, { y: 'nearest' }))
+    const doc = view.state.doc
+    const marks = []
+    if (debugLine && debugLine <= doc.lines)
+      marks.push(Decoration.line({ class: 'cm-debugLine' }).range(doc.line(debugLine).from))
+    for (const [line, values] of inlineValues(debugStep, program)) {
+      if (line > 0 && line <= doc.lines)
+        marks.push(Decoration.widget({ widget: new InlineValue(values, debugStep), side: 2 }).range(doc.line(line).to))
+    }
+    const decorations = Decoration.set(marks, true)
+    const effects = [debug.reconfigure(marks.length ? EditorView.decorations.compute(['doc'],
+      state => state.doc === doc ? decorations : Decoration.none) : [])]
+    if (debugLine && debugLine <= doc.lines)
+      effects.push(EditorView.scrollIntoView(doc.line(debugLine).from, { y: 'nearest' }))
     view.dispatch({ effects })
-  }, [debugLine, file])
+  }, [debugLine, debugStep, file, program])
   return <div ref={host} className="editor" />
 }

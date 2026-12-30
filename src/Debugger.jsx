@@ -2,16 +2,8 @@ import { tr } from './i18n.js'
 import React from 'react'
 import { ChevronFirst, ChevronLast, ChevronLeft, ChevronRight, Play, StepForward, Square } from 'lucide-react'
 import { decisions, Icon } from './panels.jsx'
-
-export function variableKey(v) {
-  return (v.connection ? 'connection:' : v.userDefined ? 'udv:' : 'var:') + v.name
-}
-
-function isChanged(v, step) {
-  if (v.connection) return v.name === step.changedConnection
-  if (v.userDefined) return v.name === step.changedUserDefined
-  return v.name === step.changed
-}
+import { variableKey, isChanged } from './watch.js'
+import { WatchButton, Watches } from './DebugTools.jsx'
 
 export function VariableType({ variable: v }) {
   return (
@@ -25,7 +17,7 @@ export function VariableType({ variable: v }) {
   )
 }
 
-export function Debugger({ result, index, select, simulate, stepForward, stop }) {
+export function Debugger({ result, index, select, simulate, stepForward, stop, watch, watchOpen }) {
   const forward = (
     <button className="debugAction accent" onClick={stepForward} aria-label={tr('Pas à pas')} title={tr('Pas à pas') + ' (F10)'}>
       <StepForward size={15} /><b>{tr('Pas à pas')}</b>
@@ -33,7 +25,13 @@ export function Debugger({ result, index, select, simulate, stepForward, stop })
   )
   if (!result)
     return (
-      <div className="debugEmpty">
+      watchOpen ? <div className="debugger">
+        <div className="stepNav">
+          <button className="debugAction good" onClick={simulate}><Play size={14} />{tr('Simuler')}</button>
+          {forward}
+        </div>
+        <Watches watch={watch} />
+      </div> : <div className="debugEmpty">
         {tr('Lancez une simulation pour examiner les étapes et les variables.')}
         <button className="secondary" onClick={simulate}>
           <Play />
@@ -103,6 +101,7 @@ export function Debugger({ result, index, select, simulate, stepForward, stop })
       {!!omitted && (
         <small className="warn">{omitted} {tr('étapes omises. Le dernier état reste accessible.')}</small>
       )}
+      {watchOpen ? <Watches watch={watch} history={history} index={index} /> :
       <div className="stepContent" key={index}>
         <div>
           <small>{[step.file, step.routine].filter(Boolean).join(' · ')}</small>
@@ -134,8 +133,9 @@ export function Debugger({ result, index, select, simulate, stepForward, stop })
             step.vars.map((v) => (
               <div
                 key={variableKey(v)}
-                className={'snapshotVar ' + (isChanged(v, step) ? 'changed' : '')}
+                className={'snapshotVar ' + (watch ? 'watchable ' : '') + (isChanged(v, step) ? 'changed' : '')}
               >
+                <WatchButton watch={watch} variable={v} />
                 <code>{v.name}</code>
                 <VariableType variable={v} />
                 <code>{v.type === 'STRING' ? JSON.stringify(v.value) : v.value}</code>
@@ -145,7 +145,7 @@ export function Debugger({ result, index, select, simulate, stepForward, stop })
             <p>{tr('Aucune variable en cours.')}</p>
           )}
         </div>
-      </div>
+      </div>}
     </div>
   )
 }

@@ -1,9 +1,11 @@
 import { tr } from './i18n.js'
 import { createRuleFlow } from './ruleFlow.js'
 import { indexDirectory, userKey, withDirectory } from './azureDirectory.js'
-import { ROOT_POLICY } from './language.js'
+import { ROOT_POLICY, breakpointExpression } from './language.js'
+import { writeLocations } from './watch.js'
 import { address, inRange, regexMatches, smartMatch, lookups, resolveList, listValue } from './lists.js'
 import { simulatedCategories } from './urlCategories.js'
+import { mediaAPI, mediaVector } from './mediaSimulation.js'
 import { isEnabled, skippedRuleset } from './ruleSettings.js'
 
 // Ces procédures enregistrent l’activation demandée sans effectuer de traitement distant.
@@ -237,7 +239,6 @@ function localAPI(c, stop, trace) {
     'Net.IsInRangeList': (a, v) => v.some((r) => inRange(a, r)),
     'RegExJSi.Matches': regexMatches,
     'MWG.SmartMatch': smartMatch,
-    ToMediaType: (a) => a,
     'Net.ToString': String,
     'Net.IsEqual': (a, b) => a === b,
     'MWG.Headers': (r) => full(r.headers),
@@ -249,11 +250,7 @@ function localAPI(c, stop, trace) {
       getResponse().status = n
       trace(tr('Statut HTTP → ') + n)
     },
-    'MediaType.FromHeader': () =>
-      full(
-        (initial === 'Web.Response' ? response : request).headers.get('content-type')?.[0]?.split(';')[0] ||
-          '',
-      ),
+    ...mediaAPI(c, url, initial === 'Web.Response' ? response : request, initial === 'Web.Response', trace, full),
     'MWG.Add': (h, k, v) => {
       if (!(h instanceof Map)) throw Error(tr('Surcharge MWG.Add non simulée.'))
       h.set(lower(k), [...(h.get(lower(k)) || [])].concat(v))
@@ -400,9 +397,10 @@ export function createSimulation(program, ctx) {
   const execution = interpret(program, ctx, control)
   let final
   return {
-    resume(breakpoints, step = false) {
+    resume(breakpoints, step = false, conditional = true) {
       if (final) return final
       control.breakpoints = breakpoints
+      control.conditional = conditional
       control.step = step
       const { value, done } = execution.next()
       if (done) final = value
@@ -454,6 +452,7 @@ function* interpret(program, ctx, control) {
     for (const [name, value] of env) {
       const info = vars.get(name)
       const item = typeof value === 'object' ? { ...info, value: shorten(display(value)) } : info
+      if (item !== info && writeLocations.has(info)) writeLocations.set(item, writeLocations.get(info))
       values.push(item)
       vars.set(name, item)
     }
@@ -469,10 +468,45 @@ function* interpret(program, ctx, control) {
     cells += state.vars.length
     return history.push(state) - 1
   }
+  let probing = false
+  const conditions = new WeakMap()
+  function testPoint(n, text) {
+    const line = current, setting = lastSetting
+    let cached = conditions.get(n)
+    if (cached?.text !== text) {
+      cached = { text }
+      conditions.set(n, cached)
+    }
+    if (cached.warned && !cached.node) return false
+    try {
+      if (!cached.node) {
+        const live = [...env.keys()].map(name => vars.get(name))
+        cached.node = breakpointExpression(text, program, line, live)
+      }
+      // Même évaluateur que IF, sans journal, dépense du budget ou changement de configuration.
+      probing = true
+      return evaluate(cached.node) === true
+    } catch (error) {
+      if (!cached.warned) {
+        cached.warned = true
+        probing = false
+        current = line
+        trace(tr('Point conditionnel ignoré') + ' · ' + text + ' · ' + error.message, undefined, 'warn')
+      }
+      return false
+    } finally {
+      probing = false
+      current = line
+      lastSetting = setting
+    }
+  }
   function* checkpoint(n) {
-    const hit = control.breakpoints?.get(program.file)?.has(current)
+    const lines = control.breakpoints?.get(program.file)
+    const condition = lines?.get?.(current)
+    const hit = condition ? control.conditional && testPoint(n, condition) : lines?.has(current)
     if (!control.step && !hit) return
-    const reason = hit ? tr('Point d’arrêt') : tr('Pas à pas')
+    const reason = hit && condition ? tr('Point conditionnel') + ' · ' + condition :
+      hit ? tr('Point d’arrêt') : tr('Pas à pas')
     const previous = omitted ? null : history.at(-1)
     const live = capture(reason, {
       instruction: program.source.slice(n.t.from, n.t.from + 500).split('\n', 1)[0].trim(),
@@ -490,6 +524,7 @@ function* interpret(program, ctx, control) {
   const limits = { Trim: 1, Split: 2, Remove: 2, 'JSON.Set': 3 }
   const restricted = new Set(['Contains', 'Find', 'Remove', 'Get', 'Size', 'Add', 'Set', 'IsEmpty'])
   function trace(message, step, type = 'step') {
+    if (probing) return
     if (logs.length < 500) logs.push({ file: program.file, line: current, message, step, type })
     else droppedLogs++
   }
@@ -512,7 +547,7 @@ function* interpret(program, ctx, control) {
       throw Error(tr('Variable globale « ') + name + tr(' » absente. Sa déclaration dans Root Policy n’a pas été exécutée.'))
   }
   function compute(node) {
-    tick(node)
+    if (!probing) tick(node)
     const { kind, op, name, args } = node
     if (kind === 'literal') return node.value
     if (kind === 'setting') return new Setting(node.config.id)
@@ -574,6 +609,7 @@ function* interpret(program, ctx, control) {
       if (text.length > 100000) throw Error(tr('Valeur trop volumineuse.'))
       // Remplacer l'entrée entière pour préserver les étapes antérieures du débogueur.
       const info = { name: key, type: args[1].type, value: shorten(text) }
+      writeLocations.set(info, { file: program.file, line: current })
       const isConnection = name === 'MWG.ConnectionVariablesAdd'
       if (isConnection) {
         info.connection = true
@@ -652,6 +688,11 @@ function* interpret(program, ctx, control) {
       !/^VECTOR<(MWG\.UrlCategory|STRING|NUMBER|Net\.IP|MediaType)>$/.test(args[0].type)
     )
       return fixture(node, params)
+    if (args[0]?.type === 'VECTOR<MediaType>' && Object.hasOwn(mediaVector, name)) {
+      const result = mediaVector[name](...params)
+      if (result?.length > 100000) throw Error(tr('Valeur trop volumineuse.'))
+      return result
+    }
     if (!Object.hasOwn(api, name) && name !== 'Get') return fixture(node, params)
     if (
       (restricted.has(name) &&
@@ -683,6 +724,7 @@ function* interpret(program, ctx, control) {
     if (str.length > 100000) throw Error(tr('Valeur trop volumineuse.'))
     env.set(n.name, value)
     const info = { name: n.name, type: n.type, value: shorten(str) }
+    writeLocations.set(info, { file: program.file, line: program.line(n.t.from) })
     if (globalNames.has(n.name)) info.global = true
     else if (shared.has(n.name)) info.ruleset = true
     vars.set(n.name, info)

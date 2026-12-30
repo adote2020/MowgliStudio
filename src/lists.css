@@ -92,6 +92,29 @@
 .simCategoryInfo code {
   color: var(--call);
 }
+.mediaMode, .mediaMode label {
+  display: flex;
+  align-items: center;
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.mediaMode > select {
+  width: min(230px, 100%);
+}
+.mediaMode button[aria-pressed] {
+  border-radius: 6px;
+  padding: 8px 12px;
+  gap: 8px;
+  color: var(--mid);
+}
+.mediaMode button[aria-pressed="true"] {
+  background: var(--active);
+  color: var(--accent);
+}
+.mediaMode label .select {
+  width: 140px;
+}
 .categoryPicker {
   display: grid;
   gap: 10px;

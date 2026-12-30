@@ -1,0 +1,12 @@
+ROUTINE MediaType_Check ON ANY {
+    VECTOR<MediaType> current_mediatype = MediaType.Ensured()
+    DEBUG(current_mediatype)
+    DEBUG(MediaType.NotEnsured())
+    DEBUG(MediaType.FromExtension())
+    DEBUG(MediaType.FromHeader())
+    DEBUG(MediaType.IsMagicBytesMismatch())
+
+    IF MediaType.FindMatch(current_mediatype, "image/*") >= 0 THEN {
+        MWG.Block("Image")
+    }
+}

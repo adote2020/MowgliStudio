@@ -8,6 +8,7 @@ import {
   RotateCcw,
   Globe,
   Tag,
+  FileType,
   UserRound,
   Network,
   Monitor,
@@ -33,6 +34,7 @@ import { parseClientInfo } from './runtime.js'
 import { analyze } from './language.js'
 import { simulatedCategories, urlCategories, withCategories } from './urlCategories.js'
 import { CategoryPicker } from './CategoryPicker.jsx'
+import { mediaLabel, mediaSelection } from './mediaCatalog.js'
 
 export const decisions = {
   paused: ['En pause', Pause],
@@ -86,6 +88,82 @@ export function Modal({ title, close, children, wide = false }) {
   )
 }
 export const categoryDialog = 'Catégories URL simulées'
+export const mediaDialog = 'Types de média simulés'
+
+export function SimulationMedia({ ctx, lists, apply, close }) {
+  const [tentative, setTentative] = useState(false)
+  const [confirmed, setConfirmed] = useState(() => mediaSelection(ctx.mediaTypes ?? [], ctx.mediaKeys))
+  const [possible, setPossible] = useState(() => mediaSelection(ctx.notEnsuredMediaTypes ?? [], ctx.notEnsuredMediaKeys))
+  const [composite, setComposite] = useState(String(ctx.compositeObject ?? 'auto'))
+  const values = tentative ? possible : confirmed
+  const available = lists.filter(l => l.kind === 'MediaType' && l.values.length &&
+    mediaSelection(l.values, l.mediaKeys).every(Number.isInteger))
+  function update(next) {
+    const chosen = new Set(next.map(mediaLabel))
+    const other = (tentative ? confirmed : possible).filter(key => !chosen.has(mediaLabel(key)))
+    setConfirmed(tentative ? other : next)
+    setPossible(tentative ? next : other)
+  }
+  function save() {
+    const next = {
+      ...ctx, mediaTypes: confirmed.map(mediaLabel), mediaKeys: confirmed,
+      notEnsuredMediaTypes: possible.map(mediaLabel), notEnsuredMediaKeys: possible,
+    }
+    if (composite === 'auto') delete next.compositeObject
+    else next.compositeObject = composite === 'true'
+    apply(next)
+  }
+  return (
+    <div className="modalBody simCategories">
+      <div className="mediaMode">
+        <button type="button" aria-pressed={!tentative} onClick={() => setTentative(false)}>
+          {tr('Confirmés')} <span className="count">{confirmed.length}</span>
+        </button>
+        <button type="button" aria-pressed={tentative} onClick={() => setTentative(true)}>
+          {tr('Possibles')} <span className="count">{possible.length}</span>
+        </button>
+        <div className="spacer" />
+        {!!available.length && <select aria-label={tr('Charger une liste SSE')} value="" onChange={e => {
+          const list = available.find(l => l.id === e.target.value)
+          if (list) update(mediaSelection(list.values, list.mediaKeys))
+        }}>
+          <option value="" disabled>{tr('Charger une liste SSE')}</option>
+          {available.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
+        </select>}
+      </div>
+      <div className="simCategoryInfo">
+        <code>{tentative ? 'MediaType.NotEnsured()' : 'MediaType.Ensured()'}</code>{' '}
+        {tr('renvoie les types dans l’ordre de sélection. Un type coché est retiré de l’autre sélection.')}
+      </div>
+      <CategoryPicker media simulation values={values} onChange={update} />
+      <div className="mediaMode">
+        <label>{tr('Objet composite')}
+          <Select options={['auto', 'true', 'false']} labelFor={v => v === 'auto' ? tr('Automatique') : v.toUpperCase()}
+            value={composite} onChange={setComposite} />
+        </label>
+        <div className="spacer" />
+        <button className="secondary" onClick={close}>{tr('Annuler')}</button>
+        <button className="primary" onClick={save}>{tr('Appliquer ·')} {confirmed.length + possible.length}</button>
+      </div>
+    </div>
+  )
+}
+
+function SimulationPickerField({ title, icon: SymbolIcon, values, empty, open }) {
+  return (
+    <div className="simCategoryField">
+      {tr(title)}
+      <button type="button" className="simCategoryButton" aria-haspopup="dialog"
+        aria-label={tr(title) + ' · ' + values.length}
+        title={values.join('\n') || tr('Choisir dans le catalogue Skyhigh')} onClick={open}>
+        <SymbolIcon size={15} />
+        <span>{values.join(', ') || tr(empty)}</span>
+        {values.length > 0 && <b className="count">{values.length}</b>}
+        <ChevronRight size={15} />
+      </button>
+    </div>
+  )
+}
 
 export function SimulationCategories({ ctx, lists, apply, close }) {
   const [values, setValues] = useState(() => simulatedCategories(ctx))
@@ -155,8 +233,9 @@ export function SimulationCategories({ ctx, lists, apply, close }) {
     </div>
   )
 }
-export function Simulator({ ctx, setCtx, result, go, close, run, chooseCategories }) {
+export function Simulator({ ctx, setCtx, result, go, close, run, chooseCategories, chooseMedia }) {
   const categories = simulatedCategories(ctx)
+  const media = [...(ctx.mediaTypes ?? []), ...(ctx.notEnsuredMediaTypes ?? []).map(type => type + ' (?)')]
   const { error: scpError } = parseClientInfo(ctx.scpClientInfo)
   const set = (key) => (value) => setCtx({ ...ctx, [key]: value })
   const select = (key, opts) => <Select value={ctx[key]} options={opts} onChange={set(key)} />
@@ -185,25 +264,10 @@ export function Simulator({ ctx, setCtx, result, go, close, run, chooseCategorie
             <label>{tr('Déclencheur initial')}{select('initial', triggers.slice(0, 2))}</label>
           )}
           <label>{tr('URL cible')}{input('url', Globe)}</label>
-          <div className="simCategoryField">
-            {tr(categoryDialog)}
-            <button
-              type="button"
-              className="simCategoryButton"
-              aria-haspopup="dialog"
-              aria-label={tr(categoryDialog) + ' · ' + categories.length}
-              title={categories.join('\n') || tr('Choisir dans le catalogue Skyhigh')}
-              onClick={chooseCategories}
-            >
-              <Tag size={15} />
-              <span>
-                {categories.join(', ') ||
-                  (ctx.urlCategories ? tr('Aucune catégorie') : tr('Choisir des catégories…'))}
-              </span>
-              {categories.length > 0 && <b className="count">{categories.length}</b>}
-              <ChevronRight size={15} />
-            </button>
-          </div>
+          <SimulationPickerField title={categoryDialog} icon={Tag} values={categories} open={chooseCategories}
+            empty={ctx.urlCategories ? 'Aucune catégorie' : 'Choisir des catégories…'} />
+          <SimulationPickerField title={mediaDialog} icon={FileType} values={media} open={chooseMedia}
+            empty={ctx.mediaTypes ? 'Aucun type de média sélectionné' : 'Choisir des types de média…'} />
           <label>
             {tr('Méthode HTTP')}
             {select('method', httpMethods)}
