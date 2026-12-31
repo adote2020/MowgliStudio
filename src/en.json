@@ -702,6 +702,8 @@
   "Créer un Ruleset": "Create a ruleset",
   "Modifier le Ruleset": "Edit ruleset",
   "Créer une règle dans le Ruleset": "Create a rule in the ruleset",
+  "Créer une règle autonome": "Create a standalone rule",
+  "Clic droit pour créer une règle autonome.": "Right-click to create a standalone rule.",
   "Désactiver ": "Disable ",
   "Activer ": "Enable ",
   "Déclencheurs": "Triggers",

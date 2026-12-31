@@ -389,6 +389,10 @@ Avec `https://example.org/`, la deuxième règle bloque la requête. Si la premi
 
 Dans **Standalone Rule**, les déclarations des autres règles du groupe ne sont pas disponibles. Pour utiliser une variable dans tous les Rulesets et lors des tests individuels, déclarez-la dans **Root Policy**.
 
+### Créer une règle autonome
+
+Faites un clic droit sur le dossier **Standalone Rule** et choisissez **Créer une règle…**. Saisissez le nom, ajustez les déclencheurs et cliquez sur **Créer la règle**. Studio ouvre le fichier et l’ajoute à la fin du dossier, même si vous travailliez dans un Ruleset.
+
 ### Créer une règle directement dans un Ruleset
 
 1. Faites un clic droit sur le **nom du Ruleset** dans l’explorateur et choisissez **Créer une règle…**.

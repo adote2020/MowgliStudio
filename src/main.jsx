@@ -97,6 +97,7 @@ import {
   RuleCriteria,
   MemberForm,
   memberTitle,
+  standaloneRuleTitle,
   standaloneTitle,
   RulesetForm,
   Rulesets,
@@ -583,7 +584,7 @@ function Workspace({ existing, importedName, replace }) {
       const parent = analyzeProject(files, row.file, lists, parsed.current, configs, parentGroup)
       setTarget({ ...target, programs: new Map(parsed.current).set(row.file, parent) })
     }
-    modal(target.group ? memberTitle : childTitle)
+    modal(target.standalone ? standaloneRuleTitle : target.group ? memberTitle : childTitle)
   }
   function changeHeader(row, options) {
     try {
@@ -738,8 +739,8 @@ function Workspace({ existing, importedName, replace }) {
     activate(plan.file, plan.group?.name ?? target.parentGroup?.name)
     requestAnimationFrame(() => {
       if (latest.current.file !== plan.file) return
-      if (plan.group)
-        document.querySelector('.groupMembers .file.chosen')?.scrollIntoView({ block: 'nearest' })
+      if (plan.group || target.standalone)
+        document.querySelector('.ruleRow .file.chosen')?.scrollIntoView({ block: 'nearest' })
       go(2, plan.cursor?.column ?? 5, true, plan.cursor?.length ?? 0)
     })
   }
@@ -1174,10 +1175,10 @@ function Workspace({ existing, importedName, replace }) {
         <div
           className="menuWrap dropdown ruleMenu"
           role="menu"
-          aria-label={target.group ? tr('Actions du Ruleset') : tr('Actions de la règle')}
+          aria-label={target.standalone ? standaloneTitle : target.group ? tr('Actions du Ruleset') : tr('Actions de la règle')}
           style={{
             left: Math.max(4, Math.min(target.x, window.innerWidth - 246)),
-            top: Math.max(4, Math.min(target.y, window.innerHeight - (target.row?.missing ? 50 : target.group ? 86 : 335))),
+            top: Math.max(4, Math.min(target.y, window.innerHeight - (target.standalone || target.row?.missing ? 50 : target.group ? 86 : 335))),
           }}
         >
           {target.row && !target.row.missing && (
@@ -1193,7 +1194,7 @@ function Workspace({ existing, importedName, replace }) {
             onClick={createFromMenu}
           >
             <FilePlus2 size={16} />
-            {target.row?.missing ? tr('Créer la règle manquante') : tr(target.group ? 'Créer une règle' : childTitle) + '…'}
+            {target.row?.missing ? tr('Créer la règle manquante') : tr(target.row ? childTitle : 'Créer une règle') + '…'}
           </button>
           {target.row && !target.row.missing && (
             <button role="menuitem" onClick={() => {
@@ -1330,7 +1331,10 @@ function Workspace({ existing, importedName, replace }) {
               <div className="row ruleFolder" {...drag.dropZone(null, expand)}>
                 <button
                   className="folder"
-                  title={tr('Déposer ici pour ajouter une règle à la fin de Standalone Rule')}
+                  title={tr('Clic droit pour créer une règle autonome.') + '\n' + tr('Déposer ici pour ajouter une règle à la fin de Standalone Rule')}
+                  aria-haspopup="menu"
+                  aria-expanded={open}
+                  onContextMenu={(e) => ruleMenu(e, { standalone: true }, expand)}
                   onClick={() => expand(!open)}
                 >
                   {open ? <ChevronDown /> : <ChevronRight />}
@@ -1704,6 +1708,7 @@ function Workspace({ existing, importedName, replace }) {
             rulesetTitle,
             editRulesetTitle,
             memberTitle,
+            standaloneRuleTitle,
           ].includes(dialog)}
         >
           {dialog === rulesetTitle || dialog === editRulesetTitle ? (
@@ -1731,7 +1736,7 @@ function Workspace({ existing, importedName, replace }) {
                 close()
               }}
             />
-          ) : dialog === memberTitle ? (
+          ) : dialog === memberTitle || dialog === standaloneRuleTitle ? (
             <MemberForm group={target.group} programs={parsed.current} save={saveNewRule} close={close} />
           ) : dialog === childTitle ? (
             <ChildRuleForm
@@ -1848,7 +1853,7 @@ function Workspace({ existing, importedName, replace }) {
                   ))}
               {dialog === 'À propos' && (
                 <>
-                  <b>Mowgli Studio · 0.23.0</b>
+                  <b>Mowgli Studio · 0.23.1</b>
                   <p>
                     {tr('IDE indépendant pour le langage de politique Skyhigh SSE. Les fichiers et les paramètres sont enregistrés dans ce navigateur. Utilisez Fichier → Exporter le projet pour les partager ou les sauvegarder.')}
                   </p>

@@ -19,6 +19,7 @@ import { isEnabled, ruleEvents, toggleEvent, eventText, prepareMember } from './
 export const rulesetTitle = 'Créer un Ruleset'
 export const editRulesetTitle = 'Modifier le Ruleset'
 export const memberTitle = 'Créer une règle dans le Ruleset'
+export const standaloneRuleTitle = 'Créer une règle autonome'
 export const standaloneTitle = 'Standalone Rule'
 
 export function RuleCheck({ row, label, change }) {
@@ -101,7 +102,7 @@ function Criteria({ enabled, enable, events, change }) {
 export function MemberForm({ group, programs, save, close }) {
   const [name, setName] = useState('')
   const [enabled, enable] = useState(true)
-  const [events, change] = useState(group.events)
+  const [events, change] = useState(group?.events ?? ruleEvents)
   const [error, report] = useState('')
   const plan = prepareMember(programs, group, name, events, enabled)
   function submit(e) {
@@ -116,7 +117,7 @@ export function MemberForm({ group, programs, save, close }) {
   return (
     <form className="modalBody childRule" onSubmit={submit}>
       <p>
-        {tr('La règle sera ajoutée à la fin de')} <strong>{group.name}</strong>.
+        {tr('La règle sera ajoutée à la fin de')} <strong>{group?.name ?? standaloneTitle}</strong>.
       </p>
       <label>
         {tr('Nom de la règle')}
@@ -132,13 +133,13 @@ export function MemberForm({ group, programs, save, close }) {
         />
       </label>
       <Criteria enabled={enabled} enable={enable} events={events} change={change} />
-      {!group.enabled ? (
+      {group && (!group.enabled ? (
         <small className="warn">{tr('Ce Ruleset est désactivé.')}</small>
       ) : (
         !events.some((event) => group.events.includes(event)) && (
           <small className="warn">{tr('Aucun déclencheur commun avec le Ruleset.')}</small>
         )
-      )}
+      ))}
       {plan.file && (
         <div className="includePreview">
           <p>

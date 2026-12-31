@@ -100,7 +100,7 @@ export function headerChanges(programs, row, { enabled, events }) {
   return { changes, raw }
 }
 
-export function prepareMember(programs, group, draft, events = group.events, enabled = true) {
+export function prepareMember(programs, group, draft, events = group?.events ?? ruleEvents, enabled = true) {
   const plan = prepareRule(programs, draft, eventText(events), enabled)
   if (!plan.file) return plan
   // Une référence INCLUDE en attente absorberait la nouvelle racine dès sa création.
@@ -112,6 +112,7 @@ export function prepareMember(programs, group, draft, events = group.events, ena
       }
     }
   }
+  if (!group) return plan
   return { ...plan, group: { ...group, members: [...group.members, plan.file] } }
 }
 

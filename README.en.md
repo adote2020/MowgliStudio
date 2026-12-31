@@ -397,6 +397,10 @@ With `https://example.org/` as the target URL, the second rule blocks the reques
 
 **Standalone Rule** does not inherit declarations from other rules in a ruleset. To share a variable across all rulesets and individual tests, declare it in **Root Policy**.
 
+### Create a standalone rule
+
+Right-click the **Standalone Rule** folder and choose **Create a rule…**. Enter a name, adjust the triggers, and click **Create rule**. Studio opens the file and adds it to the end of the folder, even if you were working in a ruleset.
+
 ### Create a rule directly in a ruleset
 
 1. Right-click the **ruleset name** in the explorer and choose **Create a rule…**.

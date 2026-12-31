@@ -29,6 +29,29 @@ function run(options = {}, edits = {}, ctx = defaults) {
 }
 const logs = (result) => result.logs.filter((log) => log.type === 'debug').map((log) => log.message.slice(8))
 
+test('Création dans Standalone Rule depuis une règle de groupe, sans rattachement implicite', () => {
+  const cache = new Map()
+  analyzeProject(files, 'p.mwg', [], cache, undefined, group)
+  const plan = prepareMember(cache, undefined, 'Contrôle local')
+  assert.equal(plan.file, 'Controle_local.mwg')
+  assert.equal(plan.group, undefined)
+  assert.ok(plan.code.includes('ON (' + ruleEvents.join(', ') + ') [enabled="true"'))
+  const project = { ...files, [plan.file]: plan.code }
+  const { roots } = analyzeProject(project, plan.file).includes
+  const tree = ruleTree(roots, [group])
+  assert.deepEqual(tree.standalone.map(r => r.file), ['other.mwg', plan.file])
+  assert.equal(tree.byFile.get(plan.file), undefined)
+  assert.deepEqual(group.members, ['p.mwg', 'b.mwg'])
+  const disabled = prepareMember(cache, undefined, 'Test', ['Web.Response'], false)
+  assert.ok(disabled.code.includes('ON (Web.Response) [enabled="false"]'))
+})
+
+test('Une règle autonome ne peut ni remplacer un fichier ni devenir un enfant par inadvertance', () => {
+  const cache = new Map()
+  analyzeProject({ ...files, 'extra.mwg': 'INCLUDE "En_attente"' }, 'extra.mwg', [], cache)
+  for (const name of ['p.mwg', 'En attente']) assert.ok(prepareMember(cache, undefined, name).error)
+})
+
 test('Un Ruleset vide accepte une première règle, visible uniquement dans le groupe', () => {
   const empty = { ...group, members: [] }
   const cache = new Map()
