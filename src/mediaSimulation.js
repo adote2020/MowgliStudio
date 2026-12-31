@@ -98,7 +98,6 @@ export const mediaVector = {
     const types = new Set(other)
     return values.every(type => types.has(type))
   },
-  Join: (values, other) => values.concat(other),
   Remove: (values, target, end) => {
     if (Array.isArray(target)) {
       const types = new Set(target)

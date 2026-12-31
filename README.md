@@ -561,6 +561,27 @@ DEBUG(MWG.UserGroups())
 
 La console affiche d’abord `["Employés","IT"]`, puis `["Employés","IT","Accès Web"]`. `MWG.SetUserGroups` **remplace** le vecteur complet. Ici, `Add` conserve les groupes existants. Les routines appelées par `CALL`, les enfants `INCLUDE` et les règles suivantes du Ruleset partagent la nouvelle valeur. Chaque simulation repart des groupes saisis dans le panneau.
 
+### Séparer et réunir les groupes avec `Split` et `Join`
+
+```mowgli
+STRING groups = "Support|VPN|Web"
+VECTOR<STRING> items = groups.Split("|")
+MWG.SetUserGroups(items)
+STRING separator = ";"
+MWG.ConnectionVariablesAdd("demo.UserGroups", MWG.UserGroups.Join(separator))
+DEBUG(MWG.ConnectionVariablesGet("demo.UserGroups"))
+```
+
+La console affiche `Support;VPN;Web`. La notation par méthode et la notation par fonction sont équivalentes. Par exemple, `groups.Split("|")` et `Split(groups, "|")` renvoient le même vecteur.
+
+| Appel | Retour | Comportement |
+| --- | --- | --- |
+| `Split(groups, "\|", FALSE)` | `VECTOR<STRING>` | Utilise le séparateur entier, comme avec deux arguments. |
+| `Split(groups, "\|;", TRUE)` | `VECTOR<STRING>` | Coupe à chaque barre verticale ou point-virgule. |
+| `Split(groups, "\|", " ")` | `VECTOR<STRING>` | Retire les espaces aux extrémités de chaque élément. |
+| `Join(items, ";")` | `STRING` | Insère le séparateur entre les éléments. |
+| `Join(items, items)` | `VECTOR<STRING>` | Concatène deux vecteurs de même type en conservant l’ordre et les doublons. |
+
 ### Simuler les types de média
 
 Ouvrez **Simulateur → Types de média simulés**, sous les catégories URL. Dans **Confirmés**, cochez `application/pdf` puis `image/png`. Dans **Possibles**, cochez `text/html`. Cliquez sur **Appliquer**. Le symbole `(?)` identifie les types possibles. Les deux sélections sont enregistrées avec le projet.

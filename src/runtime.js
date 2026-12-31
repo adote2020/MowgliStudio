@@ -52,12 +52,51 @@ const blank = (t) =>
       ? false
       : t === 'NUMBER'
         ? 0
-        : t.startsWith('VECTOR')
+        : t.startsWith('VECTOR') || t === 'RegExJSi.List'
           ? []
           : t.startsWith('MAP')
             ? new Map()
             : undefined
 const lower = (s) => s.toLowerCase()
+
+function splitString(text, delimiter, option) {
+  if (option === true) {
+    // Chaque caractère est un séparateur littéral, y compris les caractères spéciaux.
+    const separators = new Set(delimiter)
+    const parts = []
+    let start = 0, offset = 0
+    for (const char of text) {
+      if (separators.has(char)) {
+        parts.push(text.slice(start, offset))
+        start = offset + char.length
+      }
+      offset += char.length
+    }
+    parts.push(text.slice(start))
+    return parts
+  }
+  const parts = delimiter === '' ? Array.from(text) : text.split(delimiter)
+  if (typeof option !== 'string' || !option) return parts
+  const trim = new Set(option)
+  return parts.map(part => {
+    const chars = Array.from(part)
+    let start = 0, end = chars.length
+    while (start < end && trim.has(chars[start])) start++
+    while (end > start && trim.has(chars[end - 1])) end--
+    return chars.slice(start, end).join('')
+  })
+}
+
+function joinValues(type, values, other) {
+  // La signature résolue distingue la conversion en STRING de la concaténation de listes.
+  if (type !== 'STRING') {
+    if (values.length + other.length > 100000) throw Error(tr('Valeur trop volumineuse.'))
+    return values.concat(other)
+  }
+  const length = values.reduce((size, item) => size + item.length, Math.max(0, values.length - 1) * other.length)
+  if (length > 100000) throw Error(tr('Valeur trop volumineuse.'))
+  return values.join(other)
+}
 
 // Un variant conserve le type SSE même quand plusieurs types partagent la même représentation JS.
 function convertVariant(type, variant) {
@@ -288,7 +327,7 @@ function localAPI(c, stop, trace) {
     EqualsCaseInsensitive: (a, b) => lower(a) === lower(b),
     Append: (a, b) => a + b,
     At: (a, n) => a[n] ?? '',
-    Split: (a, b) => a.split(b),
+    Split: splitString,
     Erase: (a, i, n) => a.slice(0, i) + (n === undefined ? '' : a.slice(i + n)),
     Contains: (a, b) => a.includes(b),
     Overlaps: (a, b) => {
@@ -521,7 +560,7 @@ function* interpret(program, ctx, control) {
       logs: [...logs], vars: live.vars, history: [...history, live], omitted,
     }
   }
-  const limits = { Trim: 1, Split: 2, Remove: 2, 'JSON.Set': 3 }
+  const limits = { Trim: 1, Remove: 2, 'JSON.Set': 3 }
   const restricted = new Set(['Contains', 'Find', 'Remove', 'Get', 'Size', 'Add', 'Set', 'IsEmpty'])
   function trace(message, step, type = 'step') {
     if (probing) return
@@ -599,6 +638,7 @@ function* interpret(program, ctx, control) {
       return false
     const params = args.map(evaluate)
     current = program.line(node.t.from)
+    if (name === 'Join') return joinValues(node.type, ...params)
     if (name === 'RoutineName') {
       // Comme pour INCLUDE, une règle .mwg sans en-tête prend le nom du fichier.
       return frames.at(-1) ?? program.file?.match(/^(.*)\.mwg$/i)?.[1] ?? ''
