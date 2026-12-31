@@ -652,6 +652,8 @@
   "Valeurs de test invalides.": "Invalid test values.",
   "Déclencheur inconnu.": "Unknown trigger.",
   "Méthode HTTP inconnue.": "Unknown HTTP method.",
+  "Méthode d’authentification inconnue.": "Unknown authentication method.",
+  "Méthode choisie dans Authentication Method. La valeur par défaut est SWPS.": "Returns the selected Authentication Method. Defaults to SWPS.",
   "Catégories URL simulées invalides.": "Invalid simulated URL categories.",
   "Le fichier ne contient pas de JSON valide.": "The file does not contain valid JSON.",
   "Ce fichier n’est pas un projet Mowgli Studio.": "This file is not a Mowgli Studio project.",

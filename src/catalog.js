@@ -41,6 +41,7 @@ export const help = {
     'Catégories de l’URL cible dans l’ordre de sélection. La forme sans argument est un raccourci de Studio.',
   'MWG.Host': 'Nom d’hôte de l’URL, sans le port.',
   'MWG.CommandName': 'Commande de la requête, par exemple GET ou CONNECT.',
+  'MWG.AuthenticationMethod': 'Méthode choisie dans Authentication Method. La valeur par défaut est SWPS.',
   'MWG.Username': 'Identifiant de l’utilisateur courant.',
   'MWG.UserGroups': 'Renvoie les groupes AD de l’utilisateur pour la transaction en cours.',
   'MWG.GetUserAzureGroups': 'Renvoie les groupes de l’utilisateur dans l’annuaire Azure AD local de l’objet sélectionné.',

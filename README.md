@@ -544,6 +544,21 @@ La console affiche successivement `poste.example.org` et `desktop-demo`. Les deu
 
 Le générateur propose les deux champs et permet de choisir la clé SCP. Studio enregistre ces données dans le navigateur et dans les projets exportés. Avant de partager un projet, remplacer les données réelles du poste par des valeurs fictives.
 
+### Simuler la méthode d’authentification
+
+Dans **Simulateur → Authentication Method**, sélectionnez `SWPS`, `SAML`, `DIRECT` ou `RBI`. Le projet conserve ce choix. La réinitialisation du simulateur et les anciens projets sans ce champ utilisent `SWPS`.
+
+```mowgli
+STRING method = MWG.AuthenticationMethod()
+DEBUG(method)
+IF NOT (EqualsCaseInsensitive(MWG.AuthenticationMethod, "SWPS")) THEN {
+    END
+}
+DEBUG("SWPS")
+```
+
+Les deux écritures renvoient la même chaîne. Le premier `DEBUG` affiche le choix courant. Le second s’exécute uniquement pour `SWPS`.
+
 ### Simuler les groupes Active Directory
 
 Le champ **Nom d’utilisateur** est vide par défaut et après réinitialisation du simulateur. `MWG.Username()` renvoie la valeur saisie ou une chaîne vide pour simuler un utilisateur anonyme.

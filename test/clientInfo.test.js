@@ -17,6 +17,35 @@ function run(code, context = ctx) {
   return simulate(program, context)
 }
 
+test('AuthenticationMethod renvoie la méthode choisie en STRING avec ou sans parenthèses', () => {
+  const code = [
+    'STRING method = MWG.AuthenticationMethod()',
+    'IF NOT (EqualsCaseInsensitive(MWG.AuthenticationMethod, "swps")) THEN { END }',
+    'DEBUG(method)',
+  ].join('\n')
+  assert.equal(defaults.authenticationMethod, 'SWPS')
+  for (const authenticationMethod of ['SWPS', 'SAML', 'DIRECT', 'RBI']) {
+    const result = run(code, { ...ctx, authenticationMethod })
+    assert.notEqual(result.decision, 'unknown', result.reason)
+    assert.deepEqual(result.vars.find(v => v.name === 'method'),
+      { name: 'method', type: 'STRING', value: authenticationMethod })
+    assert.equal(result.logs.some(log => log.message === 'DEBUG · SWPS'), authenticationMethod === 'SWPS')
+  }
+  const old = { ...ctx }
+  delete old.authenticationMethod
+  assert.equal(run(code, old).vars[0].value, 'SWPS')
+  assert.equal(analyze('BOOLEAN flag = MWG.AuthenticationMethod()').valid, false)
+  assert.equal(analyze('STRING x = MWG.AuthenticationMethod("SAML")').valid, false)
+})
+
+test('Le générateur compare la méthode choisie indépendamment du nom d’utilisateur', () => {
+  const code = generate({ ...template, conditions: [
+    { field: 'Authentication Method', op: 'est égal à', value: 'RBI' },
+  ] })
+  assert.equal(run(code, { ...ctx, authenticationMethod: 'RBI', user: '' }).decision, 'blocked')
+  assert.equal(run(code, { ...ctx, authenticationMethod: 'DIRECT', user: 'test' }).decision, 'neutral')
+})
+
 test('HostName et ClientSystemInfo restent indépendants et respectent les types du catalogue', () => {
   const result = run(
     'STRING host = MWG.HostName()\n' +

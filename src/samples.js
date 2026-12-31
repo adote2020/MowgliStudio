@@ -9,6 +9,7 @@ export const httpMethods = [
   'CONNECT',
   'CERTVERIFY',
 ]
+export const authenticationMethods = ['SWPS', 'SAML', 'DIRECT', 'RBI']
 export const defaults = {
   trigger: 'Web.Request',
   initial: 'Web.Request',
@@ -18,6 +19,7 @@ export const defaults = {
   ip: '192.168.1.25',
   clientHostname: '',
   scpClientInfo: '',
+  authenticationMethod: 'SWPS',
   user: '',
   groups: 'Employés, IT',
   status: '200',
@@ -97,6 +99,7 @@ export const fields = {
   Chemin: 'MWG.Url.Path',
   Extension: 'MWG.Url.FileExtension',
   'Méthode HTTP': 'MWG.CommandName',
+  'Authentication Method': 'MWG.AuthenticationMethod()',
   Utilisateur: 'MWG.Username',
   'Adresse IP': 'MWG.ClientIP.ToString',
   'Client Hostname': 'MWG.HostName()',

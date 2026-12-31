@@ -57,6 +57,18 @@ function workspace() {
   }
 }
 
+test('Authentication Method est conservée et les anciens projets utilisent SWPS', () => {
+  const project = workspace()
+  project.ctx.authenticationMethod = 'SAML'
+  const saved = exportProject(project)
+  assert.equal(importProject(saved).ctx.authenticationMethod, 'SAML')
+  const data = JSON.parse(saved)
+  delete data.simulation.authenticationMethod
+  assert.equal(importProject(JSON.stringify(data)).ctx.authenticationMethod, 'SWPS')
+  data.simulation.authenticationMethod = 'unknown'
+  assert.throws(() => importProject(JSON.stringify(data)), /authentification/)
+})
+
 test('Préférences de formatage facultatives, contrôlées et transférées', () => {
   const project = workspace()
   Object.assign(project.settings, { indent: 2, formatOnSave: true })

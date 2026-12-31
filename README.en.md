@@ -554,6 +554,21 @@ The console prints `poste.example.org` followed by `desktop-demo`. The two field
 
 The generator offers both fields and lets you choose the SCP key. Studio saves these values in the browser and in exported projects. Replace real device data with fictional values before sharing a project.
 
+### Simulate the authentication method
+
+In **Simulator → Authentication Method**, select `SWPS`, `SAML`, `DIRECT` or `RBI`. The project saves this selection. Resetting the simulator or opening an older project without this field defaults to `SWPS`.
+
+```mowgli
+STRING method = MWG.AuthenticationMethod()
+DEBUG(method)
+IF NOT (EqualsCaseInsensitive(MWG.AuthenticationMethod, "SWPS")) THEN {
+    END
+}
+DEBUG("SWPS")
+```
+
+Both forms return the same string. The first `DEBUG` prints the current selection. The second runs only for `SWPS`.
+
 ### Simulate Active Directory groups
 
 The **Username** field starts empty and clears when you reset the simulator. `MWG.Username()` returns the entered value or an empty string to simulate an anonymous user.

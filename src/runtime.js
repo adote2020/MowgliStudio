@@ -1,4 +1,5 @@
 import { tr } from './i18n.js'
+import { defaults } from './samples.js'
 import { RE2JS } from 're2js'
 import { createRuleFlow } from './ruleFlow.js'
 import { indexDirectory, userKey, withDirectory } from './azureDirectory.js'
@@ -261,6 +262,7 @@ function localAPI(c, stop, trace) {
     'MWG.HasParameter': (u, k) => full(u.searchParams.has(k)),
     'MWG.ParameterString': (u) => full(u.search.slice(1)),
     'MWG.HostIsSubdomainOfAny': (u, v) => v.some((d) => u.hostname.endsWith('.' + lower(d))),
+    'MWG.AuthenticationMethod': () => c.authenticationMethod ?? defaults.authenticationMethod,
     'MWG.Username': () => c.user,
     'MWG.IsAuthenticated': () => !!c.user,
     'MWG.UserGroups': () => [...userGroups],

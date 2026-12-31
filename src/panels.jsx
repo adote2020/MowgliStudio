@@ -29,7 +29,7 @@ import {
   Play,
 } from 'lucide-react'
 import { triggers, references, signatures, help } from './catalog.js'
-import { defaults, fields, operations, generate, template, httpMethods, clientInfoExample } from './samples.js'
+import { defaults, fields, operations, generate, template, httpMethods, authenticationMethods, clientInfoExample } from './samples.js'
 import { parseClientInfo } from './runtime.js'
 import { analyze } from './language.js'
 import { simulatedCategories, urlCategories, withCategories } from './urlCategories.js'
@@ -300,6 +300,10 @@ export function Simulator({ ctx, setCtx, result, go, close, run, chooseCategorie
             />
             {scpError && <small id="scpError" className="error" role="status">{scpError}</small>}
           </div>
+          <label title="MWG.AuthenticationMethod() → STRING">
+            Authentication Method
+            {select('authenticationMethod', authenticationMethods)}
+          </label>
           <label title="MWG.Username() → STRING">{tr('Nom d’utilisateur')}{input('user', UserRound)}</label>
           <label>
             {tr('Groupe Utilisateurs')}
@@ -420,7 +424,9 @@ export function Generator({ insert, create }) {
               options={Object.keys(fields)}
               labelFor={tr}
               value={c.field}
-              onChange={(field) => update({ field })}
+              onChange={(field) => update(field === 'Authentication Method'
+                ? { field, value: defaults.authenticationMethod }
+                : { field })}
             />
             <Select
               aria-label={tr('Opérateur')}
@@ -444,7 +450,12 @@ export function Generator({ insert, create }) {
                 onChange={(e) => update({ scpKey: e.target.value })}
               />
             )}
-            <input aria-label={tr('Valeur')} value={c.value} onChange={(e) => update({ value: e.target.value })} />
+            {c.field === 'Authentication Method' ? (
+              <Select aria-label={tr('Valeur')} options={authenticationMethods} value={c.value}
+                onChange={(value) => update({ value })} />
+            ) : (
+              <input aria-label={tr('Valeur')} value={c.value} onChange={(e) => update({ value: e.target.value })} />
+            )}
             {rule.conditions.length > 1 && (
               <Icon
                 icon={Trash2}
