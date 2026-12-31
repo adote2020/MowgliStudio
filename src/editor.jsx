@@ -156,7 +156,7 @@ function complete(context) {
   if (!last.text && !context.explicit) return null
   const expected = index.get(before.match(/\b(MWG\.\w+)\s*\(\s*(?:MWG\.)?\w*$/)?.[1])?.map((s) => s.args[0])
   const configOptions = configs
-    .filter((c) => !expected || expected.includes(c.type))
+    .filter((c) => !index.has(c.id) && (!expected || expected.includes(c.type)))
     .map((c) => ({
       label: c.id,
       type: 'constant',

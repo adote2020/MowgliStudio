@@ -1,5 +1,6 @@
 import { tr } from './i18n.js'
 import { defaults } from './samples.js'
+import { applicationType } from './configuration.js'
 import { RE2JS } from 're2js'
 import { createRuleFlow } from './ruleFlow.js'
 import { indexDirectory, userKey, withDirectory } from './azureDirectory.js'
@@ -623,7 +624,8 @@ function* interpret(program, ctx, control) {
     if (!probing) tick(node)
     const { kind, op, name, args } = node
     if (kind === 'literal') return node.value
-    if (kind === 'setting') return new Setting(node.config.id)
+    if (kind === 'setting')
+      return node.config.type === applicationType ? node.config.value : new Setting(node.config.id)
     if (kind === 'var') {
       requireGlobal(name)
       if (!env.has(name))

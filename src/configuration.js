@@ -3,10 +3,12 @@ import { azureType, exampleDirectory, indexDirectory, withDirectory } from './az
 import { index, keywords, types, signatures } from './catalog.js'
 
 export const internal = 'MWG.InternalSetting'
+export const applicationType = 'MWG.ApplicationType'
+export const cloudServiceId = 'MWG.CloudServiceID'
 export const settingTypes = [
   internal,
   ...[...types]
-    .filter((t) => t !== internal && (t.endsWith('Setting') || t === 'MWG.SAMLConfiguration'))
+    .filter((t) => t !== internal && (t.endsWith('Setting') || t === 'MWG.SAMLConfiguration' || t === applicationType))
     .sort(),
 ]
 
@@ -101,11 +103,18 @@ export function makeConfig(draft, all, original) {
   if (!/^MWG\.[A-Za-z_]\w*$/.test(id) || keywords.includes(id.slice(4)))
     throw Error(tr('Identifiant attendu · MWG.NomObjet, avec des lettres, chiffres et underscores.'))
   if (!settingTypes.includes(draft.type)) throw Error(tr('Type de configuration inconnu.'))
-  if (index.has(id) || (types.has(id) && id !== draft.type)) throw Error(tr('Ce nom est réservé par MOWGLI.'))
+  const simulatesCloudId = id === cloudServiceId && draft.type === applicationType
+  if ((index.has(id) && !simulatesCloudId) || (types.has(id) && id !== draft.type))
+    throw Error(tr('Ce nom est réservé par MOWGLI.'))
   if (all.some((c) => c.id === id && c.id !== original)) throw Error(tr('Cet identifiant existe déjà.'))
   const existing = all.find((c) => c.id === original)
   const resource = existing?.id === id && existing.type === draft.type ? existing.resource : undefined
   const config = { id, type: draft.type, description: draft.description.trim(), ...(resource ? { resource } : {}) }
+  if (draft.type === applicationType) {
+    if (typeof draft.value !== 'string' || !draft.value.trim())
+      throw Error(tr('Saisissez une valeur STRING non vide.'))
+    config.value = draft.value
+  }
   if (draft.type === azureType) {
     config.azureGroups = withDirectory(draft).azureGroups
     indexDirectory(config.azureGroups)

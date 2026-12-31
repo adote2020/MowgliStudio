@@ -21,7 +21,7 @@ function run(src, fixtures = {}, configs = defaultConfigs) {
 test('Modèles de configuration · types, déclarations, noms et exemples Skyhigh', () => {
   assert.equal(new Set(defaultConfigs.map((c) => c.id)).size, defaultConfigs.length)
   assert.equal(defaultConfigs.length, 46)
-  assert.equal(settingTypes.length, 32)
+  assert.equal(settingTypes.length, 33)
   for (const type of types)
     if (type.endsWith('Setting'))
       assert.ok(
@@ -43,6 +43,32 @@ test('Modèles de configuration · types, déclarations, noms et exemples Skyhig
       assert.deepEqual(analyze(code).issues, [], code)
     }
   }
+})
+test('ApplicationType · valeur texte, alias indépendant et CloudServiceID avec ou sans parenthèses', () => {
+  const type = 'MWG.ApplicationType'
+  assert.ok(settingTypes.includes(type))
+  const app = makeConfig({ id: 'DemoApp', type, description: '', value: 'App A' }, [])
+  const cloud = makeConfig({ id: 'CloudServiceID', type, description: '', value: '00123' }, [app])
+  assert.ok(configUses(cloud).some((s) => s.code === 'ToString(MWG.CloudServiceID)'))
+  const code = `
+    MWG.ApplicationType service = MWG.CloudServiceID()
+    MWG.ApplicationType app = ["DemoApp"]
+    IF EqualsCaseInsensitive(ToString(MWG.CloudServiceID), "00123") AND
+       ToString(service) == "00123" AND ToString(app) == "App A" AND
+       MWG.DemoApp.ToString == "App A" THEN MWG.Allow("ok")
+  `
+  assert.equal(run(code, {}, [app, cloud]).decision, 'allowed')
+  const edited = makeConfig({ ...cloud, value: '123' }, [app, cloud], cloud.id)
+  assert.equal(run(code, {}, [app, edited]).decision, 'neutral')
+  assert.equal(analyze('STRING x = MWG.DemoApp', [], [], [app]).valid, false)
+})
+test('ApplicationType · valeurs invalides, noms réservés et doublons', () => {
+  const draft = { id: 'MWG.CloudServiceID', type: 'MWG.ApplicationType', description: '', value: '0' }
+  for (const value of [undefined, null, 123, false, '', '  '])
+    assert.throws(() => makeConfig({ ...draft, value }, []), /STRING/)
+  assert.throws(() => makeConfig({ ...draft, type: internal }, []))
+  assert.throws(() => makeConfig({ ...draft, id: 'MWG.Username' }, []))
+  assert.throws(() => makeConfig(draft, [draft]))
 })
 test('UrlCategories et Overlaps · exemple complet, catégorie présente, absente, multiple et non renseignée', () => {
   for (const id of [internal, 'MWG.DefaultCategorization', 'MWG.UrlCategorizationSetting()']) {

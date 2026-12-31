@@ -7,6 +7,17 @@ import { listTypes, makeList } from '../src/lists.js'
 import { analyzeProject, ROOT_POLICY } from '../src/language.js'
 import { simulate } from '../src/runtime.js'
 
+test('Les objets ApplicationType conservent leur valeur STRING dans le projet', () => {
+  const project = workspace()
+  const app = makeConfig({ id: 'MWG.CloudServiceID', type: 'MWG.ApplicationType', description: '', value: '00123' }, project.configs)
+  project.configs.push(app)
+  const saved = exportProject(project)
+  assert.deepEqual(importProject(saved).configs.at(-1), app)
+  const data = JSON.parse(saved)
+  data.configurations.at(-1).value = 123
+  assert.throws(() => importProject(JSON.stringify(data)), /STRING/)
+})
+
 function workspace() {
   const file = 'Contrôle accès.mwg'
   const files = {

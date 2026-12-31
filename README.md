@@ -172,6 +172,8 @@ Ouvrir **Configuration** dans l’explorateur ou dans **Affichage**. Studio four
 2. Cliquer sur **Objet** ou **Appel** pour insérer du code à la position du curseur. Les signatures compatibles indiquent les appels dont le premier argument accepte le type choisi. Remplacer les arguments supplémentaires `arg2`, `arg3`, etc. par les valeurs voulues.
 3. Réutiliser l’objet directement dans les règles et Root Policy. Les objets sont en lecture seule dans le code. Leur type est vérifié lors de la validation. Le renommage et la suppression ne réécrivent pas les fichiers. Le bouton de restauration rétablit uniquement les modèles absents.
 
+Pour simuler `MWG.CloudServiceID()`, choisir **Nouvel objet** puis le type `MWG.ApplicationType`. Conserver l’identifiant proposé `MWG.CloudServiceID`, saisir **Valeur STRING** (par exemple `00123`, sans guillemets) et enregistrer. Les deux écritures `ToString(MWG.CloudServiceID)` et `ToString(MWG.CloudServiceID())` renvoient `"00123"` avec les zéros initiaux. Pour comparer le service à une autre application, créer un deuxième objet du même type sous un autre nom, par exemple `MWG.DemoApp`. Chaque objet conserve sa propre valeur dans le projet exporté.
+
 ```mowgli
 VECTOR<MWG.UrlCategory> autorisees = MWG.WebUrlCategoryListByName("Category Whitelist")
 VECTOR<MWG.UrlCategory> actuelles = MWG.UrlCategories(MWG.MonGTI)

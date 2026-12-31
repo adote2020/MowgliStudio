@@ -176,6 +176,8 @@ Open **Configuration** in the explorer or choose **View → Configuration**. Stu
 2. Click **Object** or **Call** to insert code at the cursor. **Compatible signatures** lists calls that accept the selected type as their first argument. Replace additional placeholders such as `arg2` and `arg3` with your values.
 3. Use the object directly in rules and Root Policy. Configuration objects are read-only in MOWGLI. Studio checks their types during validation. Renaming or deleting an object leaves existing files unchanged. **Restore missing templates** restores only missing templates.
 
+To simulate `MWG.CloudServiceID()`, choose **New object** and select `MWG.ApplicationType`. Keep the suggested identifier `MWG.CloudServiceID`, enter a **STRING value** (for example `00123`, without quotes) and save. Both `ToString(MWG.CloudServiceID)` and `ToString(MWG.CloudServiceID())` return `"00123"` with the leading zeros intact. To compare the service with another application, create a second object of the same type with a different name, such as `MWG.DemoApp`. Each object retains its own value in the exported project.
+
 ```mowgli
 VECTOR<MWG.UrlCategory> allowed = MWG.WebUrlCategoryListByName("Category Whitelist")
 VECTOR<MWG.UrlCategory> current = MWG.UrlCategories(MWG.MyGTI)
