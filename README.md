@@ -48,6 +48,7 @@ Pour échanger uniquement une règle, utiliser **Fichier → Exporter le fichier
 - **Ctrl+Espace** ouvre les suggestions de symboles et de membres. Essayer après `MWG.Url.` ou `MWG.Request.Headers.`. **Tab** accepte une suggestion. Survoler un appel pour découvrir les signatures.
 - **F8** valide le fichier actif. Chaque diagnostic indique sa ligne et sa colonne. Cliquer pour y aller.
 - **Ctrl+F** recherche dans le fichier. **Ctrl+S** enregistre localement. **Alt+N** crée un fichier.
+- Dans **Fichier** ou par clic droit sur un onglet, choisir **Fermer tous les onglets de règles**. Seule la **Root Policy** reste affichée. Les règles et leurs modifications restent accessibles dans l’explorateur.
 - Le livre ouvre la référence locale. Les noms `arg1`, `arg2` insérés par la bibliothèque sont à remplacer par vos arguments.
 - Dans **Paramètres**, choisir le thème, la taille et le retour à la ligne. Le séparateur de la console est déplaçable.
 - Pour lire les noms de règles longs, faites glisser le bord droit de l’explorateur. Le navigateur mémorise la largeur choisie. Un double-clic sur le séparateur rétablit la largeur initiale. Au clavier, placez le focus sur le séparateur avec **Tab**, puis utilisez **←** ou **→** pour ajuster la largeur et **Entrée** pour la réinitialiser.

@@ -561,11 +561,14 @@ function Workspace({ existing, importedName, replace }) {
     activate(row.file, group?.name)
     if (row.line > 1 || row.showName || row.missing) showLocation(row.file, row.line)
   }
-  function ruleMenu(e, item, setExpanded) {
+  function openContextMenu(e, kind, item) {
     e.preventDefault()
     const anchor = e.currentTarget.getBoundingClientRect()
-    setTarget({ ...item, setExpanded, x: e.clientX || anchor.left, y: e.clientY || anchor.bottom })
-    toggle('rule')
+    setTarget({ ...item, x: e.clientX || anchor.left, y: e.clientY || anchor.bottom })
+    toggle(kind)
+  }
+  function ruleMenu(e, item, setExpanded) {
+    openContextMenu(e, 'rule', { ...item, setExpanded })
   }
   function createFromMenu() {
     toggle('')
@@ -752,6 +755,12 @@ function Workspace({ existing, importedName, replace }) {
     const rest = tabs.filter((f) => f !== name)
     setTabs(rest)
     if (name === file) activate(rest.at(-1))
+  }
+  const closeRuleTabsLabel = 'Fermer tous les onglets de règles'
+  const hasRuleTabs = tabs.some((name) => name !== ROOT_POLICY)
+  function closeRuleTabs() {
+    activate(ROOT_POLICY)
+    setTabs([ROOT_POLICY])
   }
   function unique(name) {
     let n = 1,
@@ -1020,6 +1029,7 @@ function Workspace({ existing, importedName, replace }) {
       ['Importer un fichier…', () => pick.current.click()],
       ['Enregistrer', save, 'Ctrl+S'],
       ['Exporter le fichier', download],
+      [closeRuleTabsLabel, closeRuleTabs, '', !hasRuleTabs],
       ['Renommer…', () => requestName(true), '', isRoot],
       ['Supprimer…', () => modal('Supprimer le fichier'), '', isRoot || rules.length === 1],
       ['Importer un projet…', () => pickProject.current.click()],
@@ -1171,6 +1181,22 @@ function Workspace({ existing, importedName, replace }) {
         if (!e.target.closest('.menuWrap')) toggle('')
       }}
     >
+      {menu === 'tabs' && target && (
+        <div
+          className="menuWrap dropdown ruleMenu"
+          role="menu"
+          aria-label={tr('Actions des onglets')}
+          style={{
+            width: 'min(286px, calc(100vw - 8px))',
+            left: Math.max(4, Math.min(target.x, window.innerWidth - 290)),
+            top: Math.max(4, Math.min(target.y, window.innerHeight - 50)),
+          }}
+        >
+          <button autoFocus role="menuitem" disabled={!hasRuleTabs} onClick={closeRuleTabs}>
+            <X size={16} /> {tr(closeRuleTabsLabel)}
+          </button>
+        </div>
+      )}
       {menu === 'rule' && target && (
         <div
           className="menuWrap dropdown ruleMenu"
@@ -1427,7 +1453,7 @@ function Workspace({ existing, importedName, replace }) {
         )}
         <div className="center">
           <div className="tabbar">
-            <div className="tabs">
+            <div className="tabs" onContextMenu={(e) => openContextMenu(e, 'tabs')}>
               {tabs.map((t) => (
                 <div className={'tab ' + (t === file ? 'current' : '')} key={t}>
                   <button title={t} onClick={() => activate(t)}>
@@ -1853,7 +1879,7 @@ function Workspace({ existing, importedName, replace }) {
                   ))}
               {dialog === 'À propos' && (
                 <>
-                  <b>Mowgli Studio · 0.23.6</b>
+                  <b>Mowgli Studio · 0.23.7</b>
                   <p>
                     {tr('IDE indépendant pour le langage de politique Skyhigh SSE. Les fichiers et les paramètres sont enregistrés dans ce navigateur. Utilisez Fichier → Exporter le projet pour les partager ou les sauvegarder.')}
                   </p>

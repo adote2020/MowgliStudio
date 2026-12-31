@@ -48,6 +48,7 @@ To share just one rule, use **File → Export file** and **File → Import file�
 - Press **Ctrl+Space** for symbol and member suggestions. Try it after `MWG.Url.` or `MWG.Request.Headers.`. Press **Tab** to accept a suggestion. Hover over a call to see its signatures.
 - Press **F8** to validate the active file. Each diagnostic shows a line and column. Click it to jump to the issue.
 - Press **Ctrl+F** to search the file, **Ctrl+S** to save locally and **Alt+N** to create a file.
+- Open **File** or right-click a tab and choose **Close all rule tabs**. Only **Root Policy** stays open. You can reopen any rule from the explorer with your edits intact.
 - Click the book icon to open the local **MOWGLI reference**. Replace placeholders such as `arg1` and `arg2` with your own arguments.
 - Open **Settings** to choose the theme, editor font size and word wrap. Drag the divider above the console to resize it.
 - Drag the right edge of the explorer to read long rule names. Your browser remembers the width. Double-click the divider to restore the default width. To use the keyboard, press **Tab** to focus the divider, then **←** or **→** to resize and **Enter** to reset.
