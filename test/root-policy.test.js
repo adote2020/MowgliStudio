@@ -27,6 +27,49 @@ const project = (policy, src, files = {}) =>
   analyzeProject({ [main]: src, ...files, [ROOT_POLICY]: policy }, main, lists)
 const values = (step) => Object.fromEntries(step.vars.map((v) => [v.name, v.value]))
 
+test('Root Policy initialise directement les deux mémoires avant les règles et dans les branches retenues', () => {
+  const policy = [
+    'BOOLEAN debugON = FALSE',
+    'MWG.SetUserDefinedVar("demo.doAllow", debugON)',
+    'MWG.SetUserDefinedVar("demo.allowBy", "")',
+    'MWG.ConnectionVariablesAdd("mode", "initial")',
+    'IF MWG.UserDefinedVar("demo.parsing").ToString == "" THEN {',
+    '  MWG.SetUserDefinedVar("demo.coachingTime", 1440)',
+    '  IF MWG.CommandName == "POST" THEN MWG.ConnectionVariablesAdd("mode", "post")',
+    '  ELSE MWG.ConnectionVariablesAdd("mode", "get")',
+    '} ELSE MWG.SetUserDefinedVar("ignored", TRUE)',
+  ].join('\n')
+  const root = analyzeProject({ [ROOT_POLICY]: policy }, ROOT_POLICY)
+  assert.deepEqual(root.issues, [])
+  assert.deepEqual(root.globals.map(g => g.name), ['debugON'])
+  const initial = simulate(root, defaults)
+  assert.equal(initial.decision, 'neutral')
+  assert.equal(values(initial)['demo.doAllow'], 'FALSE')
+  assert.equal(values(initial)['demo.allowBy'], '')
+  assert.equal(values(initial)['demo.coachingTime'], '1440')
+  assert.equal(values(initial).mode, 'get')
+  assert.equal(values(initial).ignored, undefined)
+  const p = project(policy, 'IF NOT MWG.UserDefinedVar("demo.doAllow").ToBoolean THEN ' +
+    'MWG.Allow(MWG.ConnectionVariablesGet("mode"))')
+  assert.deepEqual(p.issues, [])
+  assert.equal(simulate(p, { ...defaults, method: 'POST' }).reason, 'post')
+  assert.equal(simulate(p, defaults).reason, 'get')
+})
+
+test('Une Root Policy limitée aux écritures temporaires est exécutée une seule fois par Ruleset', () => {
+  const files = {
+    [ROOT_POLICY]: 'MWG.SetUserDefinedVar("k", TRUE)\nMWG.ConnectionVariablesAdd("k", "initial")',
+    [main]: 'IF MWG.UserDefinedVar("k").ToBoolean THEN MWG.ConnectionVariablesAdd("k", "suite")',
+    'suite.mwg': 'MWG.Allow(MWG.ConnectionVariablesGet("k"))',
+  }
+  const group = { name: 'Test', events: ruleEvents, enabled: true, members: [main, 'suite.mwg'] }
+  const p = analyzePolicy(files, [], new Map(), undefined, group)
+  assert.deepEqual(p.issues, [])
+  const result = simulate(p, defaults)
+  assert.equal(result.reason, 'suite')
+  assert.equal(result.history.filter(s => s.file === ROOT_POLICY && s.changedConnection === 'k').length, 1)
+})
+
 test('Root Policy expose les types du IF mais initialise uniquement la branche exécutée', () => {
   const policy = [
     'MWG.URL currentURL = MWG.Url()',
@@ -114,6 +157,10 @@ test('Les conditions ne contournent pas les restrictions de Root Policy ni les p
     'IF FALSE THEN { CALL "Autre" }',
     'IF TRUE THEN { NUMBER x = 1 x = 2 }',
     'IF TRUE THEN LOOP 2 { NUMBER x }',
+    'MWG.ConnectionVariablesAdd("k", FALSE)',
+    'MWG.SetUserDefinedVar("k")',
+    'IF TRUE THEN MWG.ConnectionVariablesRemove("k")',
+    'MWG.SetUserGroups(MWG.UserGroups())',
   ]) assert.equal(project(bad, 'DEBUG(1)').valid, false, bad)
   assert.equal(project('IF TRUE THEN NUMBER x', 'STRING x').valid, false)
   assert.equal(project('', 'IF TRUE THEN NUMBER local DEBUG(local)').valid, false)

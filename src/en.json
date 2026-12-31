@@ -311,7 +311,7 @@
   "Variable déjà déclarée « ": "Variable already declared « ",
   "La valeur de retour doit être utilisée.": "The return value must be used.",
   "Imbrication trop profonde.": "Nesting is too deep.",
-  "Root Policy accepte les déclarations globales et les conditions IF qui en contiennent.": "Root Policy accepts global declarations and IF conditions containing them.",
+  "Root Policy accepte les déclarations globales, MWG.SetUserDefinedVar et MWG.ConnectionVariablesAdd, avec ou sans condition IF.": "Root Policy accepts global declarations, MWG.SetUserDefinedVar and MWG.ConnectionVariablesAdd, with or without an IF condition.",
   " » absente. Sa déclaration dans Root Policy n’a pas été exécutée.": " » is unavailable. Its declaration in Root Policy did not run.",
   "Déclaration conditionnelle": "Conditional declaration",
   " · variable globale absente": " · global variable unavailable",

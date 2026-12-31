@@ -298,9 +298,21 @@ VECTOR<STRING> sites
 Use **File → Import file…** to import [audit.mwg](exemples/root-policy/audit.mwg), then [test.mwg](exemples/root-policy/test.mwg). Simulate **test.mwg**. Each call to `Audit` increments `compteur` and appends the domain to `sites`. After two calls, the console shows `2` and a vector containing the same domain twice. Run the simulation again to verify that the counter starts at zero.
 
 - Studio evaluates declarations in order, once per simulation, before the active file runs. They can use the HTTP context, SSE lists and previously declared variables. Click **Simulate** in the Root Policy tab to check initialization alone.
-- Rules can read and write a global variable by name. Keep actions, assignments and routines in rule files.
+- Rules can read and write a global variable by name. Keep filtering decisions, assignments and routines in rule files.
 - To start from an existing list, choose **Insert a list** and then **Declaration**. For example, `VECTOR<STRING> sites = list_DomaineBlacklist` initializes a copy of the list. A routine can then run `sites = Add(sites, MWG.Url.Host)`. For a MAP, use `MAP<STRING,STRING> roles = MWG.GetMapByName("Proxy roles")` followed by `roles = Set(roles, "IT", "allowed")`. Changes during simulation leave the saved SSE lists intact.
 - Autocomplete identifies Root Policy variables. **Variables** and **Debug** mark them as **Global**. Click an initialization error to open the corresponding line in Root Policy.
+
+### Initialize temporary variables
+
+You can call `MWG.SetUserDefinedVar` and `MWG.ConnectionVariablesAdd` directly in **Root Policy**. An `IF … THEN` block is optional. Only writes in the selected branch take effect.
+
+```mowgli
+MWG.SetUserDefinedVar("demo.doAllow", FALSE)
+MWG.SetUserDefinedVar("demo.allowBy", "")
+MWG.ConnectionVariablesAdd("mode", "standard")
+```
+
+Rules can then read `MWG.UserDefinedVar("demo.doAllow").ToBoolean` and `MWG.ConnectionVariablesGet("mode")`. Autocomplete suggests the keys. Each simulation resets both independent stores.
 
 ### Conditional global declarations
 

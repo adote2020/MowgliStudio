@@ -46,6 +46,7 @@ export function lex(src, lists = [], includeComments = false) {
   return out
 }
 export const ROOT_POLICY = 'Root Policy'
+const temporaryWriters = new Set(['MWG.SetUserDefinedVar', 'MWG.ConnectionVariablesAdd'])
 export const attributeNames = ['enabled', 'displayName', 'prerun']
 
 // Les déclarations visibles dépendent de l'ordre du Ruleset, pas de l'ordre des onglets.
@@ -341,8 +342,8 @@ function parse(src, lists, file, globals = [], configs = defaultConfigs, binding
       if (node.kind === 'declare') declarations.set(node.name, node)
       else if (node.kind === 'if') {
         for (const decl of node.declarations) declarations.set(decl.name, decl)
-      } else {
-        report(node.t, tr('Root Policy accepte les déclarations globales et les conditions IF qui en contiennent.'))
+      } else if (node.kind !== 'exec' || node.x.kind !== 'call' || !temporaryWriters.has(node.x.name)) {
+        report(node.t, tr('Root Policy accepte les déclarations globales, MWG.SetUserDefinedVar et MWG.ConnectionVariablesAdd, avec ou sans condition IF.'))
       }
     }
     return declarations
@@ -845,6 +846,9 @@ function link(entry, programs, allRules = false, ruleset, members = ruleset?.mem
         })
     }
   }
+  // La politique initialise les deux mémoires avant les règles, sans créer de symboles globaux.
+  const policy = entry.file === ROOT_POLICY ? entry : entry.policy
+  const temporarySources = policy ? [policy, ...programs] : programs
   const routineRefs = []
   for (const name of routines.keys()) {
     const { program, node } = resolveRoutine(name, entry)
@@ -857,8 +861,8 @@ function link(entry, programs, allRules = false, ruleset, members = ruleset?.mem
     resolveRoutine,
     programs,
     routineRefs,
-    userDefinedRefs: () => temporaryRefs(programs, 'MWG.SetUserDefinedVar'),
-    connectionRefs: () => temporaryRefs(programs, 'MWG.ConnectionVariablesAdd'),
+    userDefinedRefs: () => temporaryRefs(temporarySources, 'MWG.SetUserDefinedVar'),
+    connectionRefs: () => temporaryRefs(temporarySources, 'MWG.ConnectionVariablesAdd'),
     includes,
     rootPrograms,
     ruleset,

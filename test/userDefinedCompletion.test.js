@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { EditorState } from '@codemirror/state'
 import { CompletionContext, insertCompletionText } from '@codemirror/autocomplete'
-import { analyze, analyzeProject } from '../src/language.js'
+import { analyze, analyzeProject, ROOT_POLICY } from '../src/language.js'
 import { completeUserDefined } from '../src/userDefinedCompletion.js'
 import { ruleEvents } from '../src/ruleSettings.js'
 
@@ -27,6 +27,15 @@ function suggest(source, files = sources, cache = new Map(), group) {
   }
 }
 const labels = (r) => r.options.map((o) => o.label).sort()
+
+test('Les clés initialisées dans Root Policy sont proposées dans la politique et dans les règles', () => {
+  const files = { [ROOT_POLICY]: 'MWG.SetUserDefinedVar("flag", FALSE)\nIF TRUE THEN MWG.ConnectionVariablesAdd("mode", "")' }
+  const root = analyzeProject(files, ROOT_POLICY)
+  assert.equal(root.userDefinedRefs().get('flag')?.[0].file, ROOT_POLICY)
+  assert.equal(root.connectionRefs().get('mode')?.[0].line, 2)
+  assert.deepEqual(labels(suggest('MWG.UserDefinedVar(|)', files)), ['flag'])
+  assert.deepEqual(labels(suggest('MWG.ConnectionVariablesGet(|)', files)), ['mode'])
+})
 
 test('Les clés de connexion sont proposées séparément des UDV dans Get, Have et Remove', () => {
   const files = {

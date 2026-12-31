@@ -290,9 +290,21 @@ VECTOR<STRING> sites
 Importer [audit.mwg](exemples/root-policy/audit.mwg) puis [test.mwg](exemples/root-policy/test.mwg) avec **Fichier → Importer un fichier…**. Simuler **test.mwg**. La routine Audit incrémente le compteur et ajoute le domaine à chaque appel. Après les deux appels, la console affiche `2` et le vecteur contenant deux fois le domaine. Relancer la simulation pour vérifier que le compteur repart de zéro.
 
 - Les déclarations sont évaluées dans l’ordre, une seule fois par simulation, avant le code du fichier actif. Elles peuvent utiliser le contexte HTTP, les listes SSE et les variables déclarées plus haut. **Simuler** dans l’onglet Root Policy permet de vérifier uniquement l’initialisation.
-- Une règle lit et modifie une globale directement par son nom. Les actions, les affectations et les routines restent dans les fichiers de règles.
+- Une règle lit et modifie une globale directement par son nom. Gardez les décisions de filtrage, les affectations et les routines dans les fichiers de règles.
 - Pour partir d’une liste existante, choisir **Insérer une liste** puis **Déclaration**. Par exemple, `VECTOR<STRING> sites = list_DomaineBlacklist` initialise une copie de la liste. Une routine peut ensuite écrire `sites = Add(sites, MWG.Url.Host)`. Pour une MAP, utiliser par exemple `MAP<STRING,STRING> roles = MWG.GetMapByName("Rôles proxy")` puis `roles = Set(roles, "IT", "autorisé")`. Les changements de la simulation ne modifient pas les listes SSE enregistrées.
 - La complétion signale les variables de Root Policy. Les panneaux **Variables** et **Débogage** les identifient par la mention **Globale**. Un clic sur une erreur d’initialisation ouvre la ligne concernée dans Root Policy.
+
+### Initialiser les variables temporaires
+
+Vous pouvez appeler directement `MWG.SetUserDefinedVar` et `MWG.ConnectionVariablesAdd` dans **Root Policy**. Le bloc `IF … THEN` est facultatif. Seules les écritures des branches exécutées prennent effet.
+
+```mowgli
+MWG.SetUserDefinedVar("demo.doAllow", FALSE)
+MWG.SetUserDefinedVar("demo.allowBy", "")
+MWG.ConnectionVariablesAdd("mode", "standard")
+```
+
+Les règles peuvent ensuite lire `MWG.UserDefinedVar("demo.doAllow").ToBoolean` et `MWG.ConnectionVariablesGet("mode")`. Les clés sont proposées en autocomplétion. Chaque nouvelle simulation réinitialise ces deux mémoires indépendantes.
 
 ### Déclarations globales conditionnelles
 
