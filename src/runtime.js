@@ -1,4 +1,5 @@
 import { tr } from './i18n.js'
+import { RE2JS } from 're2js'
 import { createRuleFlow } from './ruleFlow.js'
 import { indexDirectory, userKey, withDirectory } from './azureDirectory.js'
 import { ROOT_POLICY, breakpointExpression } from './language.js'
@@ -466,6 +467,20 @@ function* interpret(program, ctx, control) {
   const userDefined = new Map()
   const connection = new Map()
   const directories = new Map()
+  // Les variables et instantanés gardent le motif lisible. Le moteur reste local à la simulation.
+  let lastRegex
+  function compileRegex(pattern, name) {
+    if (typeof pattern !== 'string') throw Error(name + tr(' · motif absent ou de type incompatible.'))
+    if (lastRegex?.pattern() !== pattern) {
+      try {
+        lastRegex = RE2JS.compile(pattern)
+      } catch (error) {
+        throw Error(name + ' · ' + tr('Expression régulière invalide ou non prise en charge par RE2.') +
+          ' ' + shorten(error.message, 300))
+      }
+    }
+    return lastRegex
+  }
   function withTemporaryVariables(values) {
     for (const entry of userDefined.values()) values.push(entry.info)
     for (const entry of connection.values()) values.push(entry.info)
@@ -639,6 +654,18 @@ function* interpret(program, ctx, control) {
     const params = args.map(evaluate)
     current = program.line(node.t.from)
     if (name === 'Join') return joinValues(node.type, ...params)
+    if (name === 'ToRegExJSi') {
+      const input = params[0]
+      if (input instanceof InternalVariant && !['STRING', 'RegExJSi'].includes(input.type))
+        throw Error('ToRegExJSi · ' + tr('Type RegExJSi ou STRING attendu, ') + input.type + tr(' reçu.'))
+      return compileRegex(input instanceof InternalVariant ? input.value : input, name).pattern()
+    }
+    if (name === 'RegExJSi.ToString') return params[0]
+    if (name === 'ContainsMatch') {
+      const regex = compileRegex(params[1], name)
+      const media = args[0].type === 'VECTOR<MediaType>'
+      return params[0].some(value => media ? regex.matches(value) : regex.matcher(value).find())
+    }
     if (name === 'RoutineName') {
       // Comme pour INCLUDE, une règle .mwg sans en-tête prend le nom du fichier.
       return frames.at(-1) ?? program.file?.match(/^(.*)\.mwg$/i)?.[1] ?? ''

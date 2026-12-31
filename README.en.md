@@ -571,6 +571,21 @@ DEBUG(MWG.UserGroups())
 
 The console first shows `["Employees","IT"]`, then `["Employees","IT","Web Access"]`. `MWG.SetUserGroups` **replaces the entire vector**. Here, `Add` keeps the existing groups. Routines called with `CALL`, children included with `INCLUDE` and later rules in the ruleset share the updated value. Each new simulation starts with the groups entered in the panel.
 
+### Match user groups with a regular expression
+
+Enter `Support, Docs-Editors` in **User groups** and simulate this rule.
+
+```mowgli
+STRING role = "Editors"
+RegExJSi pattern = ToRegExJSi("^Docs-" + role + "$")
+BOOLEAN canEdit = MWG.UserGroups().ContainsMatch(pattern)
+DEBUG(canEdit)
+```
+
+The result is `TRUE`. Replace `Docs-Editors` with `Docs-Readers` to get `FALSE`. The equivalent function call is `ContainsMatch(MWG.UserGroups(), pattern)`.
+
+`ContainsMatch` searches each group name separately. An empty vector returns `FALSE`. Use `^VPN$` for an exact match or `(?i)^vpn$` to ignore case. The simulator uses RE2 and reports invalid or unsupported patterns on the conversion line. `ToRegExJSi` also accepts a temporary variable containing a string or a regular expression.
+
 ### Split and join user groups
 
 ```mowgli

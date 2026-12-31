@@ -84,10 +84,6 @@ function findMatch(values, pattern) {
 // Surcharges spécifiques à VECTOR<MediaType>. Les opérations renvoient une copie.
 export const mediaVector = {
   ToString: (values, separator = ', ') => values.join(separator),
-  ContainsMatch: (values, pattern) => {
-    const matcher = RE2JS.compile(pattern)
-    return values.some(type => matcher.matches(type))
-  },
   GetRange: (values, start, end) => values.slice(start, end),
   Insert: (values, item, index) => [...values.slice(0, index), item, ...values.slice(index)],
   IsDisjoined: (values, other) => {
