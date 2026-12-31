@@ -434,6 +434,8 @@ Cliquez sur **▶ Simuler les règles autonomes** à droite de **Standalone Rule
 
 ### Créer une règle enfant
 
+Si le parent contient déjà `INCLUDE "Jurisdiction"`, faites un clic droit sur l’alerte **Jurisdiction** dans l’explorateur et choisissez **Créer la règle manquante**. Studio ouvre `Jurisdiction.mwg` avec une routine `ON ANY` et un commentaire `// TODO` sélectionné. Saisissez votre code pour le remplacer, ou retrouvez-le plus tard dans **TODO Tree**. L’instruction du parent conserve sa position et ses conditions. Un clic gauche sur l’alerte vous ramène à la ligne de l’inclusion.
+
 Dans **Standalone Rule** ou dans un Ruleset, faites un clic droit sur le parent et choisissez **Créer une règle enfant…**. Si le fichier regroupe plusieurs routines, choisissez celle à modifier. Saisissez le nom, vérifiez l’aperçu puis cliquez sur **Créer la règle**.
 
 Studio crée un fichier `.mwg` avec une routine `ON ANY`, ajoute `INCLUDE` juste avant l’accolade finale du parent et ouvre l’enfant dans l’éditeur. Pour un fragment sans routine, la commande est ajoutée en fin de fichier. Si une inclusion de cet enfant existe déjà dans le parent, elle reste à son emplacement initial. Un `END` antérieur conserve son effet.

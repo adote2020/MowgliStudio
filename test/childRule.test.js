@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { analyzeProject, ROOT_POLICY } from '../src/language.js'
-import { parentRoutines, prepareChild } from '../src/childRule.js'
+import { parentRoutines, prepareChild, prepareMissingChild } from '../src/childRule.js'
+import { fileTodos } from '../src/todos.js'
 import { simulate } from '../src/runtime.js'
 import { defaults } from '../src/samples.js'
 
@@ -23,6 +24,41 @@ function project(code, others = {}) {
   }
   return { cache, entry, plan, apply }
 }
+
+test('Alerte INCLUDE : créer un enfant avec TODO en conservant le parent et son ordre', () => {
+  const source = 'ROUTINE Redirections ON ANY {\r\n  INCLUDE "AI"\r\n  INCLUDE "Device_Type"\r\n}'
+  const { entry, cache, apply } = project(source, { 'AI.mwg': 'ROUTINE AI ON ANY {}' })
+  const row = entry.includes.roots.find(r => r.file === parent).children[1]
+  const result = prepareMissingChild(cache, row, 2)
+  assert.equal(result.parentSource, source)
+  assert.equal(result.file, 'Device_Type.mwg')
+  assert.match(result.code, /^ROUTINE Device_Type ON ANY \[enabled="true"\] \{\n  \/\/ TODO .+\n\}$/)
+  assert.deepEqual(fileTodos(result.file, result.code).map(t => [t.tag, t.line]), [['TODO', 2]])
+  const p = apply(result)
+  assert.deepEqual(p.issues, [])
+  assert.deepEqual(p.includes.roots.find(r => r.file === parent).children.map(r => r.name), ['AI', 'Device_Type'])
+  assert.ok(simulate(p, defaults).logs.some(l => l.message === 'Routine Device_Type'))
+  assert.ok(prepareMissingChild(cache, row).error)
+})
+
+test('Alerte INCLUDE : conserver un libellé et résoudre les références avec extension', () => {
+  for (const name of ['Règles IA', 'Device_Type.mwg']) {
+    const { entry, cache, apply } = project('INCLUDE "' + name + '"')
+    const result = prepareMissingChild(cache, entry.includes.roots[0].children[0])
+    assert.deepEqual(apply(result).issues, [])
+  }
+})
+
+test('Alerte INCLUDE : ignorer les références ambiguës, invalides ou périmées', () => {
+  const { entry, cache } = project('INCLUDE "Alias"\nINCLUDE "../X"', {
+    'A.mwg': 'ROUTINE A ON ANY [displayName="Alias"] {}',
+    'B.mwg': 'ROUTINE B ON ANY [displayName="Alias"] {}',
+  })
+  const [alias, invalid] = entry.includes.roots.find(r => r.file === parent).children
+  assert.equal(alias.ambiguous, true)
+  for (const row of [alias, invalid, { ...invalid, name: 'Other' }])
+    assert.ok(prepareMissingChild(cache, row).error)
+})
 
 test('Création après les enfants existants et avant la bonne accolade, y compris en CRLF', () => {
   const source = [

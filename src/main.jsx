@@ -89,6 +89,7 @@ import { withDirectory } from './azureDirectory.js'
 import { fontSizes, installProject, projectExtension } from './project.js'
 import { ProjectTransfer } from './ProjectTransfer.jsx'
 import { ChildRuleForm, childTitle } from './ChildRuleForm.jsx'
+import { prepareMissingChild } from './childRule.js'
 import { upgradeLists } from './lists.js'
 import { moveExplorerRule } from './ruleMove.js'
 import {
@@ -149,6 +150,7 @@ function RuleBranch({ row, group, selected, select, context, drag, change, neste
   const [expanded, setExpanded] = useState(true)
   const { file, name, line, children, missing, reference } = row
   const label = missing || row.showName ? name : file
+  const canCreate = missing && !row.ambiguous
   const title = missing
     ? tr('Vérifier INCLUDE "') + name + '"'
     : (nested ? tr('Règle enfant · ') : '') + file + tr(' · ligne ') + line + (name ? ' · ' + name : '')
@@ -169,15 +171,15 @@ function RuleBranch({ row, group, selected, select, context, drag, change, neste
         <button
           title={
             missing
-              ? title
+              ? title + (canCreate ? tr('\nClic droit pour créer la règle manquante.') : '')
               : title + tr('\nGlisser sur un groupe pour déplacer, entre deux règles pour réordonner ou au centre pour inclure.')
           }
           draggable={!missing}
           data-child={tr('+ Enfant')}
           onDragStart={(e) => drag.start(e, row, group)}
           onDragEnd={drag.end}
-          aria-haspopup={missing ? undefined : 'menu'}
-          onContextMenu={missing ? undefined : (e) => context(e, row, setExpanded)}
+          aria-haspopup={!missing || canCreate ? 'menu' : undefined}
+          onContextMenu={!missing || canCreate ? (e) => context(e, row, setExpanded) : undefined}
           className={'file ' + (!missing && selected(row) ? 'chosen ' : '') + (missing ? 'error' : '')}
           onClick={() => select(row)}
         >
@@ -566,6 +568,16 @@ function Workspace({ existing, importedName, replace }) {
   }
   function createFromMenu() {
     toggle('')
+    if (target.row?.missing) {
+      try {
+        const plan = prepareMissingChild(parsed.current, target.row, settings.indent ?? 4)
+        if (!plan.file) return toast(plan.error || tr('Règle introuvable.'))
+        saveNewRule(plan)
+      } catch (error) {
+        toast(error.message)
+      }
+      return
+    }
     if (target.parentGroup) {
       const { row, parentGroup } = target
       const parent = analyzeProject(files, row.file, lists, parsed.current, configs, parentGroup)
@@ -728,7 +740,7 @@ function Workspace({ existing, importedName, replace }) {
       if (latest.current.file !== plan.file) return
       if (plan.group)
         document.querySelector('.groupMembers .file.chosen')?.scrollIntoView({ block: 'nearest' })
-      go(2, 5)
+      go(2, plan.cursor?.column ?? 5, true, plan.cursor?.length ?? 0)
     })
   }
   function closeTab(name) {
@@ -1165,10 +1177,10 @@ function Workspace({ existing, importedName, replace }) {
           aria-label={target.group ? tr('Actions du Ruleset') : tr('Actions de la règle')}
           style={{
             left: Math.max(4, Math.min(target.x, window.innerWidth - 246)),
-            top: Math.max(4, Math.min(target.y, window.innerHeight - (target.group ? 86 : 335))),
+            top: Math.max(4, Math.min(target.y, window.innerHeight - (target.row?.missing ? 50 : target.group ? 86 : 335))),
           }}
         >
-          {target.row && (
+          {target.row && !target.row.missing && (
             <RuleCriteria
               program={parsed.current.get(target.row.file)}
               row={target.row}
@@ -1180,9 +1192,10 @@ function Workspace({ existing, importedName, replace }) {
             role="menuitem"
             onClick={createFromMenu}
           >
-            <FilePlus2 size={16} /> {tr(target.group ? 'Créer une règle' : childTitle)}…
+            <FilePlus2 size={16} />
+            {target.row?.missing ? tr('Créer la règle manquante') : tr(target.group ? 'Créer une règle' : childTitle) + '…'}
           </button>
-          {target.row && (
+          {target.row && !target.row.missing && (
             <button role="menuitem" onClick={() => {
               requestDocs(target.row)
               activate(target.row.file, target.parentGroup?.name)
@@ -1835,7 +1848,7 @@ function Workspace({ existing, importedName, replace }) {
                   ))}
               {dialog === 'À propos' && (
                 <>
-                  <b>Mowgli Studio · 0.22.1</b>
+                  <b>Mowgli Studio · 0.23.0</b>
                   <p>
                     {tr('IDE indépendant pour le langage de politique Skyhigh SSE. Les fichiers et les paramètres sont enregistrés dans ce navigateur. Utilisez Fichier → Exporter le projet pour les partager ou les sauvegarder.')}
                   </p>

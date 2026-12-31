@@ -141,6 +141,7 @@ export function linkIncludes(entry, programs, routines, issues, allRules, scope)
               line: program.line(n.t.from),
               name: n.x.value,
               missing: true,
+              ambiguous: child.severity === 'error',
               children: [],
             },
       )

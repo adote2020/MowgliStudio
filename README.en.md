@@ -444,6 +444,8 @@ Click **▶ Simulate standalone rules** next to **Standalone Rule** to run the t
 
 ### Create a child rule
 
+If the parent already contains `INCLUDE "Jurisdiction"`, right-click the **Jurisdiction** warning in Explorer and choose **Create missing rule**. Studio opens `Jurisdiction.mwg` with an `ON ANY` routine and a selected `// TODO` comment. Type to replace it or find it later in **TODO Tree**. The parent keeps the original statement, its position and its conditions. Left-click the warning to jump to the include line.
+
 In **Standalone Rule** or a ruleset, right-click the parent and choose **Create a child rule…**. If the file contains multiple routines, select the one to update. Enter the child’s name, check the preview and click **Create rule**.
 
 Studio creates a `.mwg` file with an `ON ANY` routine, inserts `INCLUDE` just before the parent’s closing brace and opens the child in the editor. For a snippet with no routine, Studio appends the command to the file. If the parent already includes that child, the existing statement stays where it is. An earlier `END` still takes effect.

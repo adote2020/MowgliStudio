@@ -70,6 +70,30 @@ export function prepareChild(programs, parentFile, routineName, draft) {
   }
 }
 
+// Une alerte pointe sur un INCLUDE déjà écrit. Ne jamais modifier sa position ou son parent.
+export function prepareMissingChild(programs, row, indent = 4) {
+  const parent = programs.get(row.file)
+  if (!row.missing || row.ambiguous || !parent?.invocations.some(n =>
+    n.kind === 'INCLUDE' && n.x.value === row.name && parent.line(n.t.from) === row.line))
+    return { error: tr('Vérifiez la référence INCLUDE avant de créer la règle.') }
+  const plan = prepareRule(programs, row.name)
+  if (!plan.file) return plan
+  const label = row.name === plan.file ? plan.name : row.name
+  const todo = '// TODO ' + tr('Compléter la règle')
+  const body = ' '.repeat(indent) + todo
+  return {
+    file: plan.file,
+    code: ruleSource(plan.name, label, 'ANY', true, body),
+    parentSource: parent.raw,
+    cursor: { column: indent + 1, length: todo.length },
+  }
+}
+
+function ruleSource(name, label, events, enabled, body) {
+  const displayName = label === name ? '' : ', displayName=' + JSON.stringify(label)
+  return `ROUTINE ${name} ON ${events} [enabled="${enabled}"${displayName}] {\n${body}\n}`
+}
+
 export function prepareRule(programs, draft, events = 'ANY', enabled = true) {
   const label = draft
     .trim()
@@ -96,7 +120,6 @@ export function prepareRule(programs, draft, events = 'ANY', enabled = true) {
       return { error: tr('Une règle du projet utilise déjà ce nom.') }
     }
   }
-  const displayName = label === name ? '' : ', displayName=' + JSON.stringify(label)
-  const code = `ROUTINE ${name} ON ${events} [enabled="${enabled}"${displayName}] {\n    \n}`
+  const code = ruleSource(name, label, events, enabled, '    ')
   return { name, label, file, code }
 }
