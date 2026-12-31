@@ -3,6 +3,7 @@
 export const writeLocations = new WeakMap()
 
 export function variableKey(v) {
+  if (v.property) return 'property:' + v.name
   return (v.connection ? 'connection:' : v.userDefined ? 'udv:' : 'var:') + v.name
 }
 
@@ -11,6 +12,7 @@ export function variableText(v) {
 }
 
 export function isChanged(v, step) {
+  if (v.property) return v.name === step.changedProperty
   if (v.connection) return v.name === step.changedConnection
   if (v.userDefined) return v.name === step.changedUserDefined
   return v.name === step.changed
@@ -18,6 +20,7 @@ export function isChanged(v, step) {
 
 export function watchName(key) {
   const name = key.slice(key.indexOf(':') + 1)
+  if (key.startsWith('property:')) return 'MWG.GetPropertyValue(' + JSON.stringify(name) + ')'
   if (key.startsWith('udv:')) return 'MWG.UserDefinedVar(' + JSON.stringify(name) + ')'
   if (key.startsWith('connection:')) return 'MWG.ConnectionVariablesGet(' + JSON.stringify(name) + ')'
   return name
@@ -26,10 +29,11 @@ export function watchName(key) {
 export function parseWatch(input) {
   const text = input.trim()
   if (/^[a-zA-Z_]\w*$/.test(text)) return 'var:' + text
-  const match = /^MWG\.(UserDefinedVar|ConnectionVariablesGet)\s*\(\s*("(?:\\.|[^"\\])*")\s*\)$/.exec(text)
+  const match = /^MWG\.(UserDefinedVar|ConnectionVariablesGet|GetPropertyValue)\s*\(\s*("(?:\\.|[^"\\])*")\s*\)$/.exec(text)
   if (!match) return null
   try {
-    return (match[1] === 'UserDefinedVar' ? 'udv:' : 'connection:') + JSON.parse(match[2])
+    const prefix = { UserDefinedVar: 'udv:', ConnectionVariablesGet: 'connection:', GetPropertyValue: 'property:' }
+    return prefix[match[1]] + JSON.parse(match[2])
   } catch {
     return null
   }
@@ -37,7 +41,7 @@ export function parseWatch(input) {
 
 export function restoreWatches(saved) {
   return Array.isArray(saved) ? [...new Set(saved.filter(key =>
-    typeof key === 'string' && /^(var|udv|connection):/.test(key) && parseWatch(watchName(key)) === key))] : []
+    typeof key === 'string' && /^(var|udv|connection|property):/.test(key) && parseWatch(watchName(key)) === key))] : []
 }
 
 export function watchRows(keys, history, index) {
@@ -67,7 +71,7 @@ export function inlineValues(step, program) {
   for (const v of step.vars) {
     const write = writeLocations.get(v)
     const line = write?.file === step.file ? write.line : null
-    if (!v.userDefined && !v.connection && used.has(v.name)) add(step.line, v)
+    if (!v.userDefined && !v.connection && !v.property && used.has(v.name)) add(step.line, v)
     else if (line) add(line, v)
   }
   return lines

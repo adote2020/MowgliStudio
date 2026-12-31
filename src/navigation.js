@@ -5,6 +5,11 @@ import { index } from './catalog.js'
 const temporary = new Map([
   ['MWG.SetUserDefinedVar', ['user', true]],
   ['MWG.UserDefinedVar', ['user', false]],
+  ['MWG.SetPropertyValue', ['property', true]],
+  ['MWG.GetPropertyValue', ['property', false]],
+  ['MWG.GetBooleanProperty', ['property', false]],
+  ['MWG.GetNumberProperty', ['property', false]],
+  ['MWG.GetStringProperty', ['property', false]],
   ['MWG.ConnectionVariablesAdd', ['connection', true]],
   ['MWG.ConnectionVariablesGet', ['connection', false]],
   ['MWG.ConnectionVariablesHave', ['connection', false]],

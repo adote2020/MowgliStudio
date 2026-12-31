@@ -304,7 +304,7 @@ Use **File → Import file…** to import [audit.mwg](exemples/root-policy/audit
 
 ### Initialize temporary variables
 
-You can call `MWG.SetUserDefinedVar` and `MWG.ConnectionVariablesAdd` directly in **Root Policy**. An `IF … THEN` block is optional. Only writes in the selected branch take effect.
+You can call `MWG.SetUserDefinedVar`, `MWG.ConnectionVariablesAdd` and `MWG.SetPropertyValue` directly in **Root Policy**. An `IF … THEN` block is optional. Only writes in the selected branch take effect.
 
 ```mowgli
 MWG.SetUserDefinedVar("demo.doAllow", FALSE)
@@ -538,6 +538,23 @@ Keys are case-sensitive. In the simulator, `Get` returns `""` for a missing key.
 Ruleset members, routines called with `CALL` and children executed by `INCLUDE` share these values across pauses until the simulation ends. Each new run starts with an empty store. A connection key and an `MWG.UserDefinedVar` key of the same name are independent.
 
 The **Connection** badge identifies these values in **Variables** and **Debug**. Select a write in the console to inspect its value at that step. Press **Ctrl+Space** in `Get`, `Have` or `Remove` for keys from fixed names in `MWG.ConnectionVariablesAdd` calls across the project.
+
+### Change the username and transaction properties
+
+`MWG.SetUserName` immediately changes the value returned by `MWG.Username()`. The new name remains available in routines invoked through `CALL`, children run through `INCLUDE` and later rules in the ruleset. An empty name makes `MWG.IsAuthenticated()` return false. Each new simulation starts with the username entered in the panel.
+
+```mowgli
+MWG.SetPropertyValue("demo.originalUser", MWG.Username())
+MWG.SetUserName("demo.editor")
+MWG.SetPropertyValue("demo.role", "Editor")
+DEBUG(MWG.Username())
+DEBUG(MWG.GetStringProperty("demo.originalUser"))
+DEBUG(MWG.GetPropertyValue("demo.role").ToString())
+```
+
+`MWG.SetPropertyValue` creates or replaces a `STRING`, `BOOLEAN`, `NUMBER`, `Net.IP` or `VECTOR<STRING>` property. Keys are case-sensitive. Properties remain independent of user-defined and connection variables even when their keys match. Each new simulation starts with no stored properties.
+
+`MWG.GetPropertyValue("key")` returns an `MWG.InternalVariant`. Use `Valid` to check for a key, `ToIPAddress` for an IP address and `ToStringVector` for a vector. You can also read a value with `MWG.GetStringProperty`, `MWG.GetBooleanProperty` or `MWG.GetNumberProperty`. The **Property** badge identifies values in **Variables** and **Debug**. Click the eye to track a property in **Watch**.
 
 ### Simulate the client computer and SCP data
 

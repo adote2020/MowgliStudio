@@ -13,6 +13,7 @@ export function VariableType({ variable: v }) {
       {v.ruleset && <span className="globalTag">Ruleset</span>}
       {v.userDefined && <span className="globalTag" title="MWG.UserDefinedVar">UDV</span>}
       {v.connection && <span className="globalTag" title="MWG.ConnectionVariablesGet">{tr('Connexion')}</span>}
+      {v.property && <span className="globalTag" title="MWG.GetPropertyValue">{tr('Propriété')}</span>}
     </small>
   )
 }

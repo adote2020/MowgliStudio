@@ -83,6 +83,7 @@ export function Watches({ watch, history, index }) {
       if (s.kind === 'declare') names.add('var:' + s.name)
     for (const name of program.userDefinedRefs().keys()) names.add('udv:' + name)
     for (const name of program.connectionRefs().keys()) names.add('connection:' + name)
+    for (const name of program.propertyRefs().keys()) names.add('property:' + name)
     return names
   }, [program])
   const choices = useMemo(() => [...new Set([...(step?.vars.map(variableKey) ?? []), ...projectKeys])].map(watchName),

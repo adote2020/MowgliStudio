@@ -53,6 +53,19 @@ test('Les clés de connexion sont proposées séparément des UDV dans Get, Have
   assert.deepEqual(labels(suggest('MWG.ConnectionVariablesAdd("x", "|")', files)), [])
 })
 
+test('Les lecteurs de propriétés proposent les clés de propriété du projet uniquement', () => {
+  const files = {
+    ...sources,
+    [ROOT_POLICY]: 'MWG.SetPropertyValue("demo.location", "local")',
+    'test.mwg': 'MWG.SetPropertyValue("demo." + "count", 3) MWG.ConnectionVariablesAdd("other", "x")',
+  }
+  for (const fn of ['GetPropertyValue', 'GetStringProperty', 'GetNumberProperty', 'GetBooleanProperty']) {
+    const result = suggest('MWG.' + fn + '(|)', files)
+    assert.deepEqual(labels(result), ['demo.count', 'demo.location'])
+    assert.equal(result.apply('demo.location'), 'MWG.' + fn + '("demo.location")')
+  }
+})
+
 test('Les règles du projet contribuent aux suggestions même hors du Ruleset actif', () => {
   const group = { name: 'Test', events: ruleEvents, enabled: true, members: ['init.mwg', active] }
   const result = suggest('MWG.SetUserDefinedVar("locale", 1)\nDEBUG(MWG.UserDefinedVar(|))\nINCLUDE "Enfant"',

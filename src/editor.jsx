@@ -394,7 +394,7 @@ class InlineValue extends WidgetType {
   constructor(values, step) {
     super()
     this.details = values.map(v => {
-      const prefix = v.connection ? 'CONN · ' : v.userDefined ? 'UDV · ' : ''
+      const prefix = v.property ? 'PROP · ' : v.connection ? 'CONN · ' : v.userDefined ? 'UDV · ' : ''
       return prefix + v.name + ' = ' + variableText(v)
     }).join('   ·   ')
     this.changed = values.some(v => isChanged(v, step))

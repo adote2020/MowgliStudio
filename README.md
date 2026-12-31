@@ -296,7 +296,7 @@ Importer [audit.mwg](exemples/root-policy/audit.mwg) puis [test.mwg](exemples/ro
 
 ### Initialiser les variables temporaires
 
-Vous pouvez appeler directement `MWG.SetUserDefinedVar` et `MWG.ConnectionVariablesAdd` dans **Root Policy**. Le bloc `IF … THEN` est facultatif. Seules les écritures des branches exécutées prennent effet.
+Vous pouvez appeler directement `MWG.SetUserDefinedVar`, `MWG.ConnectionVariablesAdd` et `MWG.SetPropertyValue` dans **Root Policy**. Le bloc `IF … THEN` est facultatif. Seules les écritures des branches exécutées prennent effet.
 
 ```mowgli
 MWG.SetUserDefinedVar("demo.doAllow", FALSE)
@@ -528,6 +528,23 @@ Les clés sont sensibles à la casse. Dans le simulateur, `Get` renvoie `""` si 
 Les règles du Ruleset, les routines appelées par `CALL` et les enfants `INCLUDE` partagent ces valeurs jusqu’à la fin de la simulation. Les pauses conservent les valeurs. Une nouvelle simulation démarre avec une mémoire vide. Une clé de connexion et une clé `MWG.UserDefinedVar` de même nom sont indépendantes.
 
 Le badge **Connexion** distingue ces valeurs dans **Variables** et **Débogage**. Sélectionnez une écriture dans la console pour retrouver sa valeur à cette étape. **Ctrl+Espace** dans `Get`, `Have` ou `Remove` propose les clés fixes des appels à `MWG.ConnectionVariablesAdd` du projet.
+
+### Modifier le nom d’utilisateur et les propriétés de la transaction
+
+`MWG.SetUserName` modifie immédiatement le nom renvoyé par `MWG.Username()`. Ce changement reste visible dans les appels `CALL`, les enfants `INCLUDE` et les règles suivantes du Ruleset. Un nom vide rend `MWG.IsAuthenticated()` faux. Chaque nouvelle simulation repart du nom saisi dans le panneau.
+
+```mowgli
+MWG.SetPropertyValue("demo.originalUser", MWG.Username())
+MWG.SetUserName("demo.editor")
+MWG.SetPropertyValue("demo.role", "Editor")
+DEBUG(MWG.Username())
+DEBUG(MWG.GetStringProperty("demo.originalUser"))
+DEBUG(MWG.GetPropertyValue("demo.role").ToString())
+```
+
+`MWG.SetPropertyValue` crée ou remplace une propriété de type `STRING`, `BOOLEAN`, `NUMBER`, `Net.IP` ou `VECTOR<STRING>`. Les clés sont sensibles à la casse. Les propriétés restent indépendantes des variables utilisateur et de connexion, même avec une clé identique. Elles sont effacées à chaque nouvelle simulation.
+
+`MWG.GetPropertyValue("clé")` renvoie un `MWG.InternalVariant`. Utilisez `Valid` pour vérifier la présence de la clé, `ToIPAddress` pour une IP et `ToStringVector` pour un vecteur. Vous pouvez aussi lire une valeur avec `MWG.GetStringProperty`, `MWG.GetBooleanProperty` ou `MWG.GetNumberProperty`. Le badge **Propriété** identifie les valeurs dans **Variables** et **Débogage**. Cliquez sur l’œil pour suivre une propriété dans **Watch**.
 
 ### Simuler le poste client et les données SCP
 

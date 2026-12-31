@@ -163,6 +163,7 @@ function readFixtures(text, trace) {
     const unsupported = () => {
       throw Error(name + tr(' · appel non simulé localement.'))
     }
+    if (!Object.hasOwn(fixtures, name) && fallback) return fallback()
     if (!Object.hasOwn(fixtures, name) || type === 'VOID' || args.length > 1) unsupported()
     let value = fixtures[name]
     if (args.length) {
@@ -171,8 +172,10 @@ function readFixtures(text, trace) {
         value == null ||
         typeof value !== 'object' ||
         !Object.hasOwn(value, args[0])
-      )
+      ) {
+        if (fallback) return fallback()
         unsupported()
+      }
       value = value[args[0]]
     }
     if (!compatible(value, type)) throw Error(name + tr(' · donnée SSE simulée de type ') + type + tr(' attendue.'))
@@ -204,6 +207,7 @@ function localAPI(c, stop, trace) {
   const categories = simulatedCategories(c)
   const clientInfo = parseClientInfo(c.scpClientInfo)
   if (clientInfo.error) throw Error(clientInfo.error)
+  let username = c.user ?? ''
   // Un nom distinctif AD occupe une ligne entière, virgules comprises.
   let userGroups = (c.groups ?? '')
     .split(/[\r\n]+/)
@@ -263,8 +267,14 @@ function localAPI(c, stop, trace) {
     'MWG.ParameterString': (u) => full(u.search.slice(1)),
     'MWG.HostIsSubdomainOfAny': (u, v) => v.some((d) => u.hostname.endsWith('.' + lower(d))),
     'MWG.AuthenticationMethod': () => c.authenticationMethod ?? defaults.authenticationMethod,
-    'MWG.Username': () => c.user,
-    'MWG.IsAuthenticated': () => !!c.user,
+    'MWG.Username': () => username,
+    'MWG.SetUserName': (value) => {
+      // Ignorer les substituts isolés qui ne représentent pas du texte UTF-8 valide.
+      if (/[\uD800-\uDFFF]/u.test(value)) return
+      trace('MWG.SetUserName · ' + quoted(username) + ' → ' + quoted(value))
+      username = value
+    },
+    'MWG.IsAuthenticated': () => !!username,
     'MWG.UserGroups': () => [...userGroups],
     'MWG.SetUserGroups': (groups) => {
       userGroups = [...groups]
@@ -464,10 +474,15 @@ function* interpret(program, ctx, control) {
   const globalNames = new Set(program.globals.map((s) => s.name))
   // Les noms sont connus à l’analyse, mais seules les déclarations exécutées sont partagées.
   const shared = new Set()
-  // Une simulation représente une connexion. Ses deux mémoires sont indépendantes
-  // et restent accessibles dans les CALL, les INCLUDE et les règles suivantes.
+  // Ces mémoires indépendantes restent accessibles dans les CALL, INCLUDE et règles suivantes.
   const userDefined = new Map()
   const connection = new Map()
+  const properties = new Map()
+  const writers = new Map([
+    ['MWG.SetUserDefinedVar', { store: userDefined, flag: 'userDefined', change: 'changedUserDefined' }],
+    ['MWG.ConnectionVariablesAdd', { store: connection, flag: 'connection', change: 'changedConnection' }],
+    ['MWG.SetPropertyValue', { store: properties, flag: 'property', change: 'changedProperty' }],
+  ])
   const directories = new Map()
   // Les variables et instantanés gardent le motif lisible. Le moteur reste local à la simulation.
   let lastRegex
@@ -486,6 +501,7 @@ function* interpret(program, ctx, control) {
   function withTemporaryVariables(values) {
     for (const entry of userDefined.values()) values.push(entry.info)
     for (const entry of connection.values()) values.push(entry.info)
+    for (const entry of properties.values()) values.push(entry.info)
     return values
   }
   let routines = new Map(),
@@ -516,7 +532,7 @@ function* interpret(program, ctx, control) {
     return { title, file: program.file, line: current, routine: frames.join(' → '), flowId: flow.id, vars: values, ...extra }
   }
   function snapshot(title, extra = {}, terminal = false) {
-    if (!terminal && (history.length >= 1000 || cells + env.size + userDefined.size + connection.size > 40000)) {
+    if (!terminal && (history.length >= 1000 || cells + env.size + userDefined.size + connection.size + properties.size > 40000)) {
       omitted++
       return
     }
@@ -569,6 +585,7 @@ function* interpret(program, ctx, control) {
       changed: previous?.changed,
       changedUserDefined: previous?.changedUserDefined,
       changedConnection: previous?.changedConnection,
+      changedProperty: previous?.changedProperty,
     })
     // Afficher la pause même si la trace est pleine, sans décaler les indices des journaux.
     yield {
@@ -672,26 +689,26 @@ function* interpret(program, ctx, control) {
       // Comme pour INCLUDE, une règle .mwg sans en-tête prend le nom du fichier.
       return frames.at(-1) ?? program.file?.match(/^(.*)\.mwg$/i)?.[1] ?? ''
     }
-    if (name === 'MWG.SetUserDefinedVar' || name === 'MWG.ConnectionVariablesAdd') {
+    const writer = writers.get(name)
+    if (writer) {
       const [key, value] = params
       const text = display(value)
       if (text.length > 100000) throw Error(tr('Valeur trop volumineuse.'))
       // Remplacer l'entrée entière pour préserver les étapes antérieures du débogueur.
-      const info = { name: key, type: args[1].type, value: shorten(text) }
+      const info = { name: key, type: args[1].type, value: shorten(text), [writer.flag]: true }
       writeLocations.set(info, { file: program.file, line: current })
-      const isConnection = name === 'MWG.ConnectionVariablesAdd'
-      if (isConnection) {
-        info.connection = true
-        connection.set(key, { value, info })
-      } else {
-        info.userDefined = true
-        userDefined.set(key, { variant: new InternalVariant(info.type, value), info })
-      }
+      const stored = writer.store === connection ? value : new InternalVariant(info.type, value)
+      writer.store.set(key, { value: stored, info })
       const title = name + '(' + quoted(key) + ', ' + quoted(value) + ')'
-      trace(title, snapshot(title, isConnection ? { changedConnection: key } : { changedUserDefined: key }))
+      trace(title, snapshot(title, { [writer.change]: key }))
       return
     }
-    if (name === 'MWG.UserDefinedVar') return userDefined.get(params[0])?.variant
+    if (name === 'MWG.UserDefinedVar') return userDefined.get(params[0])?.value
+    if (name === 'MWG.GetPropertyValue' && params.length === 1) return properties.get(params[0])?.value
+    if (name === 'MWG.GetStringProperty' || name === 'MWG.GetBooleanProperty' || name === 'MWG.GetNumberProperty') {
+      const entry = properties.get(params[0])
+      return entry ? convertVariant(node.type, entry.value) : fixture(node, params, () => blank(node.type))
+    }
     if (name === 'MWG.ConnectionVariablesGet') return connection.get(params[0])?.value ?? ''
     if (name === 'MWG.ConnectionVariablesHave') return connection.has(params[0])
     if (name === 'MWG.ConnectionVariablesRemove') {

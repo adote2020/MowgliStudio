@@ -46,7 +46,7 @@ export function lex(src, lists = [], includeComments = false) {
   return out
 }
 export const ROOT_POLICY = 'Root Policy'
-const temporaryWriters = new Set(['MWG.SetUserDefinedVar', 'MWG.ConnectionVariablesAdd'])
+const temporaryWriters = new Set(['MWG.SetUserDefinedVar', 'MWG.ConnectionVariablesAdd', 'MWG.SetPropertyValue'])
 export const attributeNames = ['enabled', 'displayName', 'prerun']
 
 // Les déclarations visibles dépendent de l'ordre du Ruleset, pas de l'ordre des onglets.
@@ -343,7 +343,7 @@ function parse(src, lists, file, globals = [], configs = defaultConfigs, binding
       else if (node.kind === 'if') {
         for (const decl of node.declarations) declarations.set(decl.name, decl)
       } else if (node.kind !== 'exec' || node.x.kind !== 'call' || !temporaryWriters.has(node.x.name)) {
-        report(node.t, tr('Root Policy accepte les déclarations globales, MWG.SetUserDefinedVar et MWG.ConnectionVariablesAdd, avec ou sans condition IF.'))
+        report(node.t, tr('Root Policy accepte les déclarations globales, MWG.SetUserDefinedVar, MWG.ConnectionVariablesAdd et MWG.SetPropertyValue, avec ou sans condition IF.'))
       }
     }
     return declarations
@@ -846,7 +846,7 @@ function link(entry, programs, allRules = false, ruleset, members = ruleset?.mem
         })
     }
   }
-  // La politique initialise les deux mémoires avant les règles, sans créer de symboles globaux.
+  // La politique initialise les mémoires temporaires avant les règles, sans créer de symboles globaux.
   const policy = entry.file === ROOT_POLICY ? entry : entry.policy
   const temporarySources = policy ? [policy, ...programs] : programs
   const routineRefs = []
@@ -863,6 +863,7 @@ function link(entry, programs, allRules = false, ruleset, members = ruleset?.mem
     routineRefs,
     userDefinedRefs: () => temporaryRefs(temporarySources, 'MWG.SetUserDefinedVar'),
     connectionRefs: () => temporaryRefs(temporarySources, 'MWG.ConnectionVariablesAdd'),
+    propertyRefs: () => temporaryRefs(temporarySources, 'MWG.SetPropertyValue'),
     includes,
     rootPrograms,
     ruleset,

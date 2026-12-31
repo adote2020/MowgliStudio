@@ -7,7 +7,7 @@ const quoteKey = (name) => '"' + name.replace(/["\\\x00-\x1f]/g, (ch) =>
 ) + '"'
 
 export function completeUserDefined(context, before, project) {
-  const match = /\bMWG\s*\.\s*(UserDefinedVar|ConnectionVariables(?:Get|Have|Remove))\s*\(\s*(?:"((?:[^"\\\n]|\\.)*)|([\w.-]*))$/.exec(before)
+  const match = /\bMWG\s*\.\s*(UserDefinedVar|ConnectionVariables(?:Get|Have|Remove)|GetPropertyValue|Get(?:Boolean|Number|String)Property)\s*\(\s*(?:"((?:[^"\\\n]|\\.)*)|([\w.-]*))$/.exec(before)
   if (!match) return null
 
   // Ne pas activer les suggestions sur du code cité dans une chaîne ou un commentaire.
@@ -25,7 +25,8 @@ export function completeUserDefined(context, before, project) {
   const to = context.pos + (suffix?.[0].length ?? 0)
   const query = prefix.toLowerCase()
   const options = []
-  const refs = reader === 'UserDefinedVar' ? project.userDefinedRefs() : project.connectionRefs()
+  const refs = reader.startsWith('Get') ? project.propertyRefs()
+    : reader === 'UserDefinedVar' ? project.userDefinedRefs() : project.connectionRefs()
   for (const [name, writes] of refs) {
     const apply = quoteKey(name)
     if (!name.toLowerCase().includes(query) && !apply.slice(1, -1).toLowerCase().includes(query)) continue
