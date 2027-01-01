@@ -12,6 +12,8 @@ export const httpMethods = [
 export const httpVersions = ['HTTP/1.0', 'HTTP/1.1', 'HTTP/2', 'HTTP/3']
 export const authenticationMethods = ['SWPS', 'SAML', 'DIRECT', 'RBI']
 export const defaults = {
+  simulationTime: '',
+  timezoneOffset: '',
   trigger: 'Web.Request',
   initial: 'Web.Request',
   url: 'https://www.skyhighsecurity.com/',

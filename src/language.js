@@ -3,6 +3,7 @@ import { types, index, match, triggers, keywords, split } from './catalog.js'
 import { listTypes, lookups, listError, listIDs } from './lists.js'
 import { defaultConfigs, settingTypes, configId } from './configuration.js'
 import { linkIncludes } from './includes.js'
+import { parseJsonValue } from './jsonSimulation.js'
 
 const priority = {
   OR: 1,
@@ -18,7 +19,7 @@ const priority = {
   '*': 5,
   '/': 5,
 }
-const tokenPattern = /\/\/[^\n]*|#[^\n]*|"(?:\\[^\n]|[^"\\\n])*"?|[A-Za-z_]\w*|\d+(?:\.\d+)?|==|!=|>=|<=|\S/g
+const tokenPattern = /\/\/[^\n]*|#[^\n]*|"(?:\\[^\n]|[^"\\\n])*"?|[A-Za-z_]\w*|\d+(?:\.\d+)?(?:[eE][+-]?\d+)?|==|!=|>=|<=|\S/g
 export function lex(src, lists = [], includeComments = false) {
   const out = []
   // Traiter comme un jeton les ID connus, y compris les noms accentués ou avec tiret.
@@ -270,6 +271,22 @@ function parse(src, lists, file, globals = [], configs = defaultConfigs, binding
     const t = at(),
       vec = typeName.startsWith('VECTOR<'),
       map = typeName.startsWith('MAP<')
+    if (typeName === 'JSON' && (is('{') || is('['))) {
+      // Les délimiteurs dans les chaînes sont déjà isolés par le lexeur.
+      const stack = []
+      do {
+        if (!at().v) fail(tr('Objet ou tableau JSON invalide.'), t)
+        const token = next()
+        if (token.v === '{' || token.v === '[') stack.push(token.v === '{' ? '}' : ']')
+        else if ((token.v === '}' || token.v === ']') && token.v !== stack.pop())
+          fail(tr('Objet ou tableau JSON invalide.'), token)
+      } while (stack.length)
+      const text = src.slice(t.from, at(-1).to)
+      if (text.length > 100000) fail(tr('Valeur trop volumineuse.'), t)
+      const value = parseJsonValue(text)
+      if (value === undefined) report(t, tr('Objet ou tableau JSON invalide.'))
+      return { kind: 'literal', type: 'JSON', value, t }
+    }
     if (eat('[')) {
       const ref = expression()
       // Une référence SSE entre crochets contient une seule expression.

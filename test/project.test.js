@@ -68,6 +68,32 @@ function workspace() {
   }
 }
 
+test('L’horloge de simulation est portable, validée et facultative dans les anciens projets', () => {
+  const project = workspace()
+  Object.assign(project.ctx, { simulationTime: '2024-02-29T01:45:00.001', timezoneOffset: '+05:45' })
+  const saved = exportProject(project)
+  assert.deepEqual(importProject(saved).ctx, project.ctx)
+  const data = JSON.parse(saved)
+  data.simulation.simulationTime = '2025-02-29T11:00'
+  assert.throws(() => importProject(JSON.stringify(data)), /ISO/)
+  delete data.simulation.simulationTime
+  data.simulation.timezoneOffset = 'invalid'
+  assert.throws(() => importProject(JSON.stringify(data)), /UTC/)
+  delete data.simulation.timezoneOffset
+  const { ctx } = importProject(JSON.stringify(data))
+  assert.equal(ctx.simulationTime,'')
+  assert.equal(ctx.timezoneOffset,'')
+})
+
+test('Table de correspondance GTI facultative et conservée dans le projet', () => {
+  const project = workspace()
+  project.ctx.gtiMapping = '{"12345":"Games"}'
+  assert.equal(importProject(exportProject(project)).ctx.gtiMapping, project.ctx.gtiMapping)
+  const invalid = JSON.parse(exportProject(project))
+  invalid.simulation.gtiMapping = '{"a":"Games"}'
+  assert.throws(() => importProject(JSON.stringify(invalid)), /GTI/)
+})
+
 test('Les corps et la version HTTP sont conservés sans invalider les anciens projets', () => {
   const project = workspace()
   Object.assign(project.ctx, { requestBody: 'lang=fr', responseBody: 'été', httpVersion: 'HTTP/2' })

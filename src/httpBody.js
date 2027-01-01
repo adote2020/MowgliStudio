@@ -1,9 +1,8 @@
 import { tr } from './i18n.js'
 import { checkLength } from './textSimulation.js'
+import { bytesOf as bytes, DataRef } from './encodingSimulation.js'
 
-const utf8 = new TextEncoder()
 const decoder = new TextDecoder()
-const bytes = text => utf8.encode(text)
 const text = data => decoder.decode(data)
 // Un caractère par octet pour garder les positions exactes, même en milieu de caractère UTF-8.
 function byteString(data) {
@@ -80,7 +79,7 @@ export function bodyAPI(request, current, getResponse) {
   return {
     'MWG.GetPOSTFormElement': name => request.method === 'POST' ? formValue(request, name) : '',
     'MWG.Body': message => message.body,
-    'MWG.BodyData': message => text(message.body.data),
+    'MWG.BodyData': message => new DataRef(message.body.data),
     'MWG.BodySize': () => data().length,
     'MWG.BodyAsString': (offset, length) => text(part(data(), offset, length)),
     'MWG.BodyAsNumber': (offset, length, littleEndian) => {

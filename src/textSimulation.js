@@ -1,3 +1,4 @@
+import { vectorOperations } from './vectorSimulation.js'
 import { tr } from './i18n.js'
 
 export function checkLength(size) {
@@ -68,33 +69,11 @@ function textLanguage(text) {
   return language
 }
 
-// Les chaînes, les motifs et les types MIME partagent une représentation textuelle.
-export const textVectors = {
-  GetRange: (values, start, end) => values.slice(start, end),
-  Insert: (values, item, index) => [...values.slice(0, index), item, ...values.slice(index)],
-  IsDisjoined: (values, other) => {
-    const set = new Set(other)
-    return !values.some(value => set.has(value))
-  },
-  IsSubSet: (values, other) => {
-    const set = new Set(other)
-    return values.every(value => set.has(value))
-  },
-  Remove: (values, target, end) => {
-    if (Array.isArray(target)) {
-      const set = new Set(target)
-      return values.filter(value => !set.has(value))
-    }
-    return values.filter((_, i) => i < target || i > (end ?? target))
-  },
-  Reverse: values => [...values].reverse(),
-}
-
 const fold = values => values.map(value => value.toLowerCase())
 export const textAPI = {
-  IsDisjoinedCaseInsensitive: (a, b) => textVectors.IsDisjoined(fold(a), fold(b)),
-  IsSubSetCaseInsensitive: (a, b) => textVectors.IsSubSet(fold(a), fold(b)),
-  OverlapsCaseInsensitive: (a, b) => !textVectors.IsDisjoined(fold(a), fold(b)),
+  IsDisjoinedCaseInsensitive: (a, b) => vectorOperations.IsDisjoined(fold(a), fold(b)),
+  IsSubSetCaseInsensitive: (a, b) => vectorOperations.IsSubSet(fold(a), fold(b)),
+  OverlapsCaseInsensitive: (a, b) => !vectorOperations.IsDisjoined(fold(a), fold(b)),
   Slice: (text, start, count) => start < 0 ? '' :
     text.slice(start, count === undefined || count < 0 ? undefined : start + count),
   SubstringBetween: (text, left, right) => {
@@ -118,7 +97,6 @@ export const textAPI = {
   ReverseFind: (s, start, part) => part === undefined ? s.lastIndexOf(start) : s.lastIndexOf(part, start),
   EscapeHTML: text => text.replace(/[&<>"']/g, c => html[c]),
   EscapeJSON: text => JSON.stringify(text).slice(1, -1),
-  ToDataRef: text => text,
   TextLanguage: textLanguage,
   ToVolumeString: bytes => {
     const units = ['B', 'KB', 'MB', 'GB', 'TB', 'PB']

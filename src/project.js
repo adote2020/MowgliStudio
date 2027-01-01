@@ -8,6 +8,8 @@ import { simulatedCategories, withCategories } from './urlCategories.js'
 import { mediaLabel, mediaSelection } from './mediaCatalog.js'
 import { restoreRulesets } from './ruleSettings.js'
 import { indentSizes } from './format.js'
+import { categoryMapping } from './dataSimulation.js'
+import { simulationClock } from './dateSimulation.js'
 
 const format = 'mowgli-studio-project'
 const version = 1
@@ -107,9 +109,14 @@ function restoreConfig(item) {
 function restoreContext(sim) {
   check(record(sim), tr('Paramètres de simulation manquants.'))
   const ctx = {}
+  if (sim.gtiMapping !== undefined) {
+    check(string(sim.gtiMapping), tr('Table GTI invalide.'))
+    categoryMapping(sim.gtiMapping)
+    ctx.gtiMapping = sim.gtiMapping
+  }
   for (const k of Object.keys(defaults)) {
     if (k === 'urlCategory' && sim.urlCategories !== undefined) continue
-    if (['clientHostname', 'scpClientInfo', 'authenticationMethod', 'httpVersion', 'requestBody', 'responseBody',
+    if (['simulationTime', 'timezoneOffset', 'clientHostname', 'scpClientInfo', 'authenticationMethod', 'httpVersion', 'requestBody', 'responseBody',
       'proxyPort', 'endUserUrl', 'globalResourceUrl', 'protocolFailure'].includes(k) && !Object.hasOwn(sim, k)) {
       ctx[k] = defaults[k]
       continue
@@ -124,6 +131,7 @@ function restoreContext(sim) {
   }
   check(triggers.includes(ctx.trigger) && triggers.slice(0, 2).includes(ctx.initial), tr('Déclencheur inconnu.'))
   check(httpVersions.includes(ctx.httpVersion), tr('Version HTTP inconnue.'))
+  simulationClock(ctx)
   check(httpMethods.includes(ctx.method), tr('Méthode HTTP inconnue.'))
   check(authenticationMethods.includes(ctx.authenticationMethod), tr('Méthode d’authentification inconnue.'))
   for (const [field, ids] of [['mediaTypes', 'mediaKeys'], ['notEnsuredMediaTypes', 'notEnsuredMediaKeys']]) {

@@ -91,24 +91,52 @@ export function address(value) {
 function asNumber(a) {
   return a.toByteArray().reduce((n, b) => 256n * n + BigInt(b), 0n)
 }
-function range(text) {
+export function rangeBounds(text) {
   const parts = text.split('-').map((x) => x.trim())
   if (parts.length === 2) {
     const first = address(parts[0]),
       last = address(parts[1])
     if (first.kind() !== last.kind() || asNumber(first) > asNumber(last))
       throw Error(tr('Bornes de plage incompatibles ou inversées.'))
-    return (a) => a.kind() === first.kind() && asNumber(first) <= asNumber(a) && asNumber(a) <= asNumber(last)
+    return { kind: first.kind(), start: asNumber(first), end: asNumber(last) }
   }
   const [base, len] = text.split('/')
   const start = address(base)
   const bits = start.kind() === 'ipv4' ? 32 : 128
   if (text.split('/').length > 2 || (len !== undefined && (!/^\d+$/.test(len) || Number(len) > bits)))
     throw Error(tr('Préfixe CIDR invalide.'))
-  return (a) => a.kind() === start.kind() && a.match(start, Number(len ?? bits))
+  const mask = (1n << BigInt(bits - Number(len ?? bits))) - 1n
+  const baseNumber = asNumber(start) & ~mask
+  return { kind: start.kind(), start: baseNumber, end: baseNumber + mask }
+}
+export function rangeEndpoint(text, side) {
+  const bounds = rangeBounds(text)
+  const bytes = Array.from({ length: bounds.kind === 'ipv4' ? 4 : 16 }, (_, i) =>
+    Number((bounds[side] >> BigInt(i * 8)) & 255n)).reverse()
+  return ip.fromByteArray(bytes).toString()
 }
 export function inRange(value, text) {
-  return range(text)(address(value))
+  const ip = address(value), bounds = rangeBounds(text), n = asNumber(ip)
+  return ip.kind() === bounds.kind && bounds.start <= n && n <= bounds.end
+}
+// Trier et fusionner une fois par appel, puis tester chaque adresse par recherche binaire.
+export function coveredBy(ranges) {
+  const intervals = { ipv4: [], ipv6: [] }
+  for (const range of ranges.map(rangeBounds).sort((a,b) => a.start < b.start ? -1 : a.start > b.start ? 1 : 0)) {
+    const list = intervals[range.kind], previous = list.at(-1)
+    if (!previous || previous.end < range.start) list.push(range)
+    else if (range.end > previous.end) previous.end = range.end
+  }
+  return value => {
+    const ip = address(value), n = asNumber(ip), list = intervals[ip.kind()]
+    let low = 0, high = list.length
+    while (low < high) {
+      const mid = (low + high) >>> 1
+      if (list[mid].end < n) low = mid + 1
+      else high = mid
+    }
+    return low < list.length && list[low].start <= n
+  }
 }
 export function smartMatch(url, patterns) {
   return [patterns].flat().some((p) => {
@@ -135,7 +163,7 @@ export function parseValue(kind, raw) {
     return Number(raw)
   }
   if (kind === 'IP') return address(raw).toString()
-  if (kind === 'IPRANGE') range(raw)
+  if (kind === 'IPRANGE') rangeBounds(raw)
   if (kind === 'REGEX') RE2JS.compile(raw)
   return raw
 }

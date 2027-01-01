@@ -1,0 +1,16 @@
+ROUTINE Demo_DateTime ON ANY {
+    DEBUG(DateTime.ToString("yyyy-MM-dd HH:mm:ss"))
+    DEBUG(DateTime.ToWebReporterString())
+    DEBUG(DateTime.TimeIsInRange("08:00-17:00"))
+    DEBUG(DateTime.DayOfWeek())
+
+    STRING message = "café"
+    STRING encoded = Encoding.Base64Encode(message)
+    DEBUG(encoded)
+    DEBUG(Encoding.Base64Decode(encoded))
+    DEBUG(Encoding.HexEncode(ToDataRef(message)))
+
+    DEBUG(Math.Div(17, 5))
+    DEBUG(Math.Modulus(17, 5))
+    DEBUG(Math.Round(-2.5))
+}

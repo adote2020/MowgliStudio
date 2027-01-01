@@ -13,6 +13,21 @@ export const keywords =
     ' ',
   )
 export const help = {
+  'DateTime.ToString': 'Formate la date et l’heure de simulation, par exemple yyyy-MM-dd HH:mm:ss.',
+  'DateTime.DateToString': 'Formate la date locale, par exemple dd/MM/yyyy.',
+  'DateTime.TimeToString': 'Formate l’heure locale, par exemple HH:mm:ss.',
+  'DateTime.ToNumber': 'Renvoie le nombre de secondes depuis le 1er janvier 1970 à 00:00 UTC.',
+  'DateTime.GetLocalTimezoneOffset': 'Décalage par rapport à UTC en secondes, positif à l’est.',
+  'DateTime.DayOfWeek': 'Lundi vaut 1 et dimanche vaut 7.',
+  'DateTime.TimeIsInRange': 'Teste une plage UTC au format HH:mm-HH:mm, y compris à cheval sur minuit.',
+  'DateTime.IsInRangeISO': 'Teste deux bornes ISO inclusives. Sans fuseau explicite, le décalage du simulateur s’applique.',
+  'Encoding.Base64URLEncode': 'Encode en Base64 URL avec les caractères - et _ et conserve le remplissage =.',
+  'Encoding.DataRefBase64Decode': 'Décode les octets sans conversion UTF-8. Une entrée invalide donne un DATAREF vide.',
+  'Encoding.HexEncode': 'Renvoie les octets en hexadécimal minuscule. Les chaînes sont encodées en UTF-8.',
+  'Math.Div': 'Division entière avec troncature vers zéro. Un diviseur nul donne Infinity.',
+  'Math.Round': 'Arrondit au plus proche. Les demi-entiers sont arrondis en s’éloignant de zéro.',
+  'Math.Sgn': 'Renvoie -1, 0 ou 1 selon le signe du nombre.',
+  'Math.Sqrt': 'Une valeur négative produit un avertissement et renvoie NaN.',
   Slice: 'Extrait une sous-chaîne à partir d’un indice, avec une longueur facultative.',
   Replace: 'Remplace une portion de texte à partir de la position donnée. Sans longueur, remplace jusqu’à la fin.',
   ReplaceAll: 'Remplace toutes les occurrences littérales, sans interpréter de motif.',
@@ -84,6 +99,13 @@ export const help = {
   'MWG.HostName': 'Nom du poste saisi dans Client Hostname.',
   'MWG.ClientSystemInfo': 'Objet JSON saisi dans SCP Client Info. Utilisez JSON.GetAsString(MWG.ClientSystemInfo, "systemname") pour lire le nom du poste.',
   'JSON.GetAsString': 'Lit une clé JSON sous forme de chaîne. En simulation, une clé absente ou nulle renvoie une chaîne vide.',
+  'JSON.SubNode': 'Lit un chemin JSON comme user.groups[0] ou /user/groups/0.',
+  'JSON.ElementMatching': 'Cherche le premier objet dont la clé correspond à la valeur demandée.',
+  'JSON.Set': 'Renvoie une copie avec le champ modifié. Formats numériques acceptés : double, int32, uint32, int64 et uint64.',
+  CreateMapStringToString: 'Crée un dictionnaire vide de type MAP<STRING,STRING>.',
+  GetRange: 'Extrait les éléments entre les indices de début inclus et de fin exclu.',
+  'Net.Get': 'Extrait une partie du vecteur à partir d’un indice et d’un nombre d’éléments.',
+  ToWebUrlCategory: 'Utilise les correspondances GTI définies dans les catégories URL simulées.',
   'MWG.Request': 'Accès à la requête HTTP.',
   'MWG.Response': 'Accès à la réponse HTTP.',
   'MWG.Headers': 'En-têtes de la requête ou de la réponse.',
@@ -171,19 +193,23 @@ export const signatures = [raw, builtins, studio]
 export function match(sig, actual) {
   if (actual.length !== sig.args.length) return
   const bindings = {}
+  function bind(pattern, actual) {
+    if (pattern === 'K' || pattern === 'T') {
+      if (bindings[pattern] && bindings[pattern] !== actual) return false
+      bindings[pattern] = actual
+      return true
+    }
+    if (pattern === actual) return true
+    if (pattern === 'VECTOR<T>' && actual.startsWith('VECTOR<')) return bind('T', actual.slice(7, -1))
+    if (pattern === 'MAP<K,T>' && actual.startsWith('MAP<')) {
+      const comma = actual.indexOf(',')
+      return bind('K', actual.slice(4, comma)) && bind('T', actual.slice(comma + 1, -1))
+    }
+    return false
+  }
   for (let i = 0; i < actual.length; i++) {
     if (actual[i] === '?') continue
-    const a = actual[i].split(/[<>,]/),
-      b = sig.args[i].split(/[<>,]/)
-    if (b.length !== a.length && sig.args[i] !== 'T') return
-    for (let j = 0; j < b.length; j++) {
-      const expected = b[j],
-        got = sig.args[i] === 'T' ? actual[i] : a[j]
-      if (expected === 'K' || expected === 'T') {
-        if (bindings[expected] && bindings[expected] !== got) return
-        bindings[expected] = got
-      } else if (expected !== got) return
-    }
+    if (!bind(sig.args[i], actual[i])) return
   }
   return sig.result.replace(/\b[KT]\b/g, (x) => bindings[x] || '?')
 }

@@ -19,12 +19,13 @@ function statementStarts(roots) {
 
 const matches = { '}': '{', ')': '(', ']': '[' }
 const spacedBeforeParen = new Set(['IF', 'ON', 'NOT', 'AND', 'OR', 'IN', 'THEN', 'ELSE', 'DO', 'LOOP'])
-const unaryAfter = new Set(['(', '[', '=', ',', '+', '-', '*', '/', '<', '>', '<=', '>=', '==', '!=', 'LOOP'])
+const unaryAfter = new Set(['(', '[', '=', ':', ',', '+', '-', '*', '/', '<', '>', '<=', '>=', '==', '!=', 'LOOP'])
 
 function space(left, right) {
   if (!left) return ''
   if (right.comment) return '  '
   if (left.v === '{' && right.v === '}') return ''
+  if (right.v === ':') return ''
   if (right.v === '{' || left.v === '}') return ' '
   if (right.generic || left.openType || left.negative) return ''
   if (['.', ',', ')', ']'].includes(right.v) || ['.', '(', '['].includes(left.v)) return ''

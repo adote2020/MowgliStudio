@@ -1,15 +1,20 @@
 import { httpTransaction } from './httpSimulation.js'
+import { dateAPI } from './dateSimulation.js'
+import { DataRef, encodingAPI } from './encodingSimulation.js'
 import { tr } from './i18n.js'
 import { defaults } from './samples.js'
 import { applicationType, cloudServiceId, settingTypes } from './configuration.js'
-import { textAPI, textVectors, checkLength } from './textSimulation.js'
+import { textAPI, checkLength } from './textSimulation.js'
+import { vectorOperations } from './vectorSimulation.js'
 import { regexAPI } from './regexSimulation.js'
 import { RE2JS } from 're2js'
 import { createRuleFlow } from './ruleFlow.js'
 import { indexDirectory, userKey, withDirectory } from './azureDirectory.js'
 import { ROOT_POLICY, breakpointExpression } from './language.js'
 import { writeLocations } from './watch.js'
-import { address, inRange, smartMatch, lookups, resolveList, listValue } from './lists.js'
+import { jsonAPI } from './jsonSimulation.js'
+import { conversionAPI, networkAPI, InternalVariant, convertVariant } from './dataSimulation.js'
+import { coveredBy, smartMatch, lookups, resolveList, listValue } from './lists.js'
 import { simulatedCategories } from './urlCategories.js'
 import { mediaAPI, mediaVector } from './mediaSimulation.js'
 import { isEnabled, skippedRuleset } from './ruleSettings.js'
@@ -35,16 +40,8 @@ class Setting {
     this.id = id
   }
 }
-class InternalVariant {
-  constructor(type, value) {
-    this.type = type
-    this.value = value
-  }
-  toJSON() {
-    return this.value
-  }
-}
 function display(v) {
+  if (v instanceof DataRef) return v.toString()
   if (v instanceof InternalVariant) return display(v.value)
   if (v instanceof Setting) return v.id
   if (v instanceof Map) return JSON.stringify([...v])
@@ -102,18 +99,6 @@ function joinValues(type, values, other) {
   const length = values.reduce((size, item) => size + item.length, Math.max(0, values.length - 1) * other.length)
   if (length > 100000) throw Error(tr('Valeur trop volumineuse.'))
   return values.join(other)
-}
-
-// Un variant conserve le type SSE même quand plusieurs types partagent la même représentation JS.
-function convertVariant(type, variant) {
-  if (variant === undefined) return blank(type)
-  const value = variant instanceof InternalVariant ? variant.value : variant
-  if (variant instanceof InternalVariant && variant.type === type) return value
-  if (type === 'STRING') return display(value)
-  if (type === 'BOOLEAN')
-    return typeof value === 'string' ? /^(true|1)$/i.test(value.trim()) : value === true || value === 1
-  if (type === 'NUMBER' && typeof value !== 'object') return Number(value)
-  throw Error('Type ' + type + tr(' attendu, ') + (variant?.type || 'MWG.InternalVariant') + tr(' reçu.'))
 }
 
 const sorted = new WeakSet()
@@ -203,17 +188,12 @@ function localAPI(c, stop, trace, compileRegex) {
     .filter(Boolean)
   const initial = c.trigger === 'EmbeddedObject' ? c.initial : c.trigger
   const vec = (a, v) => sortVector(v, sorted.has(a))
-  const json = (s) => {
-    try {
-      return JSON.parse(s)
-    } catch {
-      return undefined
-    }
-  }
   return {
     Trigger: () => c.trigger,
     InitialTrigger: () => initial,
     ...http.api,
+    ...dateAPI(c),
+    ...encodingAPI(trace),
     httpSnapshot: http.snapshot,
     'MWG.UrlCategories': (_, target) => {
       if (target !== undefined && new URL(target).href !== url.href)
@@ -244,17 +224,12 @@ function localAPI(c, stop, trace, compileRegex) {
     },
     'MWG.HostName': () => c.clientHostname ?? '',
     'MWG.ClientSystemInfo': () => clientInfo.value,
-    'Net.ToIP': (a) => address(a).toString(),
-    'Net.ToIPAddress': (a) => address(a).toString(),
-    'Net.ToIPRange': (a) => a,
-    'Net.ToIPAddressRange': (a) => a,
-    'Net.IsInRange': inRange,
-    'Net.IsInRangeList': (a, v) => v.some((r) => inRange(a, r)),
+    ...networkAPI,
+    ...conversionAPI(c),
+    ...jsonAPI(trace),
     ...regexAPI(compileRegex),
     ...textAPI,
     'MWG.SmartMatch': smartMatch,
-    'Net.ToString': String,
-    'Net.IsEqual': (a, b) => a === b,
     ...mediaAPI(c, url, current, isResponse, trace, full),
     'MWG.Block': (reason, rule) => stop('blocked', rule ?? reason),
     'MWG.Exit': (reason) => stop('neutral', reason || tr('Déclencheur interrompu par MWG.Exit')),
@@ -265,9 +240,14 @@ function localAPI(c, stop, trace, compileRegex) {
     'Math.Abs': Math.abs,
     'Math.Max': Math.max,
     'Math.Min': Math.min,
-    'Math.Sqrt': Math.sqrt,
+    'Math.Sqrt': value => {
+      if (value < 0) trace(tr('Math.Sqrt · Racine carrée d’un nombre négatif. Résultat NaN.'), undefined, 'warn')
+      return Math.sqrt(value)
+    },
+    'Math.Div': (a, b) => b === 0 ? Infinity : Math.trunc(a / b),
+    'Math.Sgn': Math.sign,
     'Math.Pow': Math.pow,
-    'Math.Round': Math.round,
+    'Math.Round': value => Math.sign(value) * Math.round(Math.abs(value)),
     'Math.Ceil': Math.ceil,
     'Math.Floor': Math.floor,
     'Math.Modulus': (a, b) => a % b,
@@ -285,7 +265,6 @@ function localAPI(c, stop, trace, compileRegex) {
       const value = a === undefined ? '' : display(a)
       return value === match ? replacement : value
     },
-    ToNumber: Number,
     ToLower: lower,
     ToUpper: (a) => a.toUpperCase(),
     Length: (a) => a.length,
@@ -337,22 +316,6 @@ function localAPI(c, stop, trace, compileRegex) {
             a.map((item, i) => (i === k ? v : item)),
           ),
     Valid: (a) => a !== undefined && !Number.isNaN(a),
-    'JSON.FromString': json,
-    'JSON.IsValid': (s) => json(s) !== undefined,
-    'JSON.CreateEmptyArray': () => [],
-    'JSON.CreateEmptyObject': () => ({}),
-    'JSON.Size': (a) => Object.keys(a).length,
-    'JSON.Keys': Object.keys,
-    'JSON.ArrayAppend': (a, b) => [...a, b],
-    'JSON.Set': (a, b, d) => ({ ...a, [b]: d }),
-    'JSON.Get': (a, b) => (Object.hasOwn(a, b) ? a[b] : undefined),
-    'JSON.GetAsString': (obj, key) => {
-      if (obj == null || !Object.hasOwn(obj, key) || obj[key] == null) return ''
-      const value = obj[key]
-      return typeof value === 'string' ? value : JSON.stringify(value)
-    },
-    'JSON.HasMember': (a, k) => Object.hasOwn(a, k),
-    'JSON.IsArray': Array.isArray,
   }
 }
 
@@ -360,20 +323,17 @@ function localAPI(c, stop, trace, compileRegex) {
 function vectorOperation(name, args) {
   const [first, second] = args
   if (first === 'VECTOR<MediaType>' && Object.hasOwn(mediaVector, name)) return mediaVector[name]
+  if (name === 'Contains' && first === 'VECTOR<Net.IPRange>' && second === 'VECTOR<Net.IP>')
+    return (ranges, addresses) => addresses.some(coveredBy(ranges))
   if (name === 'Remove' && second === 'NUMBER' && args.length === 2) return
-  if (['VECTOR<STRING>', 'RegExJSi.List', 'VECTOR<MediaType>'].includes(first) &&
-      Object.hasOwn(textVectors, name)) return textVectors[name]
+  if ((first?.startsWith('VECTOR<') || first === 'RegExJSi.List') && Object.hasOwn(vectorOperations, name))
+    return vectorOperations[name]
 }
 
 function unsupportedOverload(name, args) {
-  const [first, second] = args
-  if (name === 'Overlaps')
-    return first !== 'RegExJSi.List' && !/^VECTOR<(MWG\.UrlCategory|STRING|NUMBER|Net\.IP|MediaType)>$/.test(first)
-  if (name === 'Insert') return first !== 'STRING'
+  const [first] = args
   if (name === 'MWG.Add') return first !== 'MWG.HeaderMap'
-  if (name === 'Contains') return first === 'UCE.FileTransferControlList' || second.startsWith('VECTOR<')
-  if (name === 'Remove') return args.length > 2 || second.startsWith('VECTOR<') || second === 'RegExJSi.List'
-  if (name === 'JSON.Set') return args.length > 3
+  if (name === 'Contains') return first === 'UCE.FileTransferControlList'
   if (name === 'MWG.GetPropertyValue') return args.length !== 1
   return false
 }
@@ -386,6 +346,11 @@ const interpreterCalls = new Set([
   'MWG.ConnectionVariablesRemove', 'MWG.LAST_USED_config', 'MWG.ToMWGSetting',
 ])
 const configurable = new Set([
+  'DateTime.DayOfMonth', 'DateTime.DayOfWeek', 'DateTime.DayOfYear', 'DateTime.GetLocalTimezoneOffset',
+  'DateTime.Hour', 'DateTime.Minute', 'DateTime.Second', 'DateTime.MonthNumber', 'DateTime.Year',
+  'DateTime.YearTwoDigits', 'DateTime.IsInRangeISO', 'DateTime.TimeIsInRange', 'DateTime.ToGMTString',
+  'DateTime.ToISOString', 'DateTime.ToISOStringWithMs', 'DateTime.ToNumber', 'DateTime.ToWebReporterString',
+  'ToIDString', 'ToWebUrlCategory', 'ToWebUrlCategoryList',
   'MWG.EndUserURL', 'MWG.EndUserURLGlobalResource', 'MWG.ProtocolFailureDescription', 'MWG.ProxyPort',
   'MWG.Request', 'MWG.Response', 'MWG.CurrentRequestOrResponse', 'MWG.ProtocolAndVersion',
   'MWG.GetHTTPOriginalHeaders', 'MWG.StatusCode', 'MWG.BodyData', 'MWG.RequestFirstLine',
@@ -395,6 +360,9 @@ const configurable = new Set([
   'MWG.Url', 'MWG.CommandName', 'MediaType.Ensured', 'MediaType.NotEnsured', 'Trigger', 'InitialTrigger',
 ])
 const approximations = new Set([
+  'DateTime.ToString', 'DateTime.DateToString', 'DateTime.TimeToString',
+  'ToShortString', 'ToDLPClassification', 'ToYouTubeVideoCategory', 'JSON.FromStringIgnoreErrors',
+  'JSON.AsInt64', 'JSON.IsInt64',
   'MWG.SetRaw', 'MWG.GetHTTPHeader', 'MWG.Body', 'MWG.GetPOSTFormElement', 'MWG.ProtocolIsWebSocket',
   'MWG.EnableWebSocketSupport', 'MWG.EnableHTTPTunnel', 'MWG.BodyIsMultipartObject',
   'MWG.BodyHasMimeHeader', 'MWG.BodyHasMimeHeaderParameter', 'MWG.BodyMimeHeaderValue',
@@ -677,7 +645,9 @@ function* interpret(program, ctx, control) {
         case '>=':
           return a >= b
         default: {
-          const eq = typeof a === 'object' ? display(a) === display(b) : a === b
+          const eq = a instanceof DataRef && b instanceof DataRef
+            ? a.bytes.length === b.bytes.length && a.bytes.every((byte, i) => byte === b.bytes[i])
+            : typeof a === 'object' ? display(a) === display(b) : a === b
           return op === '==' ? eq : !eq
         }
       }
@@ -686,6 +656,7 @@ function* interpret(program, ctx, control) {
       return false
     const params = args.map(evaluate)
     current = program.line(node.t.from)
+    if (name === 'ToString' && args[0].type === 'JSON') return JSON.stringify(params[0]) ?? ''
     if (name === 'Join') return joinValues(node.type, ...params)
     if (name === 'ToRegExJSi') {
       const input = params[0]
@@ -727,7 +698,7 @@ function* interpret(program, ctx, control) {
     if (name === 'MWG.GetPropertyValue' && params.length === 1) return properties.get(params[0])?.value
     if (name === 'MWG.GetStringProperty' || name === 'MWG.GetBooleanProperty' || name === 'MWG.GetNumberProperty') {
       const entry = properties.get(params[0])
-      return entry ? convertVariant(node.type, entry.value) : fixture(node, params, () => blank(node.type))
+      return entry ? convertVariant(node.type, entry.value, display, blank) : fixture(node, params, () => blank(node.type))
     }
     if (name === 'MWG.ConnectionVariablesGet') return connection.get(params[0])?.value ?? ''
     if (name === 'MWG.ConnectionVariablesHave') return connection.has(params[0])
@@ -740,7 +711,7 @@ function* interpret(program, ctx, control) {
     if (name === 'ToRegExJSiList' && params[0] instanceof InternalVariant && params[0].type === 'VECTOR<STRING>')
       return api.ToRegExJSiList(params[0].value)
     if (args[0]?.type === 'MWG.InternalVariant' && name.startsWith('To'))
-      return convertVariant(node.type, params[0])
+      return convertVariant(node.type, params[0], display, blank)
     if (name === 'DEBUG') {
       const text = args[0].type === 'MWG.InternalVariant' && params[0] === undefined
         ? tr('invalide')
@@ -803,7 +774,8 @@ function* interpret(program, ctx, control) {
     if (!Object.hasOwn(api, name) && name !== 'Get') return fixture(node, params)
     if (name === 'Get') {
       const [a, k] = params
-      return (a instanceof Map ? a.get(k) : a[k]) ?? blank(node.type)
+      if (a instanceof Map) return a.has(k) ? a.get(k) : blank(node.type)
+      return Object.hasOwn(a,k) ? a[k] : blank(node.type)
     }
     const v = api[name](...params)
     if (name === 'MWG.Set' || name === 'MWG.SetRaw') {

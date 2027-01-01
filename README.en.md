@@ -606,6 +606,57 @@ DEBUG(MWG.UserGroups())
 
 The console first shows `["Employees","IT"]`, then `["Employees","IT","Web Access"]`. `MWG.SetUserGroups` **replaces the entire vector**. Here, `Add` keeps the existing groups. Routines called with `CALL`, children included with `INCLUDE` and later rules in the ruleset share the updated value. Each new simulation starts with the groups entered in the panel.
 
+### Test a rule at a specific time
+
+1. Import [DateTime_Encoding_Math.mwg](exemples/DateTime_Encoding_Math.mwg).
+2. Under **Simulator → Simulation clock**, select 16 March 2026 at 10:15 and **UTC+02:00**.
+3. Run the simulation. The console shows `16/Mar/2026:10:15:00 +0200`, `TRUE` for the 08:00–17:00 UTC range, then `1` for Monday. **Use current time** clears the fixed date and keeps the selected offset.
+
+Each run uses one instant throughout the Root Policy, rules, calls and debugging pauses. The default is the browser time at the start of the run. Project exports include the fixed date and offset. A selected offset stays constant. **Browser time zone** follows the machine’s daylight saving rules.
+
+| Functions | Local behavior |
+|---|---|
+| `DateTime.DayOfWeek()`, `DateTime.DayOfYear()` | Monday is 1, Sunday is 7, January 1 is day 1. |
+| `DateTime.TimeIsInRange("22:00-06:00")` | Inclusive UTC range that can cross midnight. |
+| `DateTime.IsInRangeISO(start, end)` | Inclusive bounds. A `Z` suffix or explicit offset takes precedence over the selected zone. A date-only end includes the entire day. |
+| `DateTime.ToNumber()`, `DateTime.GetLocalTimezoneOffset()` | Unix timestamp and UTC offset in seconds. |
+| `DateTime.ToISOStringWithMs()`, `DateTime.TimestampToISOString(n)` | UTC in `yyyy-MM-dd HH:mm:ss` format, with milliseconds for the first function. |
+| `DateTime.DateToString`, `DateTime.TimeToString`, `DateTime.ToString` | Common formats including `dd/MM/yyyy`, `HH:mm:ss.fff`, `yyyy-MM-dd HH:mm:ss XXX`. Day and month names are in English. The simulator supports a subset of possible formats. |
+
+### Encode data and verify calculations
+
+Strings use UTF-8. `Encoding.Base64Encode("café")` returns `Y2Fmw6k=` and `Encoding.HexEncode("café")` returns `636166c3a9`. URL-safe Base64 retains `=` padding. Use the `DataRef` decoders for arbitrary bytes. HTTP bodies preserve those bytes even when the text preview is unreadable.
+
+```mowgli
+DATAREF payload = Encoding.DataRefHexDecode("fbff0001")
+DEBUG(Encoding.Base64URLEncode(payload))
+MWG.SetBody(MWG.Request(), payload)
+DEBUG(Encoding.HexEncode(MWG.BodyData(MWG.Request())))
+```
+
+The console shows `-_8AAQ==` followed by `fbff0001`. Invalid Base64 input produces a warning and an empty DATAREF with the binary decoders. String decoding errors stop the simulation with a diagnostic.
+
+`Math.Div(-17,5)` truncates toward zero and returns `-3`. `Math.Round(-2.5)` returns `-3`. A zero divisor produces `Infinity` with `Math.Div` and `NaN` with `Math.Modulus`. A negative square root produces a warning and `NaN`, which you can detect with `Valid`.
+
+### Work with JSON objects, vectors and maps
+
+Import [JSON_Collections.mwg](exemples/JSON_Collections.mwg), enter `Support, IT` under **User groups** and run the simulation. The console prints `Support | IT` followed by the formatted JSON object. The example reads a group vector, builds a map and retrieves it from a temporary variable with `ToStringToStringMap`.
+
+```mowgli
+JSON data = {"users":[{"id":7,"name":"Alice","groups":["Support","IT"]}]}
+JSON user = JSON.ElementMatching(data, "users.id", 7)
+IF Valid(user) THEN {
+    VECTOR<STRING> groups = JSON.GetAsStringVector(user, "groups")
+    DEBUG(Join(groups, " | "))
+    DEBUG(JSON.SubNode(data, "users[0].name").AsString())
+}
+```
+
+- Object and array literals use strict JSON syntax. To parse a string, use `JSON.FromString` and check its result with `Valid`. An explicit `null` is valid. A missing key or malformed JSON string produces an invalid value. In the simulator, `JSON.FromStringIgnoreErrors` returns `null` for malformed input.
+- Operations such as `JSON.Set`, `JSON.ArrayAppend`, `Insert` and `Set` return a copy. Assign the result to keep the change. Indices start at zero. `GetRange(v, 1, 3)` selects indices 1 and 2, `Remove(v, 1, 3)` removes indices 1 through 3 and `Net.Get(ips, 1, 3)` reads three addresses starting at index 1.
+- To simulate GTI IDs, open **Simulated URL categories → GTI mappings (optional)**. With the fictional mapping `{"12345":"Travel"}`, `ToWebUrlCategory(12345)` returns `Travel` and `ToIDString` reverses the lookup. An unmapped numeric ID retains its digits. Looking up an unmapped label produces a diagnostic. Project exports include this table.
+- JSON integers are limited to JavaScript’s safe integer precision. The DLP and YouTube conversions preserve the supplied identifier without external lookups. `ToShortString` uses local labels. The MOWGLI reference flags these approximations.
+
 ### Test URLs, cookies and redirects
 
 In **Simulator**, choose `Web.Request`, enter `https://example.org/docs` and add a `Cookie: lang=fr` line under **HTTP headers → Request**. Run this rule.
@@ -786,6 +837,8 @@ Studio was tested with Node.js 22.23.5. From the project directory, run `npm ci`
 | `src/signatures.js` and `src/catalog.js` | Signatures, overloads, help and generic types |
 | `src/language.js` | Tokenization, parsing and type checking |
 | `src/runtime.js` | Interpreter and local test context |
+| `src/dateSimulation.js` and `src/encodingSimulation.js` | Simulation clock, date formatting, encodings and binary data |
+| `src/jsonSimulation.js`, `src/dataSimulation.js` and `src/vectorSimulation.js` | JSON, conversions, maps and vectors |
 | `src/lists.js` and `src/ListManager.jsx` | Typed lists, lookup by name and entry management |
 | `src/MediaTypes.json` and `src/mediaCatalog.js` | Media type catalog and group selection |
 | `src/listCsv.js` and `src/CsvImport.jsx` | CSV parsing, validation, preview and export |

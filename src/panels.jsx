@@ -31,6 +31,8 @@ import {
 import { triggers, references, signatures, help } from './catalog.js'
 import { defaults, fields, operations, generate, template, httpMethods, httpVersions, authenticationMethods, clientInfoExample } from './samples.js'
 import { parseClientInfo, simulationStatus } from './runtime.js'
+import { categoryMapping } from './dataSimulation.js'
+import { zones, zoneLabel } from './dateSimulation.js'
 import { analyze } from './language.js'
 import { simulatedCategories, urlCategories, withCategories } from './urlCategories.js'
 import { CategoryPicker } from './CategoryPicker.jsx'
@@ -169,6 +171,9 @@ function SimulationPickerField({ title, icon: SymbolIcon, values, empty, open })
 
 export function SimulationCategories({ ctx, lists, apply, close }) {
   const [values, setValues] = useState(() => simulatedCategories(ctx))
+  const [gtiMapping, setMapping] = useState(ctx.gtiMapping ?? '')
+  let mappingError
+  try { categoryMapping(gtiMapping) } catch (error) { mappingError = error.message }
   const [custom, setCustom] = useState('')
   const label = custom.trim()
   const historical = new Set(lists.filter((l) => l.kind === 'Category').flatMap((l) => l.values))
@@ -224,11 +229,21 @@ export function SimulationCategories({ ctx, lists, apply, close }) {
           </button>
         </form>
       </details>
+      <details>
+        <summary><ChevronRight />{tr('Correspondances GTI (facultatif)')}</summary>
+        <label>
+          {tr('Associez chaque ID numérique à un libellé de catégorie pour ToWebUrlCategory et ToIDString.')}
+          <textarea rows={3} value={gtiMapping} spellCheck={false} aria-invalid={!!mappingError}
+            placeholder={'{"12345": "Test"}'} onChange={event => setMapping(event.target.value)} />
+        </label>
+      </details>
+      {mappingError && <small className="error" role="alert">{mappingError}</small>}
       <div className="actions">
         <button className="secondary" onClick={close}>
           {tr('Annuler')}
         </button>
-        <button className="primary" onClick={() => apply(withCategories(ctx, values))}>
+        <button className="primary" disabled={!!mappingError}
+          onClick={() => apply(withCategories({ ...ctx, gtiMapping }, values))}>
           {tr('Appliquer ·')} {values.length}
         </button>
       </div>
@@ -285,6 +300,25 @@ export function Simulator({ ctx, setCtx, result, go, close, run, chooseCategorie
             <label>{tr('Déclencheur initial')}{select('initial', triggers.slice(0, 2))}</label>
           )}
           <label>{tr('URL cible')}{input('url', Globe)}</label>
+          <details className="simClock">
+            <summary>
+              <ChevronRight />{tr('Horloge de simulation')}
+              {(ctx.simulationTime || ctx.timezoneOffset) && <Clock3 size={14} className="accent" />}
+            </summary>
+            <label>
+              {tr('Date et heure locales')}
+              <input type="datetime-local" step="0.001" min="0001-01-01T00:00" max="9999-12-31T23:59:59.999"
+                value={ctx.simulationTime} onChange={event => set('simulationTime')(event.target.value)} />
+            </label>
+            <label>{tr('Décalage UTC')}
+              <Select value={ctx.timezoneOffset} options={zones} labelFor={zoneLabel} onChange={set('timezoneOffset')} />
+            </label>
+            {ctx.simulationTime
+              ? <button className="secondary" onClick={() => set('simulationTime')('')}>
+                  <RotateCcw size={14} />{tr('Utiliser l’heure actuelle')}
+                </button>
+              : <small>{tr('Sans date fixe, chaque simulation utilise l’heure de son démarrage.')}</small>}
+          </details>
           <SimulationPickerField title={categoryDialog} icon={Tag} values={categories} open={chooseCategories}
             empty={ctx.urlCategories ? 'Aucune catégorie' : 'Choisir des catégories…'} />
           <SimulationPickerField title={mediaDialog} icon={FileType} values={media} open={chooseMedia}

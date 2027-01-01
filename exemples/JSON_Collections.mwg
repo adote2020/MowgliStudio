@@ -1,0 +1,14 @@
+ROUTINE Demo_JSON ON ANY {
+    JSON user = JSON.CreateEmptyObject()
+    user = JSON.Set(user, "name", "Alice")
+    user = JSON.Set(user, "groups", MWG.UserGroups())
+
+    VECTOR<STRING> groups = JSON.GetAsStringVector(user, "groups")
+    MAP<STRING,STRING> profile = CreateMapStringToString()
+    profile = Set(profile, "groups", Join(groups, " | "))
+
+    MWG.SetUserDefinedVar("profile", profile)
+    MAP<STRING,STRING> saved = ToStringToStringMap(MWG.UserDefinedVar("profile"))
+    DEBUG(Get(saved, "groups"))
+    DEBUG(JSON.ToFormattedString(user, "  "))
+}

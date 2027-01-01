@@ -1136,6 +1136,21 @@ textarea {
 .fields details {
   margin-top: -2px;
 }
+.simClock input[type='datetime-local']:not([hidden]) {
+  min-width: 0;
+  padding: 0 6px;
+  font-size: 12px;
+}
+.simClock small {
+  color: var(--mid);
+  display: block;
+  line-height: 1.5;
+}
+.simClock summary svg:last-child:not(:first-child) {
+  margin-left: auto;
+  transform: none;
+  color: var(--accent);
+}
 summary {
   display: flex;
   align-items: center;

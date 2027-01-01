@@ -218,11 +218,6 @@ export function httpTransaction(ctx, stop, trace) {
     'MWG.Parameters': u => full([...u.searchParams].map(([key, value]) => key + '=' + value)),
     'MWG.ParameterString': u => full(u.search),
     'MWG.HostIsSubdomainOfAny': (u, domains) => domains.some(d => u.hostname.endsWith('.' + d.toLowerCase())),
-    'Encoding.URLEncode': value => encodeURIComponent(value),
-    'Encoding.URLDecode': value => {
-      try { return decodeURIComponent(value) }
-      catch { throw Error(tr('Encodage URL invalide.')) }
-    },
     'MWG.Headers': message => full(message.headers),
     'MWG.BlockHeaders': () => blockHeaders,
     'MWG.Keys': h => h.labels(),

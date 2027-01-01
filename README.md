@@ -596,6 +596,57 @@ DEBUG(MWG.UserGroups())
 
 La console affiche d’abord `["Employés","IT"]`, puis `["Employés","IT","Accès Web"]`. `MWG.SetUserGroups` **remplace** le vecteur complet. Ici, `Add` conserve les groupes existants. Les routines appelées par `CALL`, les enfants `INCLUDE` et les règles suivantes du Ruleset partagent la nouvelle valeur. Chaque simulation repart des groupes saisis dans le panneau.
 
+### Tester une règle à une date précise
+
+1. Importer [DateTime_Encoding_Math.mwg](exemples/DateTime_Encoding_Math.mwg).
+2. Dans **Simulateur → Horloge de simulation**, choisir le 16 mars 2026 à 10 h 15 et le décalage **UTC+02:00**.
+3. Lancer la simulation. La console affiche notamment `16/Mar/2026:10:15:00 +0200`, `TRUE` pour la plage 08 h – 17 h UTC, puis `1` pour lundi. Le bouton **Utiliser l’heure actuelle** efface la date fixe et conserve le décalage choisi.
+
+Chaque exécution conserve le même instant dans la Root Policy, les règles, les appels et le débogueur. Par défaut, le simulateur prend l’heure du navigateur au lancement. Le projet exporté conserve la date fixe et le décalage. Un décalage choisi reste constant. L’option **Fuseau du navigateur** tient compte de l’heure d’été de la machine.
+
+| Fonctions | Comportement local |
+|---|---|
+| `DateTime.DayOfWeek()`, `DateTime.DayOfYear()` | Lundi vaut 1, dimanche vaut 7, le 1er janvier vaut 1. |
+| `DateTime.TimeIsInRange("22:00-06:00")` | Plage UTC inclusive, même si elle traverse minuit. |
+| `DateTime.IsInRangeISO(début, fin)` | Bornes inclusives. Un suffixe `Z` ou un décalage explicite prime sur le fuseau choisi. Une date de fin sans heure couvre la journée complète. |
+| `DateTime.ToNumber()`, `DateTime.GetLocalTimezoneOffset()` | Horodatage Unix et décalage UTC en secondes. |
+| `DateTime.ToISOStringWithMs()`, `DateTime.TimestampToISOString(n)` | Format UTC `yyyy-MM-dd HH:mm:ss`, avec millisecondes pour la première fonction. |
+| `DateTime.DateToString`, `DateTime.TimeToString`, `DateTime.ToString` | Formats courants dont `dd/MM/yyyy`, `HH:mm:ss.fff`, `yyyy-MM-dd HH:mm:ss XXX`. Les noms des mois et jours sont en anglais. Le simulateur couvre une partie des formats possibles. |
+
+### Encoder des données et vérifier les calculs
+
+Les chaînes passent par UTF-8. `Encoding.Base64Encode("café")` donne `Y2Fmw6k=`, et `Encoding.HexEncode("café")` donne `636166c3a9`. La variante Base64 URL conserve le remplissage `=`. Pour des octets arbitraires, utiliser les décodeurs `DataRef`. Le corps HTTP conserve ces octets même quand leur aperçu texte est illisible.
+
+```mowgli
+DATAREF payload = Encoding.DataRefHexDecode("fbff0001")
+DEBUG(Encoding.Base64URLEncode(payload))
+MWG.SetBody(MWG.Request(), payload)
+DEBUG(Encoding.HexEncode(MWG.BodyData(MWG.Request())))
+```
+
+La console affiche `-_8AAQ==` puis `fbff0001`. Une entrée Base64 incorrecte produit un avertissement et un DATAREF vide avec les décodeurs binaires. Une erreur de décodage en chaîne interrompt la simulation avec un diagnostic.
+
+`Math.Div(-17,5)` donne `-3` par troncature vers zéro. `Math.Round(-2.5)` donne `-3`. Un diviseur nul produit `Infinity` avec `Math.Div` et `NaN` avec `Math.Modulus`. Une racine carrée négative produit un avertissement et `NaN`, détectable avec `Valid`.
+
+### Manipuler des objets JSON, des vecteurs et des MAP
+
+Importer [JSON_Collections.mwg](exemples/JSON_Collections.mwg), saisir `Support, IT` dans **Groupes utilisateurs**, puis lancer la simulation. La console affiche `Support | IT`, puis l’objet JSON formaté. L’exemple lit un vecteur de groupes, crée une MAP et la récupère dans une variable temporaire avec `ToStringToStringMap`.
+
+```mowgli
+JSON data = {"users":[{"id":7,"name":"Alice","groups":["Support","IT"]}]}
+JSON user = JSON.ElementMatching(data, "users.id", 7)
+IF Valid(user) THEN {
+    VECTOR<STRING> groups = JSON.GetAsStringVector(user, "groups")
+    DEBUG(Join(groups, " | "))
+    DEBUG(JSON.SubNode(data, "users[0].name").AsString())
+}
+```
+
+- Les objets et tableaux littéraux utilisent la syntaxe JSON stricte. Pour analyser une chaîne, utiliser `JSON.FromString` et tester le résultat avec `Valid`. Une valeur `null` explicite est valide. Une clé absente ou une chaîne JSON incorrecte produit une valeur invalide. En simulation, `JSON.FromStringIgnoreErrors` renvoie `null` si la chaîne est incorrecte.
+- Les opérations comme `JSON.Set`, `JSON.ArrayAppend`, `Insert` et `Set` renvoient une copie. Réaffecter le résultat pour conserver la modification. Les indices commencent à zéro. `GetRange(v, 1, 3)` extrait les indices 1 et 2, `Remove(v, 1, 3)` retire les indices 1 à 3 et `Net.Get(ips, 1, 3)` lit trois adresses à partir de l’indice 1.
+- Pour simuler des identifiants GTI, ouvrir **Catégories URL simulées → Correspondances GTI (facultatif)**. Avec la correspondance fictive `{"12345":"Travel"}`, `ToWebUrlCategory(12345)` renvoie `Travel` et `ToIDString` fait la conversion inverse. Sans correspondance, un ID reste visible sous sa forme numérique et un libellé sans ID produit un diagnostic. Le projet exporté conserve cette table.
+- Les entiers JSON sont limités à la précision exacte de JavaScript. Les conversions DLP et YouTube conservent l’identifiant fourni sans interrogation externe. `ToShortString` utilise les libellés locaux. La référence MOWGLI signale ces approximations.
+
 ### Tester les URL, les cookies et les redirections
 
 Dans **Simulateur**, choisir `Web.Request`, saisir `https://example.org/docs` puis ajouter une ligne `Cookie: lang=fr` dans **En-têtes HTTP → Requête**. Exécuter cette règle.
@@ -776,6 +827,8 @@ Version testée avec Node.js 22.23.5. Depuis ce répertoire, exécuter `npm ci`,
 | `src/signatures.js` et `src/catalog.js` | Signatures, surcharges, aide et types génériques |
 | `src/language.js` | Analyse lexicale, syntaxique et typage |
 | `src/runtime.js` | Interprétation et contexte de test local |
+| `src/dateSimulation.js` et `src/encodingSimulation.js` | Horloge, formats de date, encodages et données binaires |
+| `src/jsonSimulation.js`, `src/dataSimulation.js` et `src/vectorSimulation.js` | JSON, conversions, MAP et vecteurs |
 | `src/lists.js` et `src/ListManager.jsx` | Listes typées, accès par nom et gestion des entrées |
 | `src/MediaTypes.json` et `src/mediaCatalog.js` | Catalogue des types de média et sélection par groupe |
 | `src/listCsv.js` et `src/CsvImport.jsx` | Lecture, validation, aperçu et export des CSV |

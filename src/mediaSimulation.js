@@ -84,11 +84,6 @@ function findMatch(values, pattern) {
 // Surcharges spécifiques à VECTOR<MediaType>.
 export const mediaVector = {
   ToString: (values, separator = ', ') => values.join(separator),
-  'VectorUtils.EqualsIgnoreOrder': (values, other) => {
-    if (values.length !== other.length) return false
-    const ordered = [...other].sort()
-    return [...values].sort().every((value, i) => value === ordered[i])
-  },
 }
 
 export function mediaAPI(ctx, url, current, isResponse, trace, full) {
