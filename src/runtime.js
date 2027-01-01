@@ -1,4 +1,5 @@
 import { httpTransaction } from './httpSimulation.js'
+import { cloudAPI } from './cloudSimulation.js'
 import { createNetwork, networkFunctions } from './networkSimulation.js'
 import { dateAPI } from './dateSimulation.js'
 import { DataRef, encodingAPI } from './encodingSimulation.js'
@@ -176,7 +177,7 @@ export function parseClientInfo(text) {
   return { value }
 }
 
-function localAPI(c, stop, trace, compileRegex) {
+function localAPI(c, stop, trace, compileRegex, configs = []) {
   const http = httpTransaction(c, stop, trace)
   const network = createNetwork(c, http, trace)
   const { url, current, isResponse, full } = http
@@ -197,6 +198,7 @@ function localAPI(c, stop, trace, compileRegex) {
     InitialTrigger: () => initial,
     ...http.api,
     ...network.api,
+    ...cloudAPI(c, http, configs.find(config => config.id === cloudServiceId)?.value, trace),
     ...dateAPI(c),
     ...encodingAPI(trace),
     httpSnapshot: () => ({ ...http.snapshot(), network: network.snapshot() }),
@@ -350,7 +352,9 @@ const interpreterCalls = new Set([
   'MWG.ConnectionVariablesAdd', 'MWG.ConnectionVariablesGet', 'MWG.ConnectionVariablesHave',
   'MWG.ConnectionVariablesRemove', 'MWG.LAST_USED_config', 'MWG.ToMWGSetting',
 ])
+const cloudMethods = new Set(Object.keys(cloudAPI(defaults, { url: defaults.url })))
 const configurable = new Set([
+  ...cloudMethods,
   ...networkFunctions,
   'DateTime.DayOfMonth', 'DateTime.DayOfWeek', 'DateTime.DayOfYear', 'DateTime.GetLocalTimezoneOffset',
   'DateTime.Hour', 'DateTime.Minute', 'DateTime.Second', 'DateTime.MonthNumber', 'DateTime.Year',
@@ -361,11 +365,12 @@ const configurable = new Set([
   'MWG.Request', 'MWG.Response', 'MWG.CurrentRequestOrResponse', 'MWG.ProtocolAndVersion',
   'MWG.GetHTTPOriginalHeaders', 'MWG.StatusCode', 'MWG.BodyData', 'MWG.RequestFirstLine',
   'MWG.BodySize', 'MWG.InternalOriginalURL', 'MWG.Headers', 'MWG.GetCookie', 'MWG.GetAllCookies',
-  cloudServiceId, 'MWG.GetUserAzureGroups', 'MWG.UrlCategories', 'MWG.Category', 'MWG.Username',
+  'MWG.GetUserAzureGroups', 'MWG.UrlCategories', 'MWG.Category', 'MWG.Username',
   'MWG.AuthenticationMethod', 'MWG.ClientIP', 'MWG.HostName', 'MWG.ClientSystemInfo', 'MWG.UserGroups',
   'MWG.Url', 'MWG.CommandName', 'MediaType.Ensured', 'MediaType.NotEnsured', 'Trigger', 'InitialTrigger',
 ])
 const approximations = new Set([
+  'MWG.SetApplicationActivity', 'MWG.ServiceAndActivityContained', 'RBI.ApplyRiskyWebSettings',
   'MWG.SetNextHopAddresses',
   'DateTime.ToString', 'DateTime.DateToString', 'DateTime.TimeToString',
   'ToShortString', 'ToDLPClassification', 'ToYouTubeVideoCategory', 'JSON.FromStringIgnoreErrors',
@@ -672,8 +677,7 @@ function* interpret(program, ctx, control) {
       return compileRegex(input instanceof InternalVariant ? input.value : input, name).pattern()
     }
     if (name === 'RegExJSi.ToString') return params[0]
-    if (name === cloudServiceId)
-      throw Error(tr('Dans Configuration, créez un objet MWG.CloudServiceID de type MWG.ApplicationType avec une valeur STRING.'))
+    if (name === 'MWG.ServiceAndActivityContained') return api[name](params[0], args[0].type)
     if (name === 'Find' && args[0].type === 'VECTOR<STRING>' && args[1].type === 'RegExJSi') {
       const regex = compileRegex(params[1], name)
       return params[0].findIndex(value => regex.matcher(value).find())
@@ -778,7 +782,9 @@ function* interpret(program, ctx, control) {
     }
     if (unsupportedOverload(name, types))
       throw Error(name + tr(' · surcharge non simulée localement.'))
-    // Conserver les réponses explicites des anciens projets jusqu’à la configuration du réseau.
+    // Conserver les réponses explicites des anciens projets jusqu’à la configuration du simulateur.
+    if (!ctx.cloud && ctx.fixtures?.trim() && cloudMethods.has(name) && params.length <= 1 && node.type !== 'VOID')
+      return fixture(node, params, () => api[name](...params))
     if (!ctx.network && ctx.fixtures?.trim() && networkFunctions.includes(name) && params.length <= 1)
       return fixture(node, params, () => api[name](...params))
     if (!Object.hasOwn(api, name) && name !== 'Get') return fixture(node, params)
@@ -1028,7 +1034,7 @@ function* interpret(program, ctx, control) {
       trace(title, snapshot(title))
     }
     if (!program.valid) throw Error(tr('Corrigez les erreurs avant la simulation.'))
-    api = localAPI(ctx, stop, trace, compileRegex)
+    api = localAPI(ctx, stop, trace, compileRegex, program.configs)
     fixture = readFixtures(ctx.fixtures, trace)
     if (program.policy?.roots.length) {
       const entry = program

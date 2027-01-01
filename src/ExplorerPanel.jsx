@@ -1,9 +1,7 @@
 import React, { useLayoutEffect, useRef, useState } from 'react'
 import { tr } from './i18n.js'
 
-const storageKey = 'mowgli-studio-explorer-width'
-
-function readWidth() {
+function readWidth(storageKey) {
   try {
     const width = Number(localStorage.getItem(storageKey))
     return Number.isFinite(width) && width > 0 ? width : null
@@ -12,10 +10,11 @@ function readWidth() {
   }
 }
 
-export function ExplorerPanel({ children, simulatorOpen }) {
+export function ExplorerPanel({ children, simulatorOpen, expanded = false }) {
+  const storageKey = expanded ? 'mowgli-studio-simulator-width' : 'mowgli-studio-explorer-width'
   const panel = useRef(null)
   const drag = useRef(null)
-  const [preferred, setPreferred] = useState(readWidth)
+  const [preferred, setPreferred] = useState(() => readWidth(storageKey))
   const [preview, setPreview] = useState(null)
   const [limits, setLimits] = useState({ min: 210, max: 285, initial: 223 })
   const { min, max, initial } = limits
@@ -26,7 +25,7 @@ export function ExplorerPanel({ children, simulatorOpen }) {
     function measure() {
       const explorer = panel.current
       const main = explorer.parentElement
-      const simulator = main.querySelector('.simPanel')
+      const simulator = main.querySelector(':scope > .simPanel')
       const overlay = getComputedStyle(explorer).position === 'absolute'
       const right = simulator && getComputedStyle(simulator).position !== 'absolute' ? simulator : null
       const end = right ? right.getBoundingClientRect().left : main.getBoundingClientRect().right
@@ -34,12 +33,12 @@ export function ExplorerPanel({ children, simulatorOpen }) {
       const available = end - explorer.getBoundingClientRect().left - (overlay ? 24 : 360)
       const max = Math.max(0, Math.floor(available))
       const initial = overlay ? 228 : window.innerWidth < 1400 ? 223 : Math.min(285, window.innerWidth * 0.175)
-      setLimits({ min: Math.min(210, max), max, initial })
+      setLimits({ min: Math.min(expanded ? 390 : 210, max), max, initial: expanded ? Math.min(600, Math.max(490, window.innerWidth * 0.39)) : initial })
     }
     measure()
     window.addEventListener('resize', measure)
     return () => window.removeEventListener('resize', measure)
-  }, [simulatorOpen])
+  }, [simulatorOpen, expanded])
 
   function save(value) {
     setPreferred(value)
@@ -88,12 +87,13 @@ export function ExplorerPanel({ children, simulatorOpen }) {
         className="explorerDivider"
         role="separator"
         aria-orientation="vertical"
-        aria-label={tr('Largeur de l’explorateur')}
+        aria-label={tr(expanded ? 'Largeur du simulateur' : 'Largeur de l’explorateur')}
         aria-valuemin={min}
         aria-valuemax={max}
         aria-valuenow={width}
         aria-valuetext={width + ' px'}
-        title={tr('Glisser pour redimensionner l’explorateur. Double-cliquer pour rétablir la largeur initiale.')}
+        title={tr(expanded ? 'Glisser pour redimensionner le simulateur. Double-cliquer pour rétablir la largeur initiale.'
+          : 'Glisser pour redimensionner l’explorateur. Double-cliquer pour rétablir la largeur initiale.')}
         tabIndex={0}
         onPointerDown={start}
         onPointerMove={move}

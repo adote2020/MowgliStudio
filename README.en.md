@@ -606,6 +606,28 @@ DEBUG(MWG.UserGroups())
 
 The console first shows `["Employees","IT"]`, then `["Employees","IT","Web Access"]`. `MWG.SetUserGroups` **replaces the entire vector**. Here, `Add` keeps the existing groups. Routines called with `CALL`, children included with `INCLUDE` and later rules in the ruleset share the updated value. Each new simulation starts with the groups entered in the panel.
 
+### Expanded simulator and cloud applications
+
+Click the flask in the left toolbar or choose **View → Simulator**. The panel opens beside the code. Drag its right edge to resize it. Double-click to restore the default width. Studio remembers this width separately from the Explorer width. The compact panel on the right shares the same settings.
+
+| Tab | Settings |
+|---|---|
+| Request | Trigger, target URL, clock, categories, media types and HTTP method |
+| Client | IP, hostname, network and DNS, SCP, authentication and groups |
+| HTTP | Headers, bodies, response status, version and proxy |
+| Cloud | Service and application, categories, risk score, activity and groups |
+| Reputation | GTI score, URL risk, source, content, TIE score and RBI flags |
+
+In a fresh context, choose **Cloud → Insert example** and run [Cloud_Risques.mwg](exemples/Cloud_Risques.mwg). The rule blocks an upload for the `Storage` group. Change the application risk from **High** to **Low** and run again. The rule no longer blocks the upload. Scores and levels are independent so you can test your own thresholds. The project saves these simulated values. Studio never contacts remote services.
+
+- A `MWG.CloudServiceID` object created in **Configuration** takes priority over **Service ID**. The application defaults to the service name and ID when its own fields are empty.
+- Enter one group per line to assign the current service to those groups. To specify several members, enter `Storage = 00123, 00456`. IDs retain leading zeros.
+- `MWG.SetApplicationActivity("Upload")` sets the application activity for this simulation. Studio uses the local convention `00123:Upload` for the ID and `Storage:Upload` for a group, category or subcategory paired with an activity. The cloud service stays unchanged.
+- **Per-URL reputation** overrides the target URL defaults. If the URL changes or a function specifies a different URL, an unmatched address returns `0` and `Unverified`. Fragments are ignored. If the label is empty, `MWG.URLReputationString` returns the risk level.
+- **Network and DNS** uses the local database. **Cloud** and **DCC** override this source for the target. The names `MWG.UrlCategorizedByCloundLookup` and `MWG.ApplicationHasUnverifiedRisc` follow the catalog. The `RBI.ApplyRiskyWebSettings` procedure only logs its options.
+
+Under **Help → MOWGLI reference**, click **Export coverage (CSV)** to get the visible signatures, their type, return value and status. Clear the filters to export the entire catalog.
+
 ### Simulate networking and DNS
 
 1. Under **Simulator → Network and DNS → Local DNS database**, add a host or edit the fictional samples. Enter a hostname without a scheme or port and one or more comma-separated IPv4 or IPv6 addresses.

@@ -85,7 +85,7 @@ import { restoreWatches, variableKey } from './watch.js'
 import { RuleFlow } from './RuleFlow.jsx'
 import { ListManager } from './ListManager.jsx'
 import { ConfigurationManager } from './ConfigurationManager.jsx'
-import { defaultConfigs } from './configuration.js'
+import { cloudServiceId, defaultConfigs } from './configuration.js'
 import { withDirectory } from './azureDirectory.js'
 import { fontSizes, installProject, projectExtension } from './project.js'
 import { ProjectTransfer } from './ProjectTransfer.jsx'
@@ -1012,10 +1012,50 @@ function Workspace({ existing, importedName, replace }) {
     if (definitions.length > 1) return showSearch(item)
     visit(definitions[0], true, pos)
   }
+  const expandedSim = left && !!side?.sim
+  function openSimulator(tab = 'request') {
+    setSide({ sim: tab })
+    showLeft(true)
+    focusMode(false)
+    if (screenSmall()) showRight(false)
+  }
+  function closeExpanded() {
+    setSide(null)
+    showLeft(window.innerWidth > 1070)
+  }
+  function toggleExpanded() {
+    if (expandedSim && !focus) closeExpanded()
+    else openSimulator()
+  }
   function simulator() {
+    if (expandedSim) {
+      closeExpanded()
+      showRight(true)
+      focusMode(false)
+      return
+    }
     showRight(!right || focus)
     focusMode(false)
     if (screenSmall()) showLeft(false)
+  }
+  function renderSimulator() {
+    return <Simulator
+      tab={expandedSim ? side.sim : null}
+      selectTab={openSimulator}
+      configuredId={configs.find(config => config.id === cloudServiceId)?.value}
+      chooseCategories={() => modal(categoryDialog)}
+      chooseMedia={() => modal(mediaDialog)}
+      chooseNetwork={() => modal(networkDialog)}
+      ctx={ctx}
+      setCtx={(c) => {
+        invalidate()
+        setCtx(c)
+      }}
+      result={validResult}
+      go={() => inspect(validResult.history.length - 1)}
+      close={expandedSim ? closeExpanded : simulator}
+      run={simulateNow}
+    />
   }
   const cmd = (fn) => () => {
     editor.current.focus()
@@ -1061,7 +1101,7 @@ function Workspace({ existing, importedName, replace }) {
       [ROOT_POLICY, () => activate(ROOT_POLICY)],
       ['Configuration', manageConfigs],
       ['Listes SSE', () => manageLists(lists[0]?.id)],
-      ['Simulateur', simulator],
+      ['Simulateur', toggleExpanded],
       ...(watch ? [['Watch', () => inspect(stepIndex, 'Watch')]] : []),
       ['Parcours', () => panel('Parcours')],
       ['Console', () => showBottom(!bottom)],
@@ -1304,20 +1344,20 @@ function Workspace({ existing, importedName, replace }) {
         {!focus && (
           <div className="rail">
             <Icon icon={Files} title={tr('Explorateur')} active={left && !side} onClick={explorer} />
-            <Icon icon={Search} title={tr('Rechercher dans le projet')} active={left && !!side && !side.todos} onClick={() => showSearch()} />
+            <Icon icon={Search} title={tr('Rechercher dans le projet')} active={left && !!side && !side.todos && !expandedSim} onClick={() => showSearch()} />
             <Icon icon={ListTodo} title="TODO Tree" active={left && side?.todos} onClick={showTodos} />
             <Icon icon={Database} title={tr('Listes SSE')} onClick={() => manageLists(lists[0]?.id)} />
             <Icon icon={SlidersHorizontal} title="Configuration" onClick={manageConfigs} />
             <Icon icon={BookOpen} title={tr('Référence MOWGLI')} onClick={ref} />
-            <Icon icon={FlaskConical} title={tr('Simulateur')} onClick={simulator} />
+            <Icon icon={FlaskConical} title={tr('Simulateur')} active={expandedSim} onClick={toggleExpanded} />
             <div className="spacer" />
             <Icon icon={Keyboard} title={tr('Raccourcis clavier')} onClick={() => modal('Raccourcis clavier')} />
             <Icon icon={Settings} title={tr('Paramètres')} onClick={() => modal('Paramètres')} />
           </div>
         )}
         {!focus && left && (
-          <ExplorerPanel simulatorOpen={right}>
-            {side?.todos ? (
+          <ExplorerPanel key={expandedSim ? 'simulation' : 'explorer'} expanded={expandedSim} simulatorOpen={right && !expandedSim}>
+            {expandedSim ? renderSimulator() : side?.todos ? (
               <TodoTree files={files} programs={parsed.current} open={row => visit(row)}
                 close={() => { setSide(null); editor.current.focus() }} />
             ) : side ? (
@@ -1652,22 +1692,7 @@ function Workspace({ existing, importedName, replace }) {
             </section>
           )}
         </div>
-        {!focus && right && (
-          <Simulator
-            chooseCategories={() => modal(categoryDialog)}
-            chooseMedia={() => modal(mediaDialog)}
-            chooseNetwork={() => modal(networkDialog)}
-            ctx={ctx}
-            setCtx={(c) => {
-              invalidate()
-              setCtx(c)
-            }}
-            result={validResult}
-            go={() => inspect(validResult.history.length - 1)}
-            close={simulator}
-            run={simulateNow}
-          />
-        )}
+        {!focus && right && !expandedSim && renderSimulator()}
       </main>
       <footer>
         <button onClick={() => panel('Problèmes')} className={errors ? 'error' : warnings ? 'warn' : 'good'}>
@@ -1887,7 +1912,7 @@ function Workspace({ existing, importedName, replace }) {
                   ))}
               {dialog === 'À propos' && (
                 <>
-                  <b>Mowgli Studio · 0.28.0</b>
+                  <b>Mowgli Studio · 0.29.0</b>
                   <p>
                     {tr('IDE indépendant pour le langage de politique Skyhigh SSE. Les fichiers et les paramètres sont enregistrés dans ce navigateur. Utilisez Fichier → Exporter le projet pour les partager ou les sauvegarder.')}
                   </p>

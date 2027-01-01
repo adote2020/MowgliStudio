@@ -125,6 +125,8 @@ export function createNetwork(ctx, http, trace) {
     return lastRecord
   }
   const destination = () => current()?.addresses[0]
+  const initialUrl = http.url.href.split('#')[0]
+  const useDNS = () => !['DCC', 'Cloud'].includes(ctx.cloud?.source) || http.url.href.split('#')[0] !== initialUrl
   const original = settings.OriginalDestinationIP ?? destination()
   let nextHops
   function report(name, values) {
@@ -156,8 +158,8 @@ export function createNetwork(ctx, http, trace) {
     'MWG.ConnectionProtocolIsIM': () => settings.ConnectionProtocolIsIM ?? false,
     'MWG.DiscardedHost': () => settings.DiscardedHost ?? '',
     'MWG.UrlGeolocation': geolocation,
-    'MWG.UrlCategorizedByForwardDNS': () => current()?.source === 'forward',
-    'MWG.UrlCategorizedByReverseDNS': () => current()?.source === 'reverse',
+    'MWG.UrlCategorizedByForwardDNS': () => useDNS() && current()?.source === 'forward',
+    'MWG.UrlCategorizedByReverseDNS': () => useDNS() && current()?.source === 'reverse',
     'MWG.SetNextHopAddresses': (entries, secure) => {
       nextHops = proxies(entries, secure)
       trace('MWG.SetNextHopAddresses · ' + nextHops.map(p => p.host + ':' + p.port).join(', '))

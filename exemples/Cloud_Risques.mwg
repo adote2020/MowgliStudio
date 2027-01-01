@@ -1,0 +1,13 @@
+ROUTINE Cloud_Risques ON ANY {
+    DEBUG(MWG.CloudServiceName())
+    DEBUG(MWG.ApplicationRiskType())
+    DEBUG(MWG.URLReputation(MWG.InternalSetting))
+    DEBUG(MWG.URLReputationString(MWG.InternalSetting))
+
+    MWG.SetApplicationActivity("Upload")
+    DEBUG(ToString(MWG.ApplicationID()))
+
+    IF MWG.ApplicationHasHighRisk() AND MWG.ApplicationIsInServiceGroup("Storage") THEN {
+        MWG.Block("High risk upload")
+    }
+}

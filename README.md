@@ -596,6 +596,28 @@ DEBUG(MWG.UserGroups())
 
 La console affiche d’abord `["Employés","IT"]`, puis `["Employés","IT","Accès Web"]`. `MWG.SetUserGroups` **remplace** le vecteur complet. Ici, `Add` conserve les groupes existants. Les routines appelées par `CALL`, les enfants `INCLUDE` et les règles suivantes du Ruleset partagent la nouvelle valeur. Chaque simulation repart des groupes saisis dans le panneau.
 
+### Simulateur élargi et applications Cloud
+
+Cliquer sur la fiole dans la barre de gauche ou choisir **Affichage → Simulateur**. Le panneau s’ouvre à côté du code. Faire glisser son bord droit pour l’élargir. Un double-clic rétablit la largeur initiale. La largeur est mémorisée séparément de celle de l’explorateur. Le panneau compact de droite partage les mêmes réglages.
+
+| Onglet | Paramètres |
+|---|---|
+| Requête | Déclencheur, URL cible, horloge, catégories, types de média et méthode HTTP |
+| Client | IP, nom d’hôte, réseau et DNS, SCP, authentification et groupes |
+| HTTP | En-têtes, corps, statut en réponse, version et proxy |
+| Cloud | Service et application, catégories, score de risque, activité et groupes |
+| Réputation | Score GTI, risque URL, source, contenu, score TIE et indicateurs RBI |
+
+Pour un essai, dans un contexte neuf, choisir **Cloud → Insérer un exemple**, puis simuler [Cloud_Risques.mwg](exemples/Cloud_Risques.mwg). La règle bloque une activité d’envoi pour le groupe `Storage`. Passer le risque de l’application de **Élevé** à **Faible** et relancer. La règle ne bloque plus. Les scores et niveaux sont indépendants pour tester les seuils de vos propres règles. Ces valeurs sont fictives et enregistrées dans le projet. Aucun service distant n’est interrogé.
+
+- Un objet `MWG.CloudServiceID` créé dans **Configuration** est prioritaire. À défaut, le simulateur lit **ID du service**. L’application reprend le nom et l’ID du service si ses propres champs sont vides.
+- Un groupe par ligne associe le service courant à ce groupe. Pour spécifier plusieurs membres, écrire `Storage = 00123, 00456`. Les identifiants conservent leurs zéros initiaux.
+- `MWG.SetApplicationActivity("Upload")` applique l’activité à l’application pendant cette simulation. Studio utilise la convention locale `00123:Upload` pour l’ID et `Storage:Upload` pour les couples groupe, catégorie ou sous-catégorie et activité. Le service Cloud reste inchangé.
+- **Réputation par URL** a priorité sur la valeur de l’URL cible. Après modification de l’URL ou lors d’un appel avec une autre URL, une adresse sans correspondance donne `0` et `Unverified`. Les fragments sont ignorés. Si le libellé est vide, `MWG.URLReputationString` renvoie le niveau de risque.
+- La source **Réseau et DNS** utilise la base locale. **Cloud** et **DCC** remplacent cette source pour la cible. Les noms `MWG.UrlCategorizedByCloundLookup` et `MWG.ApplicationHasUnverifiedRisc` respectent le catalogue. La procédure `RBI.ApplyRiskyWebSettings` consigne uniquement les options dans la trace.
+
+Dans **Aide → Référence MOWGLI**, cliquer sur **Exporter la couverture (CSV)**. Le fichier contient les signatures visibles avec leur type, leur valeur de retour et leur statut. Effacer les filtres pour obtenir le catalogue complet.
+
 ### Simuler le réseau et le DNS
 
 1. Dans **Simulateur → Réseau et DNS → Base DNS locale**, ajouter un hôte ou modifier les exemples fictifs. Saisir un nom sans protocole ni port et une ou plusieurs adresses IPv4 ou IPv6 séparées par des virgules.

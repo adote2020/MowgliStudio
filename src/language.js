@@ -4,6 +4,12 @@ import { listTypes, lookups, listError, listIDs } from './lists.js'
 import { defaultConfigs, settingTypes, configId } from './configuration.js'
 import { linkIncludes } from './includes.js'
 import { parseJsonValue } from './jsonSimulation.js'
+import { serviceTypes } from './cloudSimulation.js'
+
+function appLiteral(id, value) {
+  return ['MWG.ApplicationType', 'MWG.ApplicationCategoryType', 'MWG.ApplicationSubCategoryType'].includes(id.type)
+    && value.kind === 'literal' && value.type === 'STRING'
+}
 
 const priority = {
   OR: 1,
@@ -258,7 +264,7 @@ function parse(src, lists, file, globals = [], configs = defaultConfigs, binding
         op = t.v,
         p = priority[op],
         b = expression(p + 1)
-      check(t, b.type, a.type)
+      if (!(p === 3 && (appLiteral(a, b) || appLiteral(b, a)))) check(t, b.type, a.type)
       if (p < 3) check(t, a.type, 'BOOLEAN')
       if (p > 3 && !(op === '+' && a.type === 'STRING')) check(t, a.type, 'NUMBER')
       if (p === 3 && !['==', '!='].includes(op) && !['NUMBER', 'BOOLEAN', 'STRING', '?'].includes(a.type))
@@ -292,6 +298,15 @@ function parse(src, lists, file, globals = [], configs = defaultConfigs, binding
       // Une référence SSE entre crochets contient une seule expression.
       // Les exemples Contains et MediaType.FindMatch utilisent aussi des vecteurs littéraux.
       const media = typeName === 'VECTOR<MediaType>'
+      if (vec && serviceTypes.has(typeName.slice(7, -1))) {
+        const items = [ref]
+        while (eat(',')) items.push(expression())
+        need(']')
+        for (const item of items) {
+          if (item.kind !== 'literal' || item.type !== 'STRING') check(item.t, item.type, typeName.slice(7, -1))
+        }
+        return { kind: 'vector', items, type: typeName, t }
+      }
       if ((typeName === 'VECTOR<MWG.UrlCategory>' && is(',')) ||
           (media && (is(',') || (ref.kind === 'literal' && typeof ref.value === 'string' && ref.value.includes('/'))))) {
         const items = [ref]
@@ -331,6 +346,8 @@ function parse(src, lists, file, globals = [], configs = defaultConfigs, binding
       return { kind: 'map', pairs, type: typeName, t }
     }
     const first = expression()
+    if (serviceTypes.has(typeName) && first.kind === 'literal' && first.type === 'STRING')
+      return { ...first, type: typeName }
     if (vec && first.type !== typeName) {
       const items = [first]
       while (eat(',')) items.push(expression())

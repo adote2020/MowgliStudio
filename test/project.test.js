@@ -31,6 +31,19 @@ test('La base DNS et les mesures suivent le projet et les imports invalides sont
   assert.throws(() => importProject(JSON.stringify(data)), /DNS/)
 })
 
+test('Les paramètres Cloud et les réputations par URL suivent le projet', () => {
+  const project = workspace()
+  project.ctx.cloud = { serviceId: '0001', appRisk: 'High', appScore: '22', body: 'Bad',
+    overrides: [{ url: 'https://test.example/', label: 'Test', score: '-1', risk: 'Medium' }] }
+  const saved = exportProject(project)
+  const restored = importProject(saved).ctx.cloud
+  for (const [k, v] of Object.entries(project.ctx.cloud)) assert.deepEqual(restored[k], v)
+  const data = JSON.parse(saved)
+  data.simulation.cloud.overrides[0].url = 'invalid'
+  assert.throws(() => importProject(JSON.stringify(data)), /URL/)
+  assert.equal(importProject(exportProject(workspace())).ctx.cloud, undefined)
+})
+
 function workspace() {
   const file = 'Contrôle accès.mwg'
   const files = {

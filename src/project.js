@@ -10,6 +10,7 @@ import { restoreRulesets } from './ruleSettings.js'
 import { indentSizes } from './format.js'
 import { categoryMapping } from './dataSimulation.js'
 import { simulationClock } from './dateSimulation.js'
+import { validateCloud } from './cloudSimulation.js'
 import { validateNetwork } from './networkSimulation.js'
 
 const format = 'mowgli-studio-project'
@@ -110,6 +111,7 @@ function restoreConfig(item) {
 function restoreContext(sim) {
   check(record(sim), tr('Paramètres de simulation manquants.'))
   const ctx = {}
+  if (sim.cloud !== undefined) ctx.cloud = validateCloud(sim.cloud)
   if (sim.network !== undefined) ctx.network = validateNetwork(sim.network)
   if (sim.gtiMapping !== undefined) {
     check(string(sim.gtiMapping), tr('Table GTI invalide.'))

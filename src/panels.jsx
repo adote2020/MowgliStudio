@@ -1,4 +1,7 @@
 import { currentLanguage, tr } from './i18n.js'
+import { CloudFields } from './CloudFields.jsx'
+import { coverageCsv, simulationLabels } from './coverage.js'
+import './simulator.css'
 import { sampleDNS } from './networkSimulation.js'
 import { networkDialog } from './NetworkEditor.jsx'
 import React, { useState } from 'react'
@@ -20,6 +23,8 @@ import {
   ShieldMinus,
   Pause,
   FlaskConical,
+  Maximize2,
+  Cloud,
   ExternalLink,
   Search,
   FilePlus2,
@@ -273,7 +278,10 @@ function HttpResult({ http }) {
     </details>
   )
 }
-export function Simulator({ ctx, setCtx, result, go, close, run, chooseCategories, chooseMedia, chooseNetwork }) {
+const simulatorTabs = {
+  request: 'Requête', client: 'Client', http: 'HTTP', cloud: 'Cloud', risk: 'Réputation',
+}
+export function Simulator({ ctx, setCtx, result, go, close, run, chooseCategories, chooseMedia, chooseNetwork, tab, selectTab, configuredId }) {
   const categories = simulatedCategories(ctx)
   const media = [...(ctx.mediaTypes ?? []), ...(ctx.notEnsuredMediaTypes ?? []).map(type => type + ' (?)')]
   const { error: scpError } = parseClientInfo(ctx.scpClientInfo)
@@ -289,142 +297,158 @@ export function Simulator({ ctx, setCtx, result, go, close, run, chooseCategorie
   const response =
     ctx.trigger === 'Web.Response' || (ctx.trigger === 'EmbeddedObject' && ctx.initial === 'Web.Response')
   return (
-    <aside className="simPanel">
+    <aside className={tab ? 'simPanel simExpanded' : 'simPanel'}>
       <div className="panelTitle">
         <FlaskConical size={17} className="accent" />
         {tr('Simulateur')}
         <div className="spacer" />
+        {!tab && <Icon icon={Maximize2} title={tr('Agrandir le simulateur')} onClick={() => selectTab()} />}
         <Icon icon={RotateCcw} title={tr('Réinitialiser le contexte')} onClick={() => setCtx({ ...defaults })} />
         <Icon icon={X} title={tr('Masquer le simulateur')} onClick={close} />
       </div>
-      <div className="simScroll">
+      {tab && <div className="simTabs">
+        {Object.entries(simulatorTabs).map(([id, title]) =>
+          <button key={id} aria-pressed={tab === id} onClick={() => selectTab(id)}>{tr(title)}</button>)}
+      </div>}
+      <div className="simScroll" key={tab || 'compact'}>
         <div className="fields">
-          <label>{tr('Déclencheur')}{select('trigger', triggers)}</label>
-          {ctx.trigger === 'EmbeddedObject' && (
-            <label>{tr('Déclencheur initial')}{select('initial', triggers.slice(0, 2))}</label>
-          )}
-          <label>{tr('URL cible')}{input('url', Globe)}</label>
-          <details className="simClock">
-            <summary>
-              <ChevronRight />{tr('Horloge de simulation')}
-              {(ctx.simulationTime || ctx.timezoneOffset) && <Clock3 size={14} className="accent" />}
-            </summary>
-            <label>
-              {tr('Date et heure locales')}
-              <input type="datetime-local" step="0.001" min="0001-01-01T00:00" max="9999-12-31T23:59:59.999"
-                value={ctx.simulationTime} onChange={event => set('simulationTime')(event.target.value)} />
-            </label>
-            <label>{tr('Décalage UTC')}
-              <Select value={ctx.timezoneOffset} options={zones} labelFor={zoneLabel} onChange={set('timezoneOffset')} />
-            </label>
-            {ctx.simulationTime
-              ? <button className="secondary" onClick={() => set('simulationTime')('')}>
-                  <RotateCcw size={14} />{tr('Utiliser l’heure actuelle')}
-                </button>
-              : <small>{tr('Sans date fixe, chaque simulation utilise l’heure de son démarrage.')}</small>}
-          </details>
-          <SimulationPickerField title={categoryDialog} icon={Tag} values={categories} open={chooseCategories}
-            empty={ctx.urlCategories ? 'Aucune catégorie' : 'Choisir des catégories…'} />
-          <SimulationPickerField title={mediaDialog} icon={FileType} values={media} open={chooseMedia}
-            empty={ctx.mediaTypes ? 'Aucun type de média sélectionné' : 'Choisir des types de média…'} />
-          <label>
-            {tr('Méthode HTTP')}
-            {select('method', httpMethods)}
-          </label>
-          <label>{tr('Adresse IP client')}{input('ip', Network)}</label>
-          <label title="MWG.HostName() → STRING">Client Hostname{input('clientHostname', Monitor)}</label>
-          <SimulationPickerField title={networkDialog} icon={Network} open={chooseNetwork}
-            values={(ctx.network?.dns ?? sampleDNS).map(row => row.host)} empty="Ajouter un hôte" />
-          <div className="scpField">
-            <div className="row">
-              <label htmlFor="scpClientInfo" title="MWG.ClientSystemInfo → JSON">SCP Client Info</label>
-              <div className="spacer" />
-              {!ctx.scpClientInfo.trim() && (
-                <button
-                  type="button"
-                  className="textBtn"
-                  onClick={() => set('scpClientInfo')(JSON.stringify(clientInfoExample, null, 2))}
-                >
-                  {tr('Insérer un exemple')}
-                </button>
-              )}
-            </div>
-            <textarea
-              id="scpClientInfo"
-              rows={3}
-              spellCheck="false"
-              placeholder={'{\n  "systemname": "desktop-demo"\n}'}
-              aria-invalid={!!scpError}
-              aria-describedby={scpError ? 'scpError' : undefined}
-              value={ctx.scpClientInfo}
-              onChange={(e) => set('scpClientInfo')(e.target.value)}
-            />
-            {scpError && <small id="scpError" className="error" role="status">{scpError}</small>}
-          </div>
-          <label title="MWG.AuthenticationMethod() → STRING">
-            Authentication Method
-            {select('authenticationMethod', authenticationMethods)}
-          </label>
-          <label title="MWG.Username() → STRING">{tr('Nom d’utilisateur')}{input('user', UserRound)}</label>
-          <label>
-            {tr('Groupe Utilisateurs')}
-            <textarea
-              rows={2}
-              spellCheck="false"
-              placeholder={tr('ENTREPRISE\\Support\nAccès Web')}
-              aria-describedby="userGroupsHint"
-              value={ctx.groups ?? ''}
-              onChange={(e) => set('groups')(e.target.value)}
-            />
-          </label>
-          <small id="userGroupsHint">{tr('Groupes AD séparés par des virgules ou des retours à la ligne.')}</small>
-          {response && <label>{tr('Statut HTTP')}{input('status')}</label>}
-          <details>
-            <summary>
-              <ChevronRight />
-              {tr('En-têtes HTTP')} <span className="count">{ctx.headers.split('\n').filter(Boolean).length}</span>
-            </summary>
-            <label>
-              {tr('Requête')}
-              <textarea rows={3} value={ctx.headers} onChange={(e) => set('headers')(e.target.value)} />
-              <small>Cookie: lang=fr; theme=dark</small>
-            </label>
-            {response && (
-              <label>
-                {tr('Réponse')}
-                <textarea
-                  rows={3}
-                  value={ctx.responseHeaders}
-                  onChange={(e) => set('responseHeaders')(e.target.value)}
-                />
-                <small>Set-Cookie: lang=fr; Path=/</small>
-              </label>
+          {(!tab || tab === 'request') && <>
+            <label>{tr('Déclencheur')}{select('trigger', triggers)}</label>
+            {ctx.trigger === 'EmbeddedObject' && (
+              <label>{tr('Déclencheur initial')}{select('initial', triggers.slice(0, 2))}</label>
             )}
-          </details>
-          <details>
-            <summary><ChevronRight />{tr('Corps et version HTTP')}</summary>
-            <label>{tr('Version HTTP')}{select('httpVersion', httpVersions)}</label>
+            <label>{tr('URL cible')}{input('url', Globe)}</label>
+            <details className="simClock">
+              <summary>
+                <ChevronRight />{tr('Horloge de simulation')}
+                {(ctx.simulationTime || ctx.timezoneOffset) && <Clock3 size={14} className="accent" />}
+              </summary>
+              <label>
+                {tr('Date et heure locales')}
+                <input type="datetime-local" step="0.001" min="0001-01-01T00:00" max="9999-12-31T23:59:59.999"
+                  value={ctx.simulationTime} onChange={event => set('simulationTime')(event.target.value)} />
+              </label>
+              <label>{tr('Décalage UTC')}
+                <Select value={ctx.timezoneOffset} options={zones} labelFor={zoneLabel} onChange={set('timezoneOffset')} />
+              </label>
+              {ctx.simulationTime
+                ? <button className="secondary" onClick={() => set('simulationTime')('')}>
+                    <RotateCcw size={14} />{tr('Utiliser l’heure actuelle')}
+                  </button>
+                : <small>{tr('Sans date fixe, chaque simulation utilise l’heure de son démarrage.')}</small>}
+            </details>
+            <SimulationPickerField title={categoryDialog} icon={Tag} values={categories} open={chooseCategories}
+              empty={ctx.urlCategories ? 'Aucune catégorie' : 'Choisir des catégories…'} />
+            <SimulationPickerField title={mediaDialog} icon={FileType} values={media} open={chooseMedia}
+              empty={ctx.mediaTypes ? 'Aucun type de média sélectionné' : 'Choisir des types de média…'} />
             <label>
-              {tr('Corps de la requête')}
-              <textarea rows={4} spellCheck={false} value={ctx.requestBody}
-                onChange={(e) => set('requestBody')(e.target.value)} />
-              {ctx.method === 'POST' && <small>application/x-www-form-urlencoded · lang=fr&amp;id=42</small>}
+              {tr('Méthode HTTP')}
+              {select('method', httpMethods)}
             </label>
-            {response && <label>
-              {tr('Corps de la réponse')}
-              <textarea rows={4} spellCheck={false} value={ctx.responseBody}
-                onChange={(e) => set('responseBody')(e.target.value)} />
-            </label>}
-          </details>
-          <details>
-            <summary><ChevronRight />{tr('Proxy HTTP')}</summary>
-            <label title="MWG.ProxyPort()">{tr('Port du proxy')}{input('proxyPort')}</label>
-            <label>MWG.EndUserURL{input('endUserUrl')}</label>
-            <label>MWG.EndUserURLGlobalResource{input('globalResourceUrl')}</label>
-            <label title="MWG.ProtocolFailureDescription()">{tr('Erreur de protocole')}{input('protocolFailure')}</label>
-          </details>
+            {!tab && <button className="secondary simCloudShortcut" onClick={() => selectTab('cloud')}>
+              <Cloud size={16} />{tr('Cloud, réputation et risques')}<ChevronRight size={14} />
+            </button>}
+          </>}
+          {(!tab || tab === 'client') && <>
+            <label>{tr('Adresse IP client')}{input('ip', Network)}</label>
+            <label title="MWG.HostName() → STRING">Client Hostname{input('clientHostname', Monitor)}</label>
+            <SimulationPickerField title={networkDialog} icon={Network} open={chooseNetwork}
+              values={(ctx.network?.dns ?? sampleDNS).map(row => row.host)} empty="Ajouter un hôte" />
+            <div className="scpField">
+              <div className="row">
+                <label htmlFor="scpClientInfo" title="MWG.ClientSystemInfo → JSON">SCP Client Info</label>
+                <div className="spacer" />
+                {!ctx.scpClientInfo.trim() && (
+                  <button
+                    type="button"
+                    className="textBtn"
+                    onClick={() => set('scpClientInfo')(JSON.stringify(clientInfoExample, null, 2))}
+                  >
+                    {tr('Insérer un exemple')}
+                  </button>
+                )}
+              </div>
+              <textarea
+                id="scpClientInfo"
+                rows={3}
+                spellCheck="false"
+                placeholder={'{\n  "systemname": "desktop-demo"\n}'}
+                aria-invalid={!!scpError}
+                aria-describedby={scpError ? 'scpError' : undefined}
+                value={ctx.scpClientInfo}
+                onChange={(e) => set('scpClientInfo')(e.target.value)}
+              />
+              {scpError && <small id="scpError" className="error" role="status">{scpError}</small>}
+            </div>
+            <label title="MWG.AuthenticationMethod() → STRING">
+              Authentication Method
+              {select('authenticationMethod', authenticationMethods)}
+            </label>
+            <label title="MWG.Username() → STRING">{tr('Nom d’utilisateur')}{input('user', UserRound)}</label>
+            <label>
+              {tr('Groupe Utilisateurs')}
+              <textarea
+                rows={2}
+                spellCheck="false"
+                placeholder={tr('ENTREPRISE\\Support\nAccès Web')}
+                aria-describedby="userGroupsHint"
+                value={ctx.groups ?? ''}
+                onChange={(e) => set('groups')(e.target.value)}
+              />
+            </label>
+            <small id="userGroupsHint">{tr('Groupes AD séparés par des virgules ou des retours à la ligne.')}</small>
+          </>}
+          {(!tab || tab === 'http') && <>
+            {response && <label>{tr('Statut HTTP')}{input('status')}</label>}
+            <details open={!!tab}>
+              <summary>
+                <ChevronRight />
+                {tr('En-têtes HTTP')} <span className="count">{ctx.headers.split('\n').filter(Boolean).length}</span>
+              </summary>
+              <label>
+                {tr('Requête')}
+                <textarea rows={3} value={ctx.headers} onChange={(e) => set('headers')(e.target.value)} />
+                <small>Cookie: lang=fr; theme=dark</small>
+              </label>
+              {response && (
+                <label>
+                  {tr('Réponse')}
+                  <textarea
+                    rows={3}
+                    value={ctx.responseHeaders}
+                    onChange={(e) => set('responseHeaders')(e.target.value)}
+                  />
+                  <small>Set-Cookie: lang=fr; Path=/</small>
+                </label>
+              )}
+            </details>
+            <details open={!!tab}>
+              <summary><ChevronRight />{tr('Corps et version HTTP')}</summary>
+              <label>{tr('Version HTTP')}{select('httpVersion', httpVersions)}</label>
+              <label>
+                {tr('Corps de la requête')}
+                <textarea rows={4} spellCheck={false} value={ctx.requestBody}
+                  onChange={(e) => set('requestBody')(e.target.value)} />
+                {ctx.method === 'POST' && <small>application/x-www-form-urlencoded · lang=fr&amp;id=42</small>}
+              </label>
+              {response && <label>
+                {tr('Corps de la réponse')}
+                <textarea rows={4} spellCheck={false} value={ctx.responseBody}
+                  onChange={(e) => set('responseBody')(e.target.value)} />
+              </label>}
+            </details>
+            <details>
+              <summary><ChevronRight />{tr('Proxy HTTP')}</summary>
+              <label title="MWG.ProxyPort()">{tr('Port du proxy')}{input('proxyPort')}</label>
+              <label>MWG.EndUserURL{input('endUserUrl')}</label>
+              <label>MWG.EndUserURLGlobalResource{input('globalResourceUrl')}</label>
+              <label title="MWG.ProtocolFailureDescription()">{tr('Erreur de protocole')}{input('protocolFailure')}</label>
+            </details>
+          </>}
+          {(tab === 'cloud' || tab === 'risk') && <CloudFields
+            value={ctx.cloud} configuredId={configuredId} change={set('cloud')} reputation={tab === 'risk'} />}
         </div>
-        <div className="resultSection">
+        {(!tab || result) && <div className="resultSection">
           <div className="sectionTitle">
             {tr('Résultat')}{' '}
             {result && (
@@ -455,8 +479,18 @@ export function Simulator({ ctx, setCtx, result, go, close, run, chooseCategorie
             </button>
           )}
           {result?.http && <HttpResult http={result.http} />}
-        </div>
+        </div>}
       </div>
+      {tab && <div className="simRun">
+        {result && <button className={'simStatus ' + result.decision}
+          onClick={e => e.currentTarget.closest('.simExpanded').querySelector('.resultSection').scrollIntoView({ block: 'nearest' })}>
+          <Mark size={16} />{tr(label)}
+        </button>}
+        <div className="spacer" />
+        <button className="primary" onClick={run}><Play size={15} />
+          {tr(result?.decision === 'paused' ? 'Continuer' : 'Lancer la simulation')}
+        </button>
+      </div>}
     </aside>
   )
 }
@@ -590,12 +624,13 @@ export function Generator({ insert, create }) {
     </div>
   )
 }
-const simulationLabels = {
-  all: 'Toutes les simulations',
-  available: 'Disponible',
-  partial: 'Partielle',
-  configurable: 'Configurable',
-  unavailable: 'Indisponible',
+function exportCoverage(matches) {
+  const link = document.createElement('a')
+  const url = URL.createObjectURL(new Blob([coverageCsv(matches)], { type: 'text/csv;charset=utf-8' }))
+  link.href = url
+  link.download = 'MowgliStudio-coverage.csv'
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 const simulationHints = {
   available: 'Cette signature est simulée localement.',
@@ -651,7 +686,13 @@ export function Library({ insert, initial = '' }) {
           onChange={setStatus}
         />
       </div>
-      <small aria-live="polite">{matches.length} {tr('signatures · Cliquez pour insérer au curseur')}</small>
+      <div className="row" style={{ flexWrap: 'wrap' }}>
+        <small aria-live="polite">{matches.length} {tr('signatures · Cliquez pour insérer au curseur')}</small>
+        <div className="spacer" />
+        <button className="textBtn" disabled={!matches.length} onClick={() => exportCoverage(matches)}>
+          {tr('Exporter la couverture (CSV)')}
+        </button>
+      </div>
       <div className="matches" key={JSON.stringify([q, mode, status])}>
         {!matches.length && <p>{tr('Aucune signature ne correspond à ces filtres.')}</p>}
         {matches.map((s) => (
