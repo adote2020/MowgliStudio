@@ -426,7 +426,7 @@ function Workspace({ existing, importedName, replace }) {
       {
         ...log(
           () => tr(decisions[r.decision][0]) + ' · ' + r.reason,
-          r.decision === 'allowed' ? 'good' : r.decision === 'blocked' ? 'error' : 'warn',
+          r.decision === 'allowed' ? 'good' : r.decision === 'blocked' ? 'error' : ['redirected', 'responded'].includes(r.decision) ? 'info' : 'warn',
           r.line,
         ),
         step: r.history.length - 1,
@@ -1879,7 +1879,7 @@ function Workspace({ existing, importedName, replace }) {
                   ))}
               {dialog === 'À propos' && (
                 <>
-                  <b>Mowgli Studio · 0.23.7</b>
+                  <b>Mowgli Studio · 0.25.0</b>
                   <p>
                     {tr('IDE indépendant pour le langage de politique Skyhigh SSE. Les fichiers et les paramètres sont enregistrés dans ce navigateur. Utilisez Fichier → Exporter le projet pour les partager ou les sauvegarder.')}
                   </p>

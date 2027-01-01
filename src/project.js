@@ -1,7 +1,7 @@
 import { tr } from './i18n.js'
 import { ROOT_POLICY, analyzeProject } from './language.js'
 import { triggers } from './catalog.js'
-import { defaults, httpMethods, authenticationMethods } from './samples.js'
+import { defaults, httpMethods, httpVersions, authenticationMethods } from './samples.js'
 import { makeList, legacyListID, listIDs, upgradeLists } from './lists.js'
 import { makeConfig } from './configuration.js'
 import { simulatedCategories, withCategories } from './urlCategories.js'
@@ -109,7 +109,8 @@ function restoreContext(sim) {
   const ctx = {}
   for (const k of Object.keys(defaults)) {
     if (k === 'urlCategory' && sim.urlCategories !== undefined) continue
-    if (['clientHostname', 'scpClientInfo', 'authenticationMethod'].includes(k) && !Object.hasOwn(sim, k)) {
+    if (['clientHostname', 'scpClientInfo', 'authenticationMethod', 'httpVersion', 'requestBody', 'responseBody',
+      'proxyPort', 'endUserUrl', 'globalResourceUrl', 'protocolFailure'].includes(k) && !Object.hasOwn(sim, k)) {
       ctx[k] = defaults[k]
       continue
     }
@@ -122,6 +123,7 @@ function restoreContext(sim) {
     ctx.fixtures = sim.fixtures
   }
   check(triggers.includes(ctx.trigger) && triggers.slice(0, 2).includes(ctx.initial), tr('Déclencheur inconnu.'))
+  check(httpVersions.includes(ctx.httpVersion), tr('Version HTTP inconnue.'))
   check(httpMethods.includes(ctx.method), tr('Méthode HTTP inconnue.'))
   check(authenticationMethods.includes(ctx.authenticationMethod), tr('Méthode d’authentification inconnue.'))
   for (const [field, ids] of [['mediaTypes', 'mediaKeys'], ['notEnsuredMediaTypes', 'notEnsuredMediaKeys']]) {

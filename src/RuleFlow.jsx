@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
-  Bug, CheckCircle2, ChevronLeft, ChevronRight, CircleDashed, CirclePause,
+  ArrowUpRight, FileType, Bug, CheckCircle2, ChevronLeft, ChevronRight, CircleDashed, CirclePause,
   CircleStop, CornerDownLeft, Minus, Pause, Play, Plus, Scan, ShieldCheck,
   ShieldX, SkipForward, Square, StepForward, TriangleAlert, Workflow,
 } from 'lucide-react'
@@ -18,6 +18,8 @@ const states = {
   paused: ['En pause', CirclePause, 'var(--gold)'],
   trigger: ['Déclencheur ignoré', SkipForward, 'var(--muted)'],
   disabled: ['Désactivée', SkipForward, 'var(--muted)'],
+  redirected: ['Redirection', ArrowUpRight, 'var(--call)'],
+  responded: ['Réponse générée', FileType, 'var(--call)'],
   blocked: ['Bloqué', ShieldX, 'var(--red)'],
   allowed: ['Autorisé', ShieldCheck, 'var(--green)'],
   unknown: ['Erreur', TriangleAlert, 'var(--red)'],

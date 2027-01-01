@@ -110,9 +110,6 @@ function range(text) {
 export function inRange(value, text) {
   return range(text)(address(value))
 }
-export function regexMatches(patterns, text) {
-  return [patterns].flat().some((p) => RE2JS.compile(p).matches(text))
-}
 export function smartMatch(url, patterns) {
   return [patterns].flat().some((p) => {
     const target = p.includes('://')

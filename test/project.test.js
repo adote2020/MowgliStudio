@@ -68,6 +68,20 @@ function workspace() {
   }
 }
 
+test('Les corps et la version HTTP sont conservés sans invalider les anciens projets', () => {
+  const project = workspace()
+  Object.assign(project.ctx, { requestBody: 'lang=fr', responseBody: 'été', httpVersion: 'HTTP/2' })
+  const saved = exportProject(project)
+  assert.deepEqual(importProject(saved).ctx, project.ctx)
+  const data = JSON.parse(saved)
+  data.simulation.httpVersion = 'incorrect'
+  assert.throws(() => importProject(JSON.stringify(data)), /HTTP/)
+  const keys = ['httpVersion', 'requestBody', 'responseBody', 'proxyPort', 'endUserUrl', 'globalResourceUrl', 'protocolFailure']
+  for (const key of keys) delete data.simulation[key]
+  const { ctx } = importProject(JSON.stringify(data))
+  for (const key of keys) assert.equal(ctx[key], defaults[key])
+})
+
 test('Authentication Method est conservée et les anciens projets utilisent SWPS', () => {
   const project = workspace()
   project.ctx.authenticationMethod = 'SAML'

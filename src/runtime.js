@@ -1,12 +1,15 @@
+import { httpTransaction } from './httpSimulation.js'
 import { tr } from './i18n.js'
 import { defaults } from './samples.js'
-import { applicationType } from './configuration.js'
+import { applicationType, cloudServiceId, settingTypes } from './configuration.js'
+import { textAPI, textVectors, checkLength } from './textSimulation.js'
+import { regexAPI } from './regexSimulation.js'
 import { RE2JS } from 're2js'
 import { createRuleFlow } from './ruleFlow.js'
 import { indexDirectory, userKey, withDirectory } from './azureDirectory.js'
 import { ROOT_POLICY, breakpointExpression } from './language.js'
 import { writeLocations } from './watch.js'
-import { address, inRange, regexMatches, smartMatch, lookups, resolveList, listValue } from './lists.js'
+import { address, inRange, smartMatch, lookups, resolveList, listValue } from './lists.js'
 import { simulatedCategories } from './urlCategories.js'
 import { mediaAPI, mediaVector } from './mediaSimulation.js'
 import { isEnabled, skippedRuleset } from './ruleSettings.js'
@@ -121,17 +124,6 @@ function sortVector(a, sort) {
   }
   return a
 }
-function headers(input) {
-  const values = new Map()
-  for (const s of input.split('\n')) {
-    if (!s.trim()) continue
-    const i = s.indexOf(':')
-    if (i <= 0) throw Error(tr('En-tête incorrect. Format attendu : Nom: valeur'))
-    const key = lower(s.slice(0, i).trim())
-    values.set(key, [...(values.get(key) || []), s.slice(i + 1).trim()])
-  }
-  return values
-}
 function readFixtures(text, trace) {
   let fixtures
   try {
@@ -196,15 +188,9 @@ export function parseClientInfo(text) {
   return { value }
 }
 
-function localAPI(c, stop, trace) {
-  let url
-  try {
-    url = new URL(c.url)
-  } catch {
-    throw Error(tr('URL invalide. Indiquez une URL complète.'))
-  }
-  if (!['http:', 'https:'].includes(url.protocol)) throw Error(tr('Protocole HTTP ou HTTPS attendu.'))
-  const basic = ['CONNECT', 'CERTVERIFY'].includes(c.method)
+function localAPI(c, stop, trace, compileRegex) {
+  const http = httpTransaction(c, stop, trace)
+  const { url, current, isResponse, full } = http
   const categories = simulatedCategories(c)
   const clientInfo = parseClientInfo(c.scpClientInfo)
   if (clientInfo.error) throw Error(clientInfo.error)
@@ -215,18 +201,7 @@ function localAPI(c, stop, trace) {
     .flatMap((line) => (/^\s*CN\s*=/i.test(line) ? [line] : line.split(',')))
     .map((group) => group.trim())
     .filter(Boolean)
-  const request = { headers: headers(c.headers), status: 0 }
-  const response = { headers: headers(c.responseHeaders), status: Number(c.status) }
-  if (!request.headers.has('host')) request.headers.set('host', [url.host])
   const initial = c.trigger === 'EmbeddedObject' ? c.initial : c.trigger
-  const full = (x) => {
-    if (basic) throw Error(tr('Contexte HTTP incomplet pour ') + c.method + '.')
-    return x
-  }
-  const getResponse = () => {
-    if (initial !== 'Web.Response') throw Error(tr('Réponse indisponible pour ce déclencheur.'))
-    return response
-  }
   const vec = (a, v) => sortVector(v, sorted.has(a))
   const json = (s) => {
     try {
@@ -238,10 +213,8 @@ function localAPI(c, stop, trace) {
   return {
     Trigger: () => c.trigger,
     InitialTrigger: () => initial,
-    'MWG.Request': () => request,
-    'MWG.Response': getResponse,
-    'MWG.CommandName': () => c.method,
-    'MWG.Url': () => url,
+    ...http.api,
+    httpSnapshot: http.snapshot,
     'MWG.UrlCategories': (_, target) => {
       if (target !== undefined && new URL(target).href !== url.href)
         throw Error(tr('Catégories indisponibles pour une autre URL que l’URL cible.'))
@@ -255,18 +228,6 @@ function localAPI(c, stop, trace) {
         throw Error(tr('Catégorie URL simulée absente. Sélectionnez au moins une catégorie dans le simulateur.'))
       return categories[0]
     },
-    'MWG.Host': (u) => u.hostname,
-    'MWG.Protocol': (u) => u.protocol.slice(0, -1),
-    'MWG.Port': (u) => Number(u.port || (u.protocol === 'https:' ? 443 : 80)),
-    'MWG.Path': (u) => full(u.pathname),
-    'MWG.Raw': (u) => full(u.href),
-    'MWG.ToString': (u) => full(u.href),
-    'MWG.FileName': (u) => full(u.pathname.split('/').pop()),
-    'MWG.FileExtension': (u) => full(u.pathname.match(/\.([^./]+)$/)?.[1] || ''),
-    'MWG.Parameter': (u, k) => full(u.searchParams.get(k) || ''),
-    'MWG.HasParameter': (u, k) => full(u.searchParams.has(k)),
-    'MWG.ParameterString': (u) => full(u.search.slice(1)),
-    'MWG.HostIsSubdomainOfAny': (u, v) => v.some((d) => u.hostname.endsWith('.' + lower(d))),
     'MWG.AuthenticationMethod': () => c.authenticationMethod ?? defaults.authenticationMethod,
     'MWG.Username': () => username,
     'MWG.SetUserName': (value) => {
@@ -281,7 +242,6 @@ function localAPI(c, stop, trace) {
       userGroups = [...groups]
       trace(tr('Groupes utilisateurs → ') + quoted(userGroups))
     },
-    'MWG.ClientIP': () => address(c.ip).toString(),
     'MWG.HostName': () => c.clientHostname ?? '',
     'MWG.ClientSystemInfo': () => clientInfo.value,
     'Net.ToIP': (a) => address(a).toString(),
@@ -290,29 +250,12 @@ function localAPI(c, stop, trace) {
     'Net.ToIPAddressRange': (a) => a,
     'Net.IsInRange': inRange,
     'Net.IsInRangeList': (a, v) => v.some((r) => inRange(a, r)),
-    'RegExJSi.Matches': regexMatches,
+    ...regexAPI(compileRegex),
+    ...textAPI,
     'MWG.SmartMatch': smartMatch,
     'Net.ToString': String,
     'Net.IsEqual': (a, b) => a === b,
-    'MWG.Headers': (r) => full(r.headers),
-    'MWG.Get': (h, k) => h.get(lower(k))?.[0] ?? '',
-    'MWG.GetAll': (h, k) => h.get(lower(k)) || [],
-    'MWG.HasHeader': (h, k) => h.has(lower(k)),
-    'MWG.StatusCode': (r) => r.status,
-    'MWG.SetHTTPStatusCode': (n) => {
-      getResponse().status = n
-      trace(tr('Statut HTTP → ') + n)
-    },
-    ...mediaAPI(c, url, initial === 'Web.Response' ? response : request, initial === 'Web.Response', trace, full),
-    'MWG.Add': (h, k, v) => {
-      if (!(h instanceof Map)) throw Error(tr('Surcharge MWG.Add non simulée.'))
-      h.set(lower(k), [...(h.get(lower(k)) || [])].concat(v))
-      trace(tr('En-tête ajouté · ') + k)
-    },
-    'MWG.Remove': (h, k) => {
-      h.delete(lower(k))
-      trace(tr('En-tête retiré · ') + k)
-    },
+    ...mediaAPI(c, url, current, isResponse, trace, full),
     'MWG.Block': (reason, rule) => stop('blocked', rule ?? reason),
     'MWG.Exit': (reason) => stop('neutral', reason || tr('Déclencheur interrompu par MWG.Exit')),
     'MWG.Allow': (reason) => stop('allowed', reason),
@@ -328,11 +271,23 @@ function localAPI(c, stop, trace) {
     'Math.Ceil': Math.ceil,
     'Math.Floor': Math.floor,
     'Math.Modulus': (a, b) => a % b,
-    ToString: (a, sep) => (Array.isArray(a) && sep !== undefined ? a.join(sep) : display(a)),
+    ToString: (a, option) => {
+      if (typeof a === 'number' && option !== undefined) {
+        if (!Number.isInteger(option) || option < 0 || option > 100)
+          throw Error(tr('Le nombre de décimales doit être un entier entre 0 et 100.'))
+        return a.toFixed(option)
+      }
+      if (Array.isArray(a) && option !== undefined) return joinValues('STRING', a.map(String), option)
+      return display(a)
+    },
+    ReplaceIfEmpty: (a, fallback) => a === undefined ? fallback : display(a) || fallback,
+    ReplaceIfEquals: (a, match, replacement) => {
+      const value = a === undefined ? '' : display(a)
+      return value === match ? replacement : value
+    },
     ToNumber: Number,
     ToLower: lower,
     ToUpper: (a) => a.toUpperCase(),
-    Trim: (a) => a.trim(),
     Length: (a) => a.length,
     StartsWith: (a, b) => a.startsWith(b),
     EndsWith: (a, b) => a.endsWith(b),
@@ -342,7 +297,6 @@ function localAPI(c, stop, trace) {
     Append: (a, b) => a + b,
     At: (a, n) => a[n] ?? '',
     Split: splitString,
-    Erase: (a, i, n) => a.slice(0, i) + (n === undefined ? '' : a.slice(i + n)),
     Contains: (a, b) => a.includes(b),
     Overlaps: (a, b) => {
       const values = new Set(a)
@@ -400,6 +354,65 @@ function localAPI(c, stop, trace) {
     'JSON.HasMember': (a, k) => Object.hasOwn(a, k),
     'JSON.IsArray': Array.isArray,
   }
+}
+
+// La référence et l'interpréteur consultent les mêmes règles de résolution des surcharges.
+function vectorOperation(name, args) {
+  const [first, second] = args
+  if (first === 'VECTOR<MediaType>' && Object.hasOwn(mediaVector, name)) return mediaVector[name]
+  if (name === 'Remove' && second === 'NUMBER' && args.length === 2) return
+  if (['VECTOR<STRING>', 'RegExJSi.List', 'VECTOR<MediaType>'].includes(first) &&
+      Object.hasOwn(textVectors, name)) return textVectors[name]
+}
+
+function unsupportedOverload(name, args) {
+  const [first, second] = args
+  if (name === 'Overlaps')
+    return first !== 'RegExJSi.List' && !/^VECTOR<(MWG\.UrlCategory|STRING|NUMBER|Net\.IP|MediaType)>$/.test(first)
+  if (name === 'Insert') return first !== 'STRING'
+  if (name === 'MWG.Add') return first !== 'MWG.HeaderMap'
+  if (name === 'Contains') return first === 'UCE.FileTransferControlList' || second.startsWith('VECTOR<')
+  if (name === 'Remove') return args.length > 2 || second.startsWith('VECTOR<') || second === 'RegExJSi.List'
+  if (name === 'JSON.Set') return args.length > 3
+  if (name === 'MWG.GetPropertyValue') return args.length !== 1
+  return false
+}
+
+const interpreterCalls = new Set([
+  'Get', 'Join', 'ToRegExJSi', 'RegExJSi.ToString', 'ContainsMatch', 'RoutineName', 'DEBUG',
+  'MWG.SetUserDefinedVar', 'MWG.UserDefinedVar', 'MWG.SetPropertyValue', 'MWG.GetPropertyValue',
+  'MWG.GetStringProperty', 'MWG.GetBooleanProperty', 'MWG.GetNumberProperty',
+  'MWG.ConnectionVariablesAdd', 'MWG.ConnectionVariablesGet', 'MWG.ConnectionVariablesHave',
+  'MWG.ConnectionVariablesRemove', 'MWG.LAST_USED_config', 'MWG.ToMWGSetting',
+])
+const configurable = new Set([
+  'MWG.EndUserURL', 'MWG.EndUserURLGlobalResource', 'MWG.ProtocolFailureDescription', 'MWG.ProxyPort',
+  'MWG.Request', 'MWG.Response', 'MWG.CurrentRequestOrResponse', 'MWG.ProtocolAndVersion',
+  'MWG.GetHTTPOriginalHeaders', 'MWG.StatusCode', 'MWG.BodyData', 'MWG.RequestFirstLine',
+  'MWG.BodySize', 'MWG.InternalOriginalURL', 'MWG.Headers', 'MWG.GetCookie', 'MWG.GetAllCookies',
+  cloudServiceId, 'MWG.GetUserAzureGroups', 'MWG.UrlCategories', 'MWG.Category', 'MWG.Username',
+  'MWG.AuthenticationMethod', 'MWG.ClientIP', 'MWG.HostName', 'MWG.ClientSystemInfo', 'MWG.UserGroups',
+  'MWG.Url', 'MWG.CommandName', 'MediaType.Ensured', 'MediaType.NotEnsured', 'Trigger', 'InitialTrigger',
+])
+const approximations = new Set([
+  'MWG.SetRaw', 'MWG.GetHTTPHeader', 'MWG.Body', 'MWG.GetPOSTFormElement', 'MWG.ProtocolIsWebSocket',
+  'MWG.EnableWebSocketSupport', 'MWG.EnableHTTPTunnel', 'MWG.BodyIsMultipartObject',
+  'MWG.BodyHasMimeHeader', 'MWG.BodyHasMimeHeaderParameter', 'MWG.BodyMimeHeaderValue',
+  'MWG.BodyMimeHeaderParameterValue', 'MWG.BodyFileName',
+  'MediaType.IsMagicBytesMismatch', 'MediaType.IsCompositeobject', 'MediaType.FromExtension',
+  'MWG.GlobOrRegExToRegEx', 'MWG.X509CommonNameToRegEx', 'MWG.X509CommonNamesToRegExList',
+  'TextLanguage', 'ToVolumeString', 'ToBoolVector', 'ToHostAndCertificate',
+])
+let apiNames
+export function simulationStatus({ name, args }) {
+  if (vectorOperation(name, args)) return 'available'
+  if (unsupportedOverload(name, args)) return 'unavailable'
+  if (activations.has(name)) return settingTypes.includes(args[0]) ? 'partial' : 'unavailable'
+  if (approximations.has(name) || (name === 'MWG.Block' && args.length === 3)) return 'partial'
+  if (configurable.has(name) || lookups.has(name)) return 'configurable'
+  if (interpreterCalls.has(name) || (args[0] === 'MWG.InternalVariant' && name.startsWith('To'))) return 'available'
+  apiNames ??= new Set(Object.keys(localAPI(defaults)))
+  return apiNames.has(name) ? 'available' : 'unavailable'
 }
 
 function shorten(text, max = 2000) {
@@ -591,12 +604,11 @@ function* interpret(program, ctx, control) {
     // Afficher la pause même si la trace est pleine, sans décaler les indices des journaux.
     yield {
       decision: 'paused', reason, file: program.file, line: current, steps,
+      http: api?.httpSnapshot(),
       flow: flow.read('paused', current),
       logs: [...logs], vars: live.vars, history: [...history, live], omitted,
     }
   }
-  const limits = { Trim: 1, Remove: 2, 'JSON.Set': 3 }
-  const restricted = new Set(['Contains', 'Find', 'Remove', 'Get', 'Size', 'Add', 'Set', 'IsEmpty'])
   function trace(message, step, type = 'step') {
     if (probing) return
     if (logs.length < 500) logs.push({ file: program.file, line: current, message, step, type })
@@ -682,6 +694,12 @@ function* interpret(program, ctx, control) {
       return compileRegex(input instanceof InternalVariant ? input.value : input, name).pattern()
     }
     if (name === 'RegExJSi.ToString') return params[0]
+    if (name === cloudServiceId)
+      throw Error(tr('Dans Configuration, créez un objet MWG.CloudServiceID de type MWG.ApplicationType avec une valeur STRING.'))
+    if (name === 'Find' && args[0].type === 'VECTOR<STRING>' && args[1].type === 'RegExJSi') {
+      const regex = compileRegex(params[1], name)
+      return params[0].findIndex(value => regex.matcher(value).find())
+    }
     if (name === 'ContainsMatch') {
       const regex = compileRegex(params[1], name)
       const media = args[0].type === 'VECTOR<MediaType>'
@@ -719,6 +737,8 @@ function* interpret(program, ctx, control) {
       trace(title, snapshot(title))
       return
     }
+    if (name === 'ToRegExJSiList' && params[0] instanceof InternalVariant && params[0].type === 'VECTOR<STRING>')
+      return api.ToRegExJSiList(params[0].value)
     if (args[0]?.type === 'MWG.InternalVariant' && name.startsWith('To'))
       return convertVariant(node.type, params[0])
     if (name === 'DEBUG') {
@@ -771,31 +791,25 @@ function* interpret(program, ctx, control) {
           ' ».',
       )
     }
-    if (
-      name === 'Overlaps' &&
-      !/^VECTOR<(MWG\.UrlCategory|STRING|NUMBER|Net\.IP|MediaType)>$/.test(args[0].type)
-    )
-      return fixture(node, params)
-    if (args[0]?.type === 'VECTOR<MediaType>' && Object.hasOwn(mediaVector, name)) {
-      const result = mediaVector[name](...params)
-      if (result?.length > 100000) throw Error(tr('Valeur trop volumineuse.'))
-      return result
+    const types = args.map(a => a.type)
+    const operation = vectorOperation(name, types)
+    if (operation) {
+      const value = operation(...params)
+      if (value?.length) checkLength(value.length)
+      return value
     }
-    if (!Object.hasOwn(api, name) && name !== 'Get') return fixture(node, params)
-    if (
-      (restricted.has(name) &&
-        !/^(VECTOR<|MAP<|STRING$|RegExJSi\.List$|MWG\.CertificateAuthorityList$)/.test(args[0].type)) ||
-      limits[name] < params.length ||
-      (name === 'ToString' && params.length === 2 && !Array.isArray(params[0])) ||
-      (name === 'Remove' && Array.isArray(params[1])) ||
-      (name === 'Contains' && Array.isArray(params[1]))
-    )
+    if (unsupportedOverload(name, types))
       throw Error(name + tr(' · surcharge non simulée localement.'))
+    if (!Object.hasOwn(api, name) && name !== 'Get') return fixture(node, params)
     if (name === 'Get') {
       const [a, k] = params
       return (a instanceof Map ? a.get(k) : a[k]) ?? blank(node.type)
     }
     const v = api[name](...params)
+    if (name === 'MWG.Set' || name === 'MWG.SetRaw') {
+      if (!params[0] && args[0].kind === 'var') save({ ...args[0], kind: 'assign' }, v)
+      return
+    }
     if (
       ((typeof v === 'string' || Array.isArray(v)) && v.length > 100000) ||
       (node.type === 'JSON' && display(v)?.length > 100000)
@@ -1032,7 +1046,7 @@ function* interpret(program, ctx, control) {
       trace(title, snapshot(title))
     }
     if (!program.valid) throw Error(tr('Corrigez les erreurs avant la simulation.'))
-    api = localAPI(ctx, stop, trace)
+    api = localAPI(ctx, stop, trace, compileRegex)
     fixture = readFixtures(ctx.fixtures, trace)
     if (program.policy?.roots.length) {
       const entry = program
@@ -1101,6 +1115,7 @@ function* interpret(program, ctx, control) {
   return {
     decision,
     reason,
+    http: api?.httpSnapshot(),
     flow: flow.read(decision, current),
     logs,
     vars: withTemporaryVariables([...vars.values()]),

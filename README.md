@@ -596,6 +596,64 @@ DEBUG(MWG.UserGroups())
 
 La console affiche d’abord `["Employés","IT"]`, puis `["Employés","IT","Accès Web"]`. `MWG.SetUserGroups` **remplace** le vecteur complet. Ici, `Add` conserve les groupes existants. Les routines appelées par `CALL`, les enfants `INCLUDE` et les règles suivantes du Ruleset partagent la nouvelle valeur. Chaque simulation repart des groupes saisis dans le panneau.
 
+### Tester les URL, les cookies et les redirections
+
+Dans **Simulateur**, choisir `Web.Request`, saisir `https://example.org/docs` puis ajouter une ligne `Cookie: lang=fr` dans **En-têtes HTTP → Requête**. Exécuter cette règle.
+
+```mowgli
+ROUTINE Demo ON (Web.Request) {
+    MWG.HeaderMap h = MWG.Headers(MWG.Request())
+    STRING lang = MWG.GetCookie(h, "lang")
+    IF lang == "fr" AND NOT MWG.HasParameter(MWG.Url(), "lang") THEN {
+        MWG.URL u = MWG.Url()
+        MWG.SetParameter(u, "lang", lang)
+        MWG.Redirect(MWG.Raw(u), "FR", "Demo", "Web")
+    }
+}
+```
+
+Ouvrir **Résultat → Transaction HTTP**. La destination est `https://example.org/docs?lang=fr`. Le simulateur représente la redirection par une réponse **302** avec un en-tête `Location`. Il arrête la simulation sans contacter le site. Relancer avec `Cookie: lang=en` pour voir la requête sans modification.
+
+- Les routines, les enfants et les règles du Ruleset partagent la transaction. Un point d’arrêt permet d’inspecter son état. Chaque nouvelle simulation repart des données du formulaire.
+- `MWG.Set`, `MWG.SetRaw` et `MWG.SetHost` modifient l’objet URL fourni. Le simulateur attend une URL HTTP ou HTTPS complète pour les deux premières procédures. `MWG.SetRaw` conserve le texte pour `MWG.Raw`. `MWG.SetParameter` cible toujours la transaction active. `MWG.ParameterString` inclut le `?` initial.
+- Avec quatre ou six arguments, `MWG.Redirect` utilise le premier comme destination. Avec cinq, il lit `MWG.InternalOriginalURL()`. Les deux signatures de `MWG.GenerateResponse` terminent la simulation avec un statut **200**, même en présence du paramètre numérique historique.
+- Pour tester `MWG.GetPOSTFormElement("lang")`, choisir `POST`, ajouter `Content-Type: application/x-www-form-urlencoded` et saisir `lang=fr` dans **Corps et version HTTP → Corps de la requête**. Les champs texte multipart simples sont aussi reconnus.
+- Dans **Proxy HTTP**, le port et les deux URL internes sont fictifs et modifiables. Le champ d’erreur alimente `MWG.ProtocolFailureDescription()`. `MWG.RequestID()` reste stable pendant une exécution et `MWG.SetClientIP` met à jour l’adresse pour les règles suivantes.
+- Pour tester une réponse, choisir `Web.Response`. Ajouter une ligne `Set-Cookie` par cookie. Les corps sont du texte UTF-8 limité à 100 000 octets. Les positions et longueurs sont en octets. Les opérations `MWG.BodyInsert`, `MWG.BodyRemove` et `MWG.BodyReplace` agissent sur la réponse.
+
+Les projets exportés incluent les en-têtes et les corps HTTP. Utiliser des cookies et des données fictifs.
+
+### Vérifier la simulation dans la référence
+
+Ouvrir **Aide → Référence MOWGLI**. Le filtre de simulation se combine avec le texte recherché et le choix **Fonctions** ou **Procédures**. Le badge correspond à la signature exacte. Par exemple, `MWG.Add` est disponible pour les en-têtes HTTP et indisponible pour les listes de paramètres internes.
+
+| Badge | Signification |
+|---|---|
+| 🟢 Disponible | Le simulateur exécute localement cette signature. |
+| 🟠 Partielle | Le résultat est approximatif, limité à certains cas ou à la trace d’une activation. |
+| 🔵 Configurable | L’appel utilise les données du simulateur, les listes ou les objets de configuration du projet. |
+| 🔴 Indisponible | La validation reconnaît la signature, mais le simulateur ne calcule pas le résultat. |
+
+### Manipuler des chaînes et extraire des captures
+
+```mowgli
+STRING text = "  eu-12 / us-23  ".Trim()
+RegExJSi pattern = ToRegExJSi("([a-z]+)-([0-9]+)")
+DEBUG(text.Slice(3, 2))                         // 12
+DEBUG(pattern.Search(text))                     // TRUE
+DEBUG(pattern.Matches(text))                    // FALSE
+DEBUG(pattern.SearchAllMatches(text))           // ["eu-12","us-23"]
+DEBUG(pattern.FindAll(text))                    // ["eu","12","us","23"]
+DEBUG(pattern.WildcardMatch(text))              // ["eu","12"]
+DEBUG(pattern.ReplaceAllMatches(text, "$2:$1")) // 12:eu / 23:us
+```
+
+Les indices commencent à zéro. `Slice`, `Erase` et `Replace` prennent une position puis une longueur facultative. `ReplaceFirst`, `ReplaceAll` et `EraseAll` recherchent du texte littéral. Pour réutiliser les captures dans un remplacement par expression régulière, écrire `"$1"` ou `"\\1"`. Les motifs suivent la syntaxe RE2. Les assertions avant et arrière et les références à des groupes dans le motif ne sont pas prises en charge.
+
+`ToRegExJSiList` transforme les chaînes d’un vecteur en motifs exacts. Pour ajouter un motif libre, utiliser `RegExJSi.Add` sur une variable de liste en mémoire. `RegExJSi.Append` renvoie une copie. Les listes SSE enregistrées restent inchangées. `RegExJSi.GlobToRegExJSi("*.pdf", TRUE)` convertit les jokers en un motif ancré. Les appels `MWG.GetAllMatching`, `MWG.GetAnyMatching`, `MWG.HasMatchingHeader` et `MWG.RemoveAllMatching` s’appliquent aux valeurs des en-têtes simulés.
+
+Les conversions de motifs XML et de noms de certificats sont des approximations locales. `TextLanguage` estime la langue par mots fréquents en français, anglais, allemand, espagnol, italien et portugais. Il renvoie une chaîne vide en cas d’incertitude. `ToVolumeString` utilise des unités de 1 024 octets et arrondit à l’entier.
+
 ### Tester les groupes avec une expression régulière
 
 Dans **Groupe Utilisateurs**, saisissez `Support, Docs-Editors`, puis simulez cette règle.

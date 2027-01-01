@@ -81,27 +81,9 @@ function findMatch(values, pattern) {
   return values.findIndex(value => matcher.matches(value.toLowerCase()))
 }
 
-// Surcharges spécifiques à VECTOR<MediaType>. Les opérations renvoient une copie.
+// Surcharges spécifiques à VECTOR<MediaType>.
 export const mediaVector = {
   ToString: (values, separator = ', ') => values.join(separator),
-  GetRange: (values, start, end) => values.slice(start, end),
-  Insert: (values, item, index) => [...values.slice(0, index), item, ...values.slice(index)],
-  IsDisjoined: (values, other) => {
-    const types = new Set(other)
-    return !values.some(type => types.has(type))
-  },
-  IsSubSet: (values, other) => {
-    const types = new Set(other)
-    return values.every(type => types.has(type))
-  },
-  Remove: (values, target, end) => {
-    if (Array.isArray(target)) {
-      const types = new Set(target)
-      return values.filter(type => !types.has(type))
-    }
-    return values.filter((_, i) => i < target || i > (end ?? target))
-  },
-  Reverse: values => [...values].reverse(),
   'VectorUtils.EqualsIgnoreOrder': (values, other) => {
     if (values.length !== other.length) return false
     const ordered = [...other].sort()

@@ -144,6 +144,7 @@ function parse(src, lists, file, globals = [], configs = defaultConfigs, binding
     if (subject) {
       const ns = subject.type.split('.')[0]
       choices = [ns + '.' + name, name].filter((n) => index.has(n))
+      if (subject.type === 'RegExJSi.List' && name === 'ToString') choices.unshift('RegExJSiList.ToString')
     }
     const candidates = choices
       .flatMap((n) => index.get(n) || [])

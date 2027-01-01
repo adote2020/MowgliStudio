@@ -9,6 +9,7 @@ export const httpMethods = [
   'CONNECT',
   'CERTVERIFY',
 ]
+export const httpVersions = ['HTTP/1.0', 'HTTP/1.1', 'HTTP/2', 'HTTP/3']
 export const authenticationMethods = ['SWPS', 'SAML', 'DIRECT', 'RBI']
 export const defaults = {
   trigger: 'Web.Request',
@@ -16,6 +17,13 @@ export const defaults = {
   url: 'https://www.skyhighsecurity.com/',
   urlCategory: '',
   method: 'GET',
+  httpVersion: 'HTTP/1.1',
+  proxyPort: '8080',
+  endUserUrl: 'https://proxy.example.org/user/',
+  globalResourceUrl: 'https://proxy.example.org/global/',
+  protocolFailure: '',
+  requestBody: '',
+  responseBody: '',
   ip: '192.168.1.25',
   clientHostname: '',
   scpClientInfo: '',

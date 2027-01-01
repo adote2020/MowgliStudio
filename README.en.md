@@ -606,6 +606,64 @@ DEBUG(MWG.UserGroups())
 
 The console first shows `["Employees","IT"]`, then `["Employees","IT","Web Access"]`. `MWG.SetUserGroups` **replaces the entire vector**. Here, `Add` keeps the existing groups. Routines called with `CALL`, children included with `INCLUDE` and later rules in the ruleset share the updated value. Each new simulation starts with the groups entered in the panel.
 
+### Test URLs, cookies and redirects
+
+In **Simulator**, choose `Web.Request`, enter `https://example.org/docs` and add a `Cookie: lang=fr` line under **HTTP headers → Request**. Run this rule.
+
+```mowgli
+ROUTINE Demo ON (Web.Request) {
+    MWG.HeaderMap h = MWG.Headers(MWG.Request())
+    STRING lang = MWG.GetCookie(h, "lang")
+    IF lang == "fr" AND NOT MWG.HasParameter(MWG.Url(), "lang") THEN {
+        MWG.URL u = MWG.Url()
+        MWG.SetParameter(u, "lang", lang)
+        MWG.Redirect(MWG.Raw(u), "FR", "Demo", "Web")
+    }
+}
+```
+
+Open **Result → HTTP transaction**. The target is `https://example.org/docs?lang=fr`. The simulator models a redirect as a **302** response with a `Location` header. It stops the simulation without contacting the site. Run again with `Cookie: lang=en` to see the unchanged request.
+
+- Routines, child rules and rules in the same ruleset share the transaction. Pause at a breakpoint to inspect it. Each new run starts from the form inputs.
+- `MWG.Set`, `MWG.SetRaw` and `MWG.SetHost` update the supplied URL object. The first two procedures require an absolute HTTP or HTTPS URL in the simulator. `MWG.SetRaw` preserves the input text for `MWG.Raw`. `MWG.SetParameter` always targets the active transaction. `MWG.ParameterString` includes the leading `?`.
+- With four or six arguments, `MWG.Redirect` uses the first argument as the destination. With five, it reads `MWG.InternalOriginalURL()`. Both `MWG.GenerateResponse` signatures end the simulation with status **200**, even with the legacy numeric argument.
+- To test `MWG.GetPOSTFormElement("lang")`, select `POST`, add `Content-Type: application/x-www-form-urlencoded` and enter `lang=fr` under **HTTP bodies and version → Request body**. Simple multipart text fields are also supported.
+- **HTTP proxy** includes an editable sample port and two fictional internal URLs. The error field supplies `MWG.ProtocolFailureDescription()`. `MWG.RequestID()` stays the same throughout a run and `MWG.SetClientIP` updates the address for subsequent rules.
+- To test a response, select `Web.Response`. Add one `Set-Cookie` line per cookie. Bodies are UTF-8 text up to 100,000 bytes. Positions and lengths are in bytes. `MWG.BodyInsert`, `MWG.BodyRemove` and `MWG.BodyReplace` operate on the response.
+
+Exported projects include HTTP headers and bodies. Use fictional cookies and test data.
+
+### Check simulation support in the reference
+
+Open **Help → MOWGLI reference**. Combine the simulation filter with a search and the **Functions** or **Procedures** filter. Each badge applies to one exact signature. For example, `MWG.Add` is available for HTTP headers and unavailable for internal parameter lists.
+
+| Badge | Meaning |
+|---|---|
+| 🟢 Available | The simulator runs this signature locally. |
+| 🟠 Partial | The result is approximate, limited to specific cases or only logged as an activation. |
+| 🔵 Configurable | The call uses simulator inputs, project lists or configuration objects. |
+| 🔴 Unavailable | The editor recognizes the signature, but the simulator does not compute its result. |
+
+### Manipulate strings and extract captures
+
+```mowgli
+STRING text = "  eu-12 / us-23  ".Trim()
+RegExJSi pattern = ToRegExJSi("([a-z]+)-([0-9]+)")
+DEBUG(text.Slice(3, 2))                         // 12
+DEBUG(pattern.Search(text))                     // TRUE
+DEBUG(pattern.Matches(text))                    // FALSE
+DEBUG(pattern.SearchAllMatches(text))           // ["eu-12","us-23"]
+DEBUG(pattern.FindAll(text))                    // ["eu","12","us","23"]
+DEBUG(pattern.WildcardMatch(text))              // ["eu","12"]
+DEBUG(pattern.ReplaceAllMatches(text, "$2:$1")) // 12:eu / 23:us
+```
+
+Positions start at zero. `Slice`, `Erase` and `Replace` take a position followed by an optional length. `ReplaceFirst`, `ReplaceAll` and `EraseAll` search for literal text. To reuse captures in a regular expression replacement, write `"$1"` or `"\\1"`. Patterns use RE2 syntax. Lookarounds and backreferences inside the pattern are unsupported.
+
+`ToRegExJSiList` converts a vector of strings into exact-match patterns. Use `RegExJSi.Add` to add a pattern to a list variable in memory. `RegExJSi.Append` returns a copy. Saved SSE lists remain unchanged. `RegExJSi.GlobToRegExJSi("*.pdf", TRUE)` converts wildcards to an anchored pattern. Use `MWG.GetAllMatching`, `MWG.GetAnyMatching`, `MWG.HasMatchingHeader` and `MWG.RemoveAllMatching` to work with simulated header values.
+
+XML pattern and certificate name conversions are local approximations. `TextLanguage` estimates French, English, German, Spanish, Italian and Portuguese using common words. It returns an empty string when uncertain. `ToVolumeString` scales bytes in steps of 1,024 and rounds to the nearest integer.
+
 ### Match user groups with a regular expression
 
 Enter `Support, Docs-Editors` in **User groups** and simulate this rule.

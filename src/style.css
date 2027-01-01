@@ -1183,6 +1183,33 @@ details label {
   border-radius: 9px;
   overflow-wrap: anywhere;
 }
+.httpResult {
+  margin-top: 12px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.httpResult summary {
+  margin-bottom: 8px;
+}
+.httpResult pre {
+  white-space: pre-wrap;
+  overflow: auto;
+  max-height: 14em;
+  margin: 6px 0 12px;
+  padding: 9px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  user-select: text;
+  line-height: 1.5;
+}
+.verdict.redirected, .verdict.responded {
+  color: var(--call);
+}
+.verdict p {
+  max-height: 10em;
+  overflow: auto;
+  user-select: text;
+}
 .verdict strong {
   font-weight: 630;
   font-size: 16px;
@@ -1305,6 +1332,15 @@ form .actions {
   font-size: 12px;
   overflow-wrap: anywhere;
 }
+.dialog:has(.library) {
+  width: min(810px, 95vw);
+}
+.libraryFilters .input {
+  flex: 1;
+}
+.libraryFilters .select {
+  flex-shrink: 0;
+}
 .matches {
   overflow: auto;
   height: 42vh;
@@ -1324,6 +1360,37 @@ form .actions {
 }
 .matches p {
   font-size: 12px;
+}
+.matches button > div {
+  flex: 1;
+  min-width: 0;
+}
+.simulationBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 550;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: color-mix(in srgb, currentColor 9%, transparent);
+  white-space: nowrap;
+}
+.simulationBadge::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.simulationBadge.available { color: var(--green); }
+.simulationBadge.partial { color: var(--gold); }
+.simulationBadge.configurable { color: var(--call); }
+.simulationBadge.unavailable { color: var(--red); }
+@media (max-width: 660px) {
+  .libraryFilters, .matches button { flex-wrap: wrap; }
+  .libraryFilters .input, .matches button > div { flex: 1 0 100%; }
+  .libraryFilters .select { flex: 1 0 auto; }
 }
 .library b,
 .links a,

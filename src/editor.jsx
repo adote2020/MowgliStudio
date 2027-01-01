@@ -185,7 +185,8 @@ function complete(context) {
       if (sig.name === 'DEBUG' || (sig.memberExample && !tp)) continue
       if (tp && tp !== '?') {
         if (!sig.args.length || !match(sig, [tp, ...sig.args.slice(1).map(() => '?')])) continue
-        if (sig.name.includes('.') && !sig.name.startsWith(tp.split('.')[0] + '.')) continue
+        if (sig.name.includes('.') && !sig.name.startsWith(tp.split('.')[0] + '.') &&
+            !(tp === 'RegExJSi.List' && sig.name === 'RegExJSiList.ToString')) continue
       } else if (!prefix || !sig.name.startsWith(prefix + '.')) continue
       const key = sig.name.split('.').pop()
       if (!pool.has(key)) pool.set(key, [])

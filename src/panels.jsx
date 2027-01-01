@@ -29,14 +29,16 @@ import {
   Play,
 } from 'lucide-react'
 import { triggers, references, signatures, help } from './catalog.js'
-import { defaults, fields, operations, generate, template, httpMethods, authenticationMethods, clientInfoExample } from './samples.js'
-import { parseClientInfo } from './runtime.js'
+import { defaults, fields, operations, generate, template, httpMethods, httpVersions, authenticationMethods, clientInfoExample } from './samples.js'
+import { parseClientInfo, simulationStatus } from './runtime.js'
 import { analyze } from './language.js'
 import { simulatedCategories, urlCategories, withCategories } from './urlCategories.js'
 import { CategoryPicker } from './CategoryPicker.jsx'
 import { mediaLabel, mediaSelection } from './mediaCatalog.js'
 
 export const decisions = {
+  redirected: ['Redirection', ArrowUpRight],
+  responded: ['Réponse générée', FileType],
   paused: ['En pause', Pause],
   allowed: ['Autorisé', ShieldCheck],
   blocked: ['Bloqué', ShieldX],
@@ -233,6 +235,25 @@ export function SimulationCategories({ ctx, lists, apply, close }) {
     </div>
   )
 }
+function HttpResult({ http }) {
+  return (
+    <details className="httpResult">
+      <summary><ChevronRight />{tr('Transaction HTTP')}</summary>
+      {http.redirect && <p>{http.redirect.ruleset} → {http.redirect.rule}</p>}
+      <strong>{tr('Requête')}</strong>
+      <p>MWG.ClientIP · {http.clientIp}</p>
+      <pre>{http.firstLine}{'\n'}{http.url}{'\n'}{http.requestHeaders}
+        {http.requestBody && '\n\n' + http.requestBody}</pre>
+      {http.status !== undefined && <>
+        <strong>{tr('Réponse')} · {http.status}</strong>
+        <pre>{http.responseHeaders}{http.responseBody && '\n\n' + http.responseBody}</pre>
+      </>}
+      {http.blockHeaders && <><strong>MWG.BlockHeaders</strong><pre>{http.blockHeaders}</pre></>}
+      {http.tunnel && <p>MWG.HTTPTunnelEnabled · TRUE</p>}
+      {http.webSocketSupport && <p>MWG.EnableWebSocketSupport · TRUE</p>}
+    </details>
+  )
+}
 export function Simulator({ ctx, setCtx, result, go, close, run, chooseCategories, chooseMedia }) {
   const categories = simulatedCategories(ctx)
   const media = [...(ctx.mediaTypes ?? []), ...(ctx.notEnsuredMediaTypes ?? []).map(type => type + ' (?)')]
@@ -326,6 +347,7 @@ export function Simulator({ ctx, setCtx, result, go, close, run, chooseCategorie
             <label>
               {tr('Requête')}
               <textarea rows={3} value={ctx.headers} onChange={(e) => set('headers')(e.target.value)} />
+              <small>Cookie: lang=fr; theme=dark</small>
             </label>
             {response && (
               <label>
@@ -335,8 +357,31 @@ export function Simulator({ ctx, setCtx, result, go, close, run, chooseCategorie
                   value={ctx.responseHeaders}
                   onChange={(e) => set('responseHeaders')(e.target.value)}
                 />
+                <small>Set-Cookie: lang=fr; Path=/</small>
               </label>
             )}
+          </details>
+          <details>
+            <summary><ChevronRight />{tr('Corps et version HTTP')}</summary>
+            <label>{tr('Version HTTP')}{select('httpVersion', httpVersions)}</label>
+            <label>
+              {tr('Corps de la requête')}
+              <textarea rows={4} spellCheck={false} value={ctx.requestBody}
+                onChange={(e) => set('requestBody')(e.target.value)} />
+              {ctx.method === 'POST' && <small>application/x-www-form-urlencoded · lang=fr&amp;id=42</small>}
+            </label>
+            {response && <label>
+              {tr('Corps de la réponse')}
+              <textarea rows={4} spellCheck={false} value={ctx.responseBody}
+                onChange={(e) => set('responseBody')(e.target.value)} />
+            </label>}
+          </details>
+          <details>
+            <summary><ChevronRight />{tr('Proxy HTTP')}</summary>
+            <label title="MWG.ProxyPort()">{tr('Port du proxy')}{input('proxyPort')}</label>
+            <label>MWG.EndUserURL{input('endUserUrl')}</label>
+            <label>MWG.EndUserURLGlobalResource{input('globalResourceUrl')}</label>
+            <label title="MWG.ProtocolFailureDescription()">{tr('Erreur de protocole')}{input('protocolFailure')}</label>
           </details>
         </div>
         <div className="resultSection">
@@ -369,6 +414,7 @@ export function Simulator({ ctx, setCtx, result, go, close, run, chooseCategorie
               {tr('Lancer la simulation')}
             </button>
           )}
+          {result?.http && <HttpResult http={result.http} />}
         </div>
       </div>
     </aside>
@@ -504,21 +550,47 @@ export function Generator({ insert, create }) {
     </div>
   )
 }
+const simulationLabels = {
+  all: 'Toutes les simulations',
+  available: 'Disponible',
+  partial: 'Partielle',
+  configurable: 'Configurable',
+  unavailable: 'Indisponible',
+}
+const simulationHints = {
+  available: 'Cette signature est simulée localement.',
+  partial: 'Simulation limitée à une approximation ou à la trace de l’appel.',
+  configurable: 'Le résultat dépend des données du simulateur, des listes ou de la configuration du projet.',
+  unavailable: 'Signature reconnue par l’éditeur sans simulation locale.',
+}
+const libraryEntries = signatures.map(s => ({
+  ...s, status: simulationStatus(s), searchName: s.name.toLowerCase(), searchLabel: s.label.toLowerCase(),
+}))
 export function Library({ insert, initial = '' }) {
   const [q, setQ] = useState(initial),
-    [mode, setMode] = useState('Tout')
-  const matches = signatures.filter(
+    [mode, setMode] = useState('Tout'),
+    [status, setStatus] = useState('all')
+  const search = q.trim().toLowerCase()
+  const matches = libraryEntries.filter(
     (s) =>
+      (status === 'all' || status === s.status) &&
       (mode === 'Tout' || (mode === 'Procédures') === (s.result === 'VOID')) &&
-      s.label.toLowerCase().includes(q.toLowerCase()),
+      (s.searchLabel.includes(search) || s.searchName.includes(search)),
   )
+  if (search) {
+    // Afficher les fonctions recherchées avant les signatures qui mentionnent seulement leur type.
+    const rank = s => s.searchName === search ? 0 : s.searchName.startsWith(search) ? 1 :
+      s.searchName.includes(search) ? 2 : 3
+    matches.sort((a, b) => rank(a) - rank(b))
+  }
   return (
     <div className="modalBody library">
-      <div className="row">
+      <div className="row libraryFilters">
         <span className="input">
           <Search size={16} />
           <input
             autoFocus
+            aria-label={tr('Rechercher une signature, un type…')}
             placeholder={tr('Rechercher une signature, un type…')}
             value={q}
             onChange={(e) => setQ(e.target.value)}
@@ -531,9 +603,17 @@ export function Library({ insert, initial = '' }) {
           value={mode}
           onChange={setMode}
         />
+        <Select
+          aria-label={tr('Simulation locale')}
+          options={Object.keys(simulationLabels)}
+          labelFor={key => tr(simulationLabels[key])}
+          value={status}
+          onChange={setStatus}
+        />
       </div>
-      <small>{matches.length} {tr('signatures · Cliquez pour insérer au curseur')}</small>
-      <div className="matches">
+      <small aria-live="polite">{matches.length} {tr('signatures · Cliquez pour insérer au curseur')}</small>
+      <div className="matches" key={JSON.stringify([q, mode, status])}>
+        {!matches.length && <p>{tr('Aucune signature ne correspond à ces filtres.')}</p>}
         {matches.map((s) => (
           <button
             key={s.label}
@@ -545,6 +625,9 @@ export function Library({ insert, initial = '' }) {
               <code>{s.label}</code>
               {help[s.name] && <p>{tr(help[s.name])}</p>}
             </div>
+            <span className={'simulationBadge ' + s.status} title={tr(simulationHints[s.status])}>
+              {tr(simulationLabels[s.status])}
+            </span>
             <Plus size={15} />
           </button>
         ))}

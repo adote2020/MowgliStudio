@@ -13,6 +13,25 @@ export const keywords =
     ' ',
   )
 export const help = {
+  Slice: 'Extrait une sous-chaîne à partir d’un indice, avec une longueur facultative.',
+  Replace: 'Remplace une portion de texte à partir de la position donnée. Sans longueur, remplace jusqu’à la fin.',
+  ReplaceAll: 'Remplace toutes les occurrences littérales, sans interpréter de motif.',
+  SubstringBetween: 'Extrait le texte entre deux délimiteurs. Renvoie une chaîne vide si la paire est absente.',
+  TextLanguage: 'Estimation locale par mots fréquents en français, anglais, allemand, espagnol, italien et portugais. Renvoie une chaîne vide en cas de doute.',
+  ToRegExJSi: 'Compile un motif avec RE2. Le préfixe (?i) ignore la casse.',
+  ToRegExJSiList: 'Convertit les chaînes en motifs littéraux ancrés aux deux extrémités.',
+  'RegExJSi.List': 'Crée une liste de motifs vide dans Studio.',
+  'RegExJSi.Matches': 'Teste la chaîne complète avec un motif ou une liste de motifs.',
+  'RegExJSi.Search': 'Recherche une correspondance dans une partie de la chaîne.',
+  'RegExJSi.SearchAllMatches': 'Renvoie les correspondances entières dans l’ordre du texte.',
+  'RegExJSi.FindAll': 'Renvoie les groupes capturés de chaque occurrence, ou les correspondances entières si le motif ne contient aucun groupe.',
+  'RegExJSi.WildcardMatch': 'Renvoie les captures de la première correspondance.',
+  'RegExJSi.Append': 'Renvoie une copie de la liste avec le motif ajouté.',
+  'RegExJSi.Add': 'Ajoute le motif à la liste en mémoire.',
+  'RegExJSi.GlobToRegExJSi': 'Convertit les jokers * et ?. TRUE impose une correspondance sur la chaîne entière.',
+  'RegExJSi.ReplaceFirstMatch': 'Remplace la première correspondance. Utilisez $1 pour la première capture.',
+  'RegExJSi.ReplaceAllMatches': 'Remplace toutes les correspondances. Utilisez $1 pour la première capture.',
+  'MWG.CloudServiceID': 'Dans Configuration, créez un objet MWG.CloudServiceID de type MWG.ApplicationType avec une valeur STRING.',
   'MediaType.Ensured': 'Renvoie les types MIME confirmés dans le simulateur, dans l’ordre de sélection.',
   'MediaType.NotEnsured': 'Renvoie les types MIME possibles définis dans le simulateur.',
   'MediaType.FromExtension': 'Déduit les types possibles du nom de fichier ou du chemin de l’URL.',
@@ -36,6 +55,12 @@ export const help = {
   DEBUG:
     'Extension locale de Mowgli Studio. Affiche une valeur dans la console avec ToString. À retirer avant déploiement.',
   'MWG.Url': 'URL de la transaction en cours.',
+  'MWG.Redirect': 'Termine la simulation avec une redirection HTTP 302. Avec cinq arguments, la cible est MWG.InternalOriginalURL().',
+  'MWG.GenerateResponse': 'Termine la simulation avec une réponse HTTP 200 et le texte fourni.',
+  'MWG.SetParameter': 'Modifie un paramètre de l’URL active, même si une autre URL est passée en argument.',
+  'MWG.SetRaw': 'Conserve le texte exact pour MWG.Raw(). Le simulateur accepte les URL HTTP et HTTPS complètes.',
+  'MWG.GetCookie': 'Lit un cookie dans les en-têtes Cookie ou Set-Cookie. Un nom absent renvoie une chaîne vide.',
+  'MWG.GetPOSTFormElement': 'Lit un champ texte POST dans le corps de la requête simulée.',
   'MWG.Category': 'En simulation, MWG.Url().Category() renvoie la première catégorie sélectionnée.',
   'MWG.UrlCategories':
     'Catégories de l’URL cible dans l’ordre de sélection. La forme sans argument est un raccourci de Studio.',
@@ -112,6 +137,7 @@ export const types = new Set(['STRING', 'BOOLEAN', 'NUMBER', 'DATAREF', 'VECTOR'
 export const index = new Map()
 export const split = (s) => (s ? s.split(/,(?![^<>]*>)/) : [])
 const studio = `DEBUG T VOID
+RegExJSi.List  RegExJSi.List
 MWG.Exit  VOID
 MWG.Category MWG.URL MWG.UrlCategory
 MWG.UrlCategories  VECTOR<MWG.UrlCategory>
