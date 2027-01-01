@@ -13,6 +13,13 @@ export const keywords =
     ' ',
   )
 export const help = {
+  'MWG.DNSLookupHost': 'Renvoie les adresses IPv4 et IPv6 de la base DNS locale ou un vecteur vide.',
+  'MWG.DNSLookupHostReverse': 'Renvoie tous les noms associés à cette adresse IP dans la base locale.',
+  'MWG.ResolveHostViaDNS': 'Durée simulée de résolution de l’hôte courant en millisecondes.',
+  'MWG.DestinationIP': 'Première adresse de l’hôte courant. Testez sa disponibilité avec Valid().',
+  'MWG.OriginalDestinationIP': 'Adresse initiale de la connexion, conservée après une modification de l’URL.',
+  'MWG.OutboundIPFromPool': 'Adresse de sortie du proxy à l’indice indiqué, à partir de zéro.',
+  'MWG.UrlGeolocation': 'Zone configurée dans la base DNS pour l’URL courante ou indiquée.',
   'DateTime.ToString': 'Formate la date et l’heure de simulation, par exemple yyyy-MM-dd HH:mm:ss.',
   'DateTime.DateToString': 'Formate la date locale, par exemple dd/MM/yyyy.',
   'DateTime.TimeToString': 'Formate l’heure locale, par exemple HH:mm:ss.',

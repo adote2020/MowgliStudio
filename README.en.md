@@ -606,6 +606,27 @@ DEBUG(MWG.UserGroups())
 
 The console first shows `["Employees","IT"]`, then `["Employees","IT","Web Access"]`. `MWG.SetUserGroups` **replaces the entire vector**. Here, `Add` keeps the existing groups. Routines called with `CALL`, children included with `INCLUDE` and later rules in the ruleset share the updated value. Each new simulation starts with the groups entered in the panel.
 
+### Simulate networking and DNS
+
+1. Under **Simulator → Network and DNS → Local DNS database**, add a host or edit the fictional samples. Enter a hostname without a scheme or port and one or more comma-separated IPv4 or IPv6 addresses.
+2. Enter `192.0.2.10` in **Test a hostname or IP**. With the default samples, the preview shows `example.org` and `www.example.org`. Reverse lookups use the forward records. Hostnames must be unique regardless of case or a trailing dot.
+3. Click **Apply**, set the target URL to `https://example.org/` and run [DNS_Local.mwg](exemples/DNS_Local.mwg). The console shows both addresses, both names associated with the IPv4 address, then `12`, `192.0.2.10` and `FR`.
+
+Project exports include the database and network settings. Studio never contacts a DNS server. A lookup with no matches returns an empty vector. Clearing all entries also removes the samples.
+
+| Call | Local behavior |
+|---|---|
+| `MWG.DNSLookupHost(name)` and `MWG.DNSLookupHostReverse(ip)` | Return a `VECTOR<Net.IP>` and a `VECTOR<STRING>` respectively. |
+| `MWG.DestinationIP()` | First address of the current host or the literal IP in the URL. Use `Valid()` for unknown hosts. |
+| `MWG.OriginalDestinationIP()` | Initial address or override from **Connection**. Stays fixed after `MWG.SetHost()`. |
+| `MWG.ResolveHostViaDNS()` | Simulated lookup time for the current host in milliseconds in Studio. Returns zero for unknown hosts. |
+| `MWG.UrlGeolocation()` | **Region** text for the current or specified URL. |
+| `MWG.UrlCategorizedByForwardDNS(...)` and `MWG.UrlCategorizedByReverseDNS(...)` | Read the source selected in **Categorization**. A successful lookup alone does not set these flags. |
+
+Use **Connection** to set egress addresses and ports, client location and tracing. `MWG.OutboundIPFromPool(0)` reads the first outbound proxy address. A missing index yields an invalid value. **Metrics** sets fixed byte counts and durations, including `MWG.GetConnectionRunTime()` in seconds. Empty fields on this tab default to zero.
+
+Proxy procedures have partial support. `MWG.SetNextHopAddresses` records proxies in the HTTP transaction, using port 8081 for `TRUE` and 8080 for `FALSE` by default. `MWG.SetNextHopProxy` and `MWG.ProxyControl` log activation. Studio never connects to these proxies.
+
 ### Test a rule at a specific time
 
 1. Import [DateTime_Encoding_Math.mwg](exemples/DateTime_Encoding_Math.mwg).

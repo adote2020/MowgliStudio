@@ -166,5 +166,6 @@ test('Indicateurs HTTP de la référence par surcharge', () => {
   assert.deepEqual(statuses('MWG.Redirect'),['available','available','available'])
   assert.deepEqual(statuses('MWG.GetCookie'),['configurable'])
   assert.deepEqual(statuses('MWG.GetPOSTFormElement'),['partial'])
-  assert.deepEqual(statuses('MWG.UrlGeolocation').every(s => s === 'unavailable'),true)
+  assert.ok(statuses('MWG.UrlGeolocation').every(s => s === 'configurable'))
+  assert.ok(statuses('MWG.URLReputation').includes('unavailable'))
 })

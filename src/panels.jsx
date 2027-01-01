@@ -1,4 +1,6 @@
 import { currentLanguage, tr } from './i18n.js'
+import { sampleDNS } from './networkSimulation.js'
+import { networkDialog } from './NetworkEditor.jsx'
 import React, { useState } from 'react'
 import {
   X,
@@ -159,7 +161,7 @@ function SimulationPickerField({ title, icon: SymbolIcon, values, empty, open })
       {tr(title)}
       <button type="button" className="simCategoryButton" aria-haspopup="dialog"
         aria-label={tr(title) + ' · ' + values.length}
-        title={values.join('\n') || tr('Choisir dans le catalogue Skyhigh')} onClick={open}>
+        title={values.join('\n') || tr(empty)} onClick={open}>
         <SymbolIcon size={15} />
         <span>{values.join(', ') || tr(empty)}</span>
         {values.length > 0 && <b className="count">{values.length}</b>}
@@ -257,6 +259,8 @@ function HttpResult({ http }) {
       {http.redirect && <p>{http.redirect.ruleset} → {http.redirect.rule}</p>}
       <strong>{tr('Requête')}</strong>
       <p>MWG.ClientIP · {http.clientIp}</p>
+      {http.network?.destination && <p>MWG.DestinationIP · {http.network.destination} · {http.network.ms} ms</p>}
+      {http.network?.nextHops?.map(({ host, port }, i) => <p key={i}>Proxy · {host} · {port}</p>)}
       <pre>{http.firstLine}{'\n'}{http.url}{'\n'}{http.requestHeaders}
         {http.requestBody && '\n\n' + http.requestBody}</pre>
       {http.status !== undefined && <>
@@ -269,7 +273,7 @@ function HttpResult({ http }) {
     </details>
   )
 }
-export function Simulator({ ctx, setCtx, result, go, close, run, chooseCategories, chooseMedia }) {
+export function Simulator({ ctx, setCtx, result, go, close, run, chooseCategories, chooseMedia, chooseNetwork }) {
   const categories = simulatedCategories(ctx)
   const media = [...(ctx.mediaTypes ?? []), ...(ctx.notEnsuredMediaTypes ?? []).map(type => type + ' (?)')]
   const { error: scpError } = parseClientInfo(ctx.scpClientInfo)
@@ -329,6 +333,8 @@ export function Simulator({ ctx, setCtx, result, go, close, run, chooseCategorie
           </label>
           <label>{tr('Adresse IP client')}{input('ip', Network)}</label>
           <label title="MWG.HostName() → STRING">Client Hostname{input('clientHostname', Monitor)}</label>
+          <SimulationPickerField title={networkDialog} icon={Network} open={chooseNetwork}
+            values={(ctx.network?.dns ?? sampleDNS).map(row => row.host)} empty="Ajouter un hôte" />
           <div className="scpField">
             <div className="row">
               <label htmlFor="scpClientInfo" title="MWG.ClientSystemInfo → JSON">SCP Client Info</label>

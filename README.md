@@ -596,6 +596,27 @@ DEBUG(MWG.UserGroups())
 
 La console affiche d’abord `["Employés","IT"]`, puis `["Employés","IT","Accès Web"]`. `MWG.SetUserGroups` **remplace** le vecteur complet. Ici, `Add` conserve les groupes existants. Les routines appelées par `CALL`, les enfants `INCLUDE` et les règles suivantes du Ruleset partagent la nouvelle valeur. Chaque simulation repart des groupes saisis dans le panneau.
 
+### Simuler le réseau et le DNS
+
+1. Dans **Simulateur → Réseau et DNS → Base DNS locale**, ajouter un hôte ou modifier les exemples fictifs. Saisir un nom sans protocole ni port et une ou plusieurs adresses IPv4 ou IPv6 séparées par des virgules.
+2. Saisir `192.0.2.10` dans **Tester un nom ou une IP**. Avec les exemples par défaut, l’aperçu affiche `example.org` et `www.example.org`. Les recherches inverses sont calculées à partir des entrées directes. Les noms sont uniques, sans distinction de casse ni de point final.
+3. Cliquer sur **Appliquer**, utiliser `https://example.org/` comme URL cible et simuler [DNS_Local.mwg](exemples/DNS_Local.mwg). La console affiche les deux adresses du domaine, les deux noms associés à son IPv4, puis `12`, `192.0.2.10` et `FR`.
+
+Le projet exporté conserve cette base et les réglages réseau. Studio ne contacte aucun serveur DNS. Une recherche sans résultat renvoie un vecteur vide. Une base vide désactive aussi les exemples.
+
+| Appel | Comportement local |
+|---|---|
+| `MWG.DNSLookupHost(nom)` et `MWG.DNSLookupHostReverse(ip)` | Renvoient respectivement un `VECTOR<Net.IP>` et un `VECTOR<STRING>`. |
+| `MWG.DestinationIP()` | Première IP de l’hôte courant ou IP littérale de l’URL. Utiliser `Valid()` si le nom est inconnu. |
+| `MWG.OriginalDestinationIP()` | IP initiale ou valeur imposée dans **Connexion**. Elle reste fixe après `MWG.SetHost()`. |
+| `MWG.ResolveHostViaDNS()` | Durée fictive de résolution de l’hôte courant, en ms dans Studio. Zéro si le nom est inconnu. |
+| `MWG.UrlGeolocation()` | Texte de la colonne **Zone** pour l’URL courante ou passée en argument. |
+| `MWG.UrlCategorizedByForwardDNS(...)` et `MWG.UrlCategorizedByReverseDNS(...)` | Lisent la source choisie dans **Catégorisation**. Une résolution réussie ne suffit pas à activer ces indicateurs. |
+
+Dans **Connexion**, régler les IP et ports de sortie, l’emplacement du client et la trace. `MWG.OutboundIPFromPool(0)` lit la première IP de sortie du proxy. Un indice absent donne une valeur invalide. **Mesures** fixe les compteurs d’octets et les durées, dont `MWG.GetConnectionRunTime()` en secondes. Les champs vides valent zéro dans cet onglet.
+
+Les procédures de relais sont partielles. `MWG.SetNextHopAddresses` enregistre les relais dans la transaction HTTP, avec le port par défaut 8081 pour `TRUE` et 8080 pour `FALSE`. `MWG.SetNextHopProxy` et `MWG.ProxyControl` consignent l’activation. Aucune connexion au proxy n’est ouverte.
+
 ### Tester une règle à une date précise
 
 1. Importer [DateTime_Encoding_Math.mwg](exemples/DateTime_Encoding_Math.mwg).

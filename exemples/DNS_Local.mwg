@@ -1,0 +1,10 @@
+ROUTINE DNS_Local ON ANY {
+    VECTOR<Net.IP> addresses = MWG.DNSLookupHost("example.org")
+    DEBUG(addresses)
+    DEBUG(MWG.DNSLookupHostReverse(Net.ToIP("192.0.2.10")))
+    DEBUG(MWG.ResolveHostViaDNS())
+    IF Valid(MWG.DestinationIP()) THEN {
+        DEBUG(MWG.DestinationIP())
+        DEBUG(MWG.UrlGeolocation())
+    }
+}

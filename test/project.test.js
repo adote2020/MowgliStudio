@@ -18,6 +18,19 @@ test('Les objets ApplicationType conservent leur valeur STRING dans le projet', 
   assert.throws(() => importProject(JSON.stringify(data)), /STRING/)
 })
 
+test('La base DNS et les mesures suivent le projet et les imports invalides sont refusés', () => {
+  const project = workspace()
+  project.ctx.network = {
+    dns: [{ host: 'app.example', addresses: ['192.0.2.2'], location: 'DE', ms: 7, source: 'forward' }],
+    OutboundIPFromPool: ['2001:db8::1'], GetConnectionRunTime: 45,
+  }
+  const saved = exportProject(project)
+  assert.deepEqual(importProject(saved).ctx.network, project.ctx.network)
+  const data = JSON.parse(saved)
+  data.simulation.network.dns[0].addresses = ['bad-ip']
+  assert.throws(() => importProject(JSON.stringify(data)), /DNS/)
+})
+
 function workspace() {
   const file = 'Contrôle accès.mwg'
   const files = {

@@ -1,5 +1,6 @@
 import { currentLanguage, languages, setLanguage, tr } from './i18n.js'
 import { ExplorerPanel } from './ExplorerPanel.jsx'
+import { NetworkEditor, networkDialog } from './NetworkEditor.jsx'
 import { ProjectSearch } from './ProjectSearch.jsx'
 import { TodoTree } from './TodoTree.jsx'
 import { formatChanges, indentSizes } from './format.js'
@@ -1655,6 +1656,7 @@ function Workspace({ existing, importedName, replace }) {
           <Simulator
             chooseCategories={() => modal(categoryDialog)}
             chooseMedia={() => modal(mediaDialog)}
+            chooseNetwork={() => modal(networkDialog)}
             ctx={ctx}
             setCtx={(c) => {
               invalidate()
@@ -1745,6 +1747,12 @@ function Workspace({ existing, importedName, replace }) {
               save={saveGroup}
               close={close}
             />
+          ) : dialog === networkDialog ? (
+            <NetworkEditor ctx={ctx} close={close} apply={next => {
+              invalidate()
+              setCtx(next)
+              close()
+            }} />
           ) : dialog === mediaDialog ? (
             <SimulationMedia ctx={ctx} lists={lists} close={close} apply={next => {
               invalidate()
@@ -1879,7 +1887,7 @@ function Workspace({ existing, importedName, replace }) {
                   ))}
               {dialog === 'À propos' && (
                 <>
-                  <b>Mowgli Studio · 0.27.0</b>
+                  <b>Mowgli Studio · 0.28.0</b>
                   <p>
                     {tr('IDE indépendant pour le langage de politique Skyhigh SSE. Les fichiers et les paramètres sont enregistrés dans ce navigateur. Utilisez Fichier → Exporter le projet pour les partager ou les sauvegarder.')}
                   </p>

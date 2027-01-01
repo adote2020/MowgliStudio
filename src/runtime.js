@@ -1,4 +1,5 @@
 import { httpTransaction } from './httpSimulation.js'
+import { createNetwork, networkFunctions } from './networkSimulation.js'
 import { dateAPI } from './dateSimulation.js'
 import { DataRef, encodingAPI } from './encodingSimulation.js'
 import { tr } from './i18n.js'
@@ -21,6 +22,8 @@ import { isEnabled, skippedRuleset } from './ruleSettings.js'
 
 // Ces procédures enregistrent l’activation demandée sans effectuer de traitement distant.
 const activations = new Set([
+  'MWG.SetNextHopProxy',
+  'MWG.ProxyControl',
   'MWG.Enable',
   'MWG.EnableCertificateVerification',
   'MWG.EnableContentInspection',
@@ -175,6 +178,7 @@ export function parseClientInfo(text) {
 
 function localAPI(c, stop, trace, compileRegex) {
   const http = httpTransaction(c, stop, trace)
+  const network = createNetwork(c, http, trace)
   const { url, current, isResponse, full } = http
   const categories = simulatedCategories(c)
   const clientInfo = parseClientInfo(c.scpClientInfo)
@@ -192,9 +196,10 @@ function localAPI(c, stop, trace, compileRegex) {
     Trigger: () => c.trigger,
     InitialTrigger: () => initial,
     ...http.api,
+    ...network.api,
     ...dateAPI(c),
     ...encodingAPI(trace),
-    httpSnapshot: http.snapshot,
+    httpSnapshot: () => ({ ...http.snapshot(), network: network.snapshot() }),
     'MWG.UrlCategories': (_, target) => {
       if (target !== undefined && new URL(target).href !== url.href)
         throw Error(tr('Catégories indisponibles pour une autre URL que l’URL cible.'))
@@ -346,6 +351,7 @@ const interpreterCalls = new Set([
   'MWG.ConnectionVariablesRemove', 'MWG.LAST_USED_config', 'MWG.ToMWGSetting',
 ])
 const configurable = new Set([
+  ...networkFunctions,
   'DateTime.DayOfMonth', 'DateTime.DayOfWeek', 'DateTime.DayOfYear', 'DateTime.GetLocalTimezoneOffset',
   'DateTime.Hour', 'DateTime.Minute', 'DateTime.Second', 'DateTime.MonthNumber', 'DateTime.Year',
   'DateTime.YearTwoDigits', 'DateTime.IsInRangeISO', 'DateTime.TimeIsInRange', 'DateTime.ToGMTString',
@@ -360,6 +366,7 @@ const configurable = new Set([
   'MWG.Url', 'MWG.CommandName', 'MediaType.Ensured', 'MediaType.NotEnsured', 'Trigger', 'InitialTrigger',
 ])
 const approximations = new Set([
+  'MWG.SetNextHopAddresses',
   'DateTime.ToString', 'DateTime.DateToString', 'DateTime.TimeToString',
   'ToShortString', 'ToDLPClassification', 'ToYouTubeVideoCategory', 'JSON.FromStringIgnoreErrors',
   'JSON.AsInt64', 'JSON.IsInt64',
@@ -771,6 +778,9 @@ function* interpret(program, ctx, control) {
     }
     if (unsupportedOverload(name, types))
       throw Error(name + tr(' · surcharge non simulée localement.'))
+    // Conserver les réponses explicites des anciens projets jusqu’à la configuration du réseau.
+    if (!ctx.network && ctx.fixtures?.trim() && networkFunctions.includes(name) && params.length <= 1)
+      return fixture(node, params, () => api[name](...params))
     if (!Object.hasOwn(api, name) && name !== 'Get') return fixture(node, params)
     if (name === 'Get') {
       const [a, k] = params
