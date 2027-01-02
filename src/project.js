@@ -133,7 +133,7 @@ function restoreContext(sim) {
   }
   for (const k of Object.keys(defaults)) {
     if (k === 'urlCategory' && sim.urlCategories !== undefined) continue
-    if (['simulationTime', 'timezoneOffset', 'clientHostname', 'scpClientInfo', 'authenticationMethod', 'httpVersion', 'requestBody', 'responseBody',
+    if (['simulationTime', 'timezoneOffset', 'randomSeed', 'clientHostname', 'scpClientInfo', 'authenticationMethod', 'httpVersion', 'requestBody', 'responseBody',
       'proxyPort', 'endUserUrl', 'globalResourceUrl', 'protocolFailure'].includes(k) && !Object.hasOwn(sim, k)) {
       ctx[k] = defaults[k]
       continue

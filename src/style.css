@@ -1877,6 +1877,42 @@ kbd {
 .debugAction:hover {
   background: var(--hover);
 }
+.routineClock {
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+.routineClock[aria-pressed=true], .routineTimes tr[aria-current=true] {
+  background: var(--active);
+}
+.routineTimes {
+  overflow: auto;
+  flex: 1;
+  min-height: 0;
+  padding: 0 14px 12px;
+  color: var(--mid);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.routineTimes p { margin: 9px 0; }
+.routineTimes table { border-collapse: collapse; width: 100%; text-align: left; }
+.routineTimes :is(td,th) {
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+.routineTimes :is(td,th):nth-child(n+3) { text-align: right; }
+.routineTimes td:last-child { position: relative; width: 23%; }
+.routineTimes small { color: var(--mid); font-size: 10px; }
+.routineTimes button:hover { text-decoration: underline; }
+.timeBar {
+  position: absolute;
+  left: 0;
+  top: 4px;
+  bottom: 4px;
+  opacity: .14;
+  background: var(--accent);
+  border-radius: 3px;
+}
 .navDivider {
   height: 18px;
   border-left: 1px solid var(--border);

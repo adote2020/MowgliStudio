@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import { ChevronDown, Globe, Undo2 } from 'lucide-react'
 import { tr } from './i18n.js'
+import { SimCaption } from './SimCaption.jsx'
 import {
   autoResponse, byteLength, isResponseCycle, noPayload, responseError, responseExamples, responseFormat, withExample, withFormat,
 } from './internet.js'
@@ -51,10 +52,10 @@ export function InternetFields({ ctx, setCtx }) {
       </span>
     </div>
     <div className="simPair internetStatus">
-      <label>{tr('Statut HTTP')}
+      <label><SimCaption field="status">{tr('Statut HTTP')}</SimCaption>
         <input inputMode="numeric" maxLength={3} value={status} onChange={e => update({ status: e.target.value })} />
       </label>
-      <label>{tr('Format du corps')}
+      <label><SimCaption field="responseFormat">{tr('Format du corps')}</SimCaption>
         <span className="select">
           <select value={format} onChange={e => update({ responseHeaders: withFormat(responseHeaders, e.target.value) })}>
             <option>HTML</option><option>JSON</option>
@@ -65,13 +66,13 @@ export function InternetFields({ ctx, setCtx }) {
         </span>
       </label>
     </div>
-    <label className="internetCode">{tr('En-têtes du serveur')}
+    <label className="internetCode"><SimCaption field="responseHeaders">{tr('En-têtes du serveur')}</SimCaption>
       <textarea rows={6} spellCheck={false} value={responseHeaders} placeholder="Content-Type: text/html"
         onChange={e => update({ responseHeaders: e.target.value })} />
     </label>
     <div className="simObject">
       <div className="row">
-        <label htmlFor="internetBody">{tr('Corps de la réponse')}</label>
+        <label htmlFor="internetBody"><SimCaption field="responseBody">{tr('Corps de la réponse')}</SimCaption></label>
         <div className="spacer" />
         <small>{byteLength(responseBody)} {tr('octets')} · UTF-8</small>
       </div>

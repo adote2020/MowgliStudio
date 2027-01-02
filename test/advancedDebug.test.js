@@ -16,7 +16,8 @@ const program = (src = loop, files = {}) => {
 }
 const at = (line, condition) => togglePoint(new Map(), file, line, condition)
 
-test('Pause avant écriture dans une boucle, condition modifiable à chaud, sans effet sur la simulation', () => {
+test('Pause avant écriture dans une boucle, condition modifiable à chaud, sans effet sur la simulation', t => {
+  t.mock.method(performance, 'now', () => 0) // Comparer les deux exécutions à horloge constante.
   const p = program()
   const run = createSimulation(p, defaults)
   const r = run.resume(at(3, 'n == 2'))
@@ -28,7 +29,8 @@ test('Pause avant écriture dans une boucle, condition modifiable à chaud, sans
   assert.deepEqual(run.resume(), simulate(p, defaults))
 })
 
-test('Arrêts simples et pas à pas indépendants des points conditionnels', () => {
+test('Arrêts simples et pas à pas indépendants des points conditionnels', t => {
+  t.mock.method(performance, 'now', () => 0) // Comparer les deux exécutions à horloge constante.
   const p = program()
   const points = togglePoint(at(3, 'TRUE'), file, 5)
   assert.equal(createSimulation(p, defaults).resume(points, false, false).line, 5)

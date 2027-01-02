@@ -57,7 +57,8 @@ test('Un blocage dans un appel ou un enfant écarte les règles jamais atteintes
   assert.equal(anonymous.flow.nodes.at(-1).status, 'blocked')
 })
 
-test('Pause en profondeur, pas à pas puis reprise sans modifier le parcours de la pause', () => {
+test('Pause en profondeur, pas à pas puis reprise sans modifier le parcours de la pause', t => {
+  t.mock.method(performance, 'now', () => 0) // Comparer les deux exécutions à horloge constante.
   const session = createSimulation(demo, project.ctx)
   const paused = session.resume(new Map([['Identite.mwg', new Set([1])]]))
   assert.equal(paused.decision, 'paused')

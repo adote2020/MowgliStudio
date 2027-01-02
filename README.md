@@ -600,6 +600,8 @@ La console affiche d’abord `["Employés","IT"]`, puis `["Employés","IT","Acc�
 
 Cliquer sur la fiole dans la barre de gauche ou choisir **Affichage → Simulateur**. Le panneau s’ouvre à côté du code. Faire glisser son bord droit pour l’élargir. Un double-clic rétablit la largeur initiale. La largeur est mémorisée séparément de celle de l’explorateur. Le panneau compact de droite partage les mêmes réglages.
 
+À côté de chaque champ lié au code, les noms en bleu indiquent les appels MOWGLI associés. Par exemple, `MWG.Username()` lit le nom et `MWG.SetUserName(…)` le modifie. Les points de suspension indiquent des arguments obligatoires. Survoler le texte bleu pour voir les signatures complètes et les types de retour.
+
 | Onglet | Paramètres |
 |---|---|
 | Requête | Déclencheur, URL cible, horloge, catégories, types de média et méthode HTTP |
@@ -707,6 +709,20 @@ Le projet exporté conserve cette base et les réglages réseau. Studio ne conta
 Dans **Connexion**, régler les IP et ports de sortie, l’emplacement du client et la trace. `MWG.OutboundIPFromPool(0)` lit la première IP de sortie du proxy. Un indice absent donne une valeur invalide. **Mesures** fixe les compteurs d’octets et les durées, dont `MWG.GetConnectionRunTime()` en secondes. Les champs vides valent zéro dans cet onglet.
 
 Les procédures de relais sont partielles. `MWG.SetNextHopAddresses` enregistre les relais dans la transaction HTTP, avec le port par défaut 8081 pour `TRUE` et 8080 pour `FALSE`. `MWG.SetNextHopProxy` et `MWG.ProxyControl` consignent l’activation. Aucune connexion au proxy n’est ouverte.
+
+### Calendrier, calculs et chronomètres
+
+Importer [Calendrier.mwg](exemples/Calendrier.mwg). Dans **Simulateur → Requête → Horloge de simulation**, choisir le 29 février 2024 à 01 h 00, le fuseau **UTC+02:00** et une graine telle que `demo`. Lancer la simulation. Les quatre tests valent `TRUE`. En GMT, il est 23 h la veille. Le reste de 17 divisé par 5 vaut 2 et le tableau trié vaut `[2,7,12]`.
+
+- `MWG.DayOfMonthIsInRange("1-7,29")` utilise les jours locaux de 1 à 31. Écrire les plages et valeurs séparées par des virgules sans espaces. Les bornes sont incluses.
+- `MWG.DayOfWeekIsInRange("1-5")` utilise 0 pour dimanche et 6 pour samedi. Pour `MWG.DayOfYearIsInRange("0,59,365")`, le 1er janvier vaut 0. Ces conventions diffèrent de celles de `DateTime`.
+- `MWG.GMTTimeIsInRange("22:00","06:00")` accepte les plages passant par minuit et les secondes facultatives. Deux dates GMT complètes sont aussi acceptées, par exemple `1 September 2012 09:06:03 PM` et `Sun, 2 September 2012 06:00:00 GMT`.
+- `MWG.ModuloNumber` renvoie le reste signé. Un diviseur nul interrompt la simulation avec un diagnostic. `MWG.RandomNumber` tire un entier entre deux bornes incluses. Une graine facultative enregistrée dans le projet permet de rejouer la séquence de test.
+- `MWG.SortJSONArray` renvoie une chaîne JSON. Le tri local classe les valeurs par type (null, booléens, nombres, chaînes, tableaux, objets), puis par ordre croissant. Les objets et tableaux sont comparés selon leur texte JSON. Cette convention est signalée comme partielle dans la référence.
+
+Les chronomètres nommés sont partagés par les routines et les deux cycles d’une même transaction. `StopWatch.Start("total")` démarre ou reprend la mesure, `StopWatch.Stop("total")` la fige et `StopWatch.Reset("total")` l’arrête et la remet à zéro. `StopWatch.GetMS` et `StopWatch.GetUS` renvoient des nombres entiers en millisecondes et microsecondes. Une lecture avant initialisation produit un diagnostic.
+
+Après la simulation, ouvrir **Débogage → Durées**. Le temps total comprend les appels et les enfants différés. Le temps propre les déduit. Cliquer sur un nom pour revenir au premier instantané disponible de ce passage. Les mesures portent sur l’interpréteur local, y compris la collecte des traces. Les pauses de débogage sont exclues. Une durée affichée `≈ 0 ms` est sous la résolution du navigateur. Les temps ne prédisent pas la latence SSE.
 
 ### Tester une règle à une date précise
 

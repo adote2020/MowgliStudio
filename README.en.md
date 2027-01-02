@@ -610,6 +610,8 @@ The console first shows `["Employees","IT"]`, then `["Employees","IT","Web Acces
 
 Click the flask in the left toolbar or choose **View → Simulator**. The panel opens beside the code. Drag its right edge to resize it. Double-click to restore the default width. Studio remembers this width separately from the Explorer width. The compact panel on the right shares the same settings.
 
+Blue labels show the MOWGLI calls associated with each field. For example, `MWG.Username()` reads the name and `MWG.SetUserName(…)` changes it. An ellipsis indicates required arguments. Hover over the blue text to see full signatures and return types.
+
 | Tab | Settings |
 |---|---|
 | Request | Trigger, target URL, clock, categories, media types and HTTP method |
@@ -717,6 +719,20 @@ Project exports include the database and network settings. Studio never contacts
 Use **Connection** to set egress addresses and ports, client location and tracing. `MWG.OutboundIPFromPool(0)` reads the first outbound proxy address. A missing index yields an invalid value. **Metrics** sets fixed byte counts and durations, including `MWG.GetConnectionRunTime()` in seconds. Empty fields on this tab default to zero.
 
 Proxy procedures have partial support. `MWG.SetNextHopAddresses` records proxies in the HTTP transaction, using port 8081 for `TRUE` and 8080 for `FALSE` by default. `MWG.SetNextHopProxy` and `MWG.ProxyControl` log activation. Studio never connects to these proxies.
+
+### Calendar, calculations and stopwatches
+
+Import [Calendrier.mwg](exemples/Calendrier.mwg). Under **Simulator → Request → Simulation clock**, select 29 February 2024 at 01:00, **UTC+02:00** and a seed such as `demo`. Run the simulation. All four checks return `TRUE`. In GMT it is 23:00 the previous day. The remainder of 17 divided by 5 is 2 and the sorted array is `[2,7,12]`.
+
+- `MWG.DayOfMonthIsInRange("1-7,29")` uses local days 1 to 31. Separate values and ranges with commas and no spaces. Both endpoints are included.
+- `MWG.DayOfWeekIsInRange("1-5")` counts Sunday as 0 and Saturday as 6. For `MWG.DayOfYearIsInRange("0,59,365")`, January 1 is day 0. The `DateTime` functions use different conventions.
+- `MWG.GMTTimeIsInRange("22:00","06:00")` accepts overnight ranges and optional seconds. You can also supply two full GMT dates such as `1 September 2012 09:06:03 PM` and `Sun, 2 September 2012 06:00:00 GMT`.
+- `MWG.ModuloNumber` returns the signed remainder. A zero divisor stops the simulation with a diagnostic. `MWG.RandomNumber` generates an integer within inclusive bounds. An optional seed saved in the project lets you replay the sequence.
+- `MWG.SortJSONArray` returns a JSON string. The local sort groups values by type (null, booleans, numbers, strings, arrays, objects), then sorts in ascending order. Objects and arrays are compared by their JSON text. The reference marks this approximation as partial.
+
+Named stopwatches span routines and both cycles of a transaction. `StopWatch.Start("total")` starts or resumes a measurement, `StopWatch.Stop("total")` freezes it and `StopWatch.Reset("total")` stops and clears it. `StopWatch.GetMS` and `StopWatch.GetUS` return whole milliseconds and microseconds. Reading an uninitialized stopwatch produces a diagnostic.
+
+After a run, open **Debug → Timings**. Total time includes calls and deferred children. Self time excludes them. Click a name to revisit the first available snapshot of that invocation. Measurements cover local interpreter execution and trace collection, excluding debugger pauses. A reading of `≈ 0 ms` is below the browser clock resolution. Timings do not predict SSE latency.
 
 ### Test a rule at a specific time
 

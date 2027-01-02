@@ -15,7 +15,8 @@ function program(source) {
 }
 const value = (r, name) => r.vars.find((v) => v.name === name)?.value
 
-test('Pause avant écriture et décision, pas à pas sans rejouer les appels', () => {
+test('Pause avant écriture et décision, pas à pas sans rejouer les appels', t => {
+  t.mock.method(performance, 'now', () => 0) // Comparer les deux exécutions à horloge constante.
   const p = program('NUMBER n=1\nn=n+1\nDEBUG(n)\nMWG.Block("stop")')
   const session = createSimulation(p, defaults)
   const before = session.resume(points(2))
@@ -38,7 +39,8 @@ test('Pause avant écriture et décision, pas à pas sans rejouer les appels', (
   assert.equal(value(before, 'n'), '1')
 })
 
-test('Le pas à pas sans point d’arrêt conserve le contexte en cas d’erreur', () => {
+test('Le pas à pas sans point d’arrêt conserve le contexte en cas d’erreur', t => {
+  t.mock.method(performance, 'now', () => 0) // Comparer les deux exécutions à horloge constante.
   const p = program('ROUTINE A ON ANY {\nNUMBER n=2\nLOOP 99999999 {}\n}')
   const session = createSimulation(p, defaults)
   assert.equal(session.resume(undefined, true).line, 1)
@@ -54,7 +56,8 @@ test('Le pas à pas sans point d’arrêt conserve le contexte en cas d’erreur
   assert.deepEqual(result, simulate(p, defaults))
 })
 
-test('Arrêt à chaque passage de boucle et suppression à chaud', () => {
+test('Arrêt à chaque passage de boucle et suppression à chaud', t => {
+  t.mock.method(performance, 'now', () => 0) // Comparer les deux exécutions à horloge constante.
   const p = program('NUMBER n=0\nLOOP 4 {\nn=n+1\n}\nDEBUG(n)')
   const session = createSimulation(p, defaults)
   assert.equal(value(session.resume(points(3)), 'n'), '0')
@@ -69,7 +72,8 @@ test('Ignorer les branches non prises, les routines désactivées et les enfants
   assert.equal(createSimulation(p, defaults).resume(points(1, 2, 6, 8, 11, 12)).decision, 'blocked')
 })
 
-test('Root Policy, CALL, INCLUDE différé, variables partagées du Ruleset et pile des routines', () => {
+test('Root Policy, CALL, INCLUDE différé, variables partagées du Ruleset et pile des routines', t => {
+  t.mock.method(performance, 'now', () => 0) // Comparer les deux exécutions à horloge constante.
   const files = {
     [ROOT_POLICY]: 'IF TRUE THEN {\nNUMBER n=1\n}',
     [main]: 'ROUTINE A ON ANY {\nSTRING x="A"\nCALL "B"\nINCLUDE "C"\nn=n+1\n}',
@@ -100,7 +104,8 @@ test('Root Policy, CALL, INCLUDE différé, variables partagées du Ruleset et p
   assert.deepEqual(session.resume(stops), simulate(p, defaults))
 })
 
-test('Une pause reste consultable après saturation de la trace', () => {
+test('Une pause reste consultable après saturation de la trace', t => {
+  t.mock.method(performance, 'now', () => 0) // Comparer les deux exécutions à horloge constante.
   const p = program('NUMBER n=0\nLOOP 1200 { n=n+1 }\nDEBUG(n)')
   const session = createSimulation(p, defaults)
   const pause = session.resume(points(3))

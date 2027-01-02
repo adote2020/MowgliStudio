@@ -1,0 +1,15 @@
+ROUTINE Calendrier ON (Web.Request, Web.Response) {
+    StopWatch.Start("transaction")
+    DEBUG(Trigger())
+    DEBUG(MWG.DayOfMonthIsInRange("1-7,29"))
+    DEBUG(MWG.DayOfWeekIsInRange("1-5"))
+    DEBUG(MWG.DayOfYearIsInRange("0,59,365"))
+    DEBUG(MWG.GMTTimeIsInRange("22:00", "06:00"))
+    DEBUG(MWG.ModuloNumber(17, 5))
+    DEBUG(MWG.RandomNumber(1, 100))
+    DEBUG(MWG.SortJSONArray("[12,2,7]"))
+    StopWatch.Stop("transaction")
+    DEBUG(StopWatch.GetUS("transaction"))
+    DEBUG(StopWatch.GetMS("transaction"))
+    StopWatch.Reset("transaction")
+}

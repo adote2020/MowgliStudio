@@ -86,7 +86,8 @@ test('Correction dans la réponse simulée, sans modifier la requête ni les par
   assert.deepEqual(debug('MediaType.FixContentType() DEBUG(MediaType.FromHeader())', { ...ctx, responseHeaders: 'Content-Type: image/png' }), [png])
 })
 
-test('Manipulations des vecteurs sans modifier la sélection et point d’arrêt conditionnel', () => {
+test('Manipulations des vecteurs sans modifier la sélection et point d’arrêt conditionnel', t => {
+  t.mock.method(performance, 'now', () => 0) // Comparer les deux exécutions à horloge constante.
   const code = 'VECTOR<MediaType> v = MediaType.Ensured()\n' +
     'DEBUG(Reverse(v).ToString()) DEBUG(GetRange(v,0,1).ToString()) DEBUG(Remove(v,0,0).ToString())\n' +
     'DEBUG(VectorUtils.EqualsIgnoreOrder(v,Reverse(v))) DEBUG(IsDisjoined(v,MediaType.NotEnsured()))\n' +

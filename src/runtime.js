@@ -5,6 +5,8 @@ import { cloudAPI } from './cloudSimulation.js'
 import { executionAPI, Setting, ParameterList, PolicyError, readProperty, variant } from './executionSimulation.js'
 import { createNetwork, networkFunctions } from './networkSimulation.js'
 import { dateAPI } from './dateSimulation.js'
+import { calculationAPI } from './calculations.js'
+import { activeClock, stopwatchAPI } from './timing.js'
 import { DataRef, encodingAPI } from './encodingSimulation.js'
 import { tr } from './i18n.js'
 import { defaults } from './samples.js'
@@ -196,6 +198,8 @@ function localAPI(c, stop, trace, compileRegex, configs = [], state = {}) {
     ...network.api,
     ...cloudAPI(c, http, configs.find(config => config.id === cloudServiceId)?.value, trace),
     ...dateAPI(c),
+    ...calculationAPI(c.randomSeed, state.probing),
+    ...stopwatchAPI(state.now),
     ...encodingAPI(trace),
     httpSnapshot: () => ({ ...http.snapshot(), network: network.snapshot() }),
     'MWG.UrlCategories': (_, target) => {
@@ -355,6 +359,8 @@ const configurable = new Set([
   ...cloudMethods,
   ...networkFunctions,
   'DateTime.DayOfMonth', 'DateTime.DayOfWeek', 'DateTime.DayOfYear', 'DateTime.GetLocalTimezoneOffset',
+  'MWG.DayOfMonthIsInRange', 'MWG.DayOfWeekIsInRange', 'MWG.DayOfYearIsInRange', 'MWG.GMTTimeIsInRange',
+  'MWG.RandomNumber',
   'DateTime.Hour', 'DateTime.Minute', 'DateTime.Second', 'DateTime.MonthNumber', 'DateTime.Year',
   'DateTime.YearTwoDigits', 'DateTime.IsInRangeISO', 'DateTime.TimeIsInRange', 'DateTime.ToGMTString',
   'DateTime.ToISOString', 'DateTime.ToISOStringWithMs', 'DateTime.ToNumber', 'DateTime.ToWebReporterString',
@@ -374,7 +380,7 @@ const approximations = new Set([
   'MWG.AuthenticationAddMethod', 'MWG.AuthenticationClearMethodList', 'MWG.AuthenticationClearNTLMCache',
   'MWG.SetApplicationActivity', 'MWG.ServiceAndActivityContained', 'RBI.ApplyRiskyWebSettings',
   'MWG.SetNextHopAddresses',
-  'DateTime.ToString', 'DateTime.DateToString', 'DateTime.TimeToString',
+  'DateTime.ToString', 'DateTime.DateToString', 'DateTime.TimeToString', 'MWG.SortJSONArray',
   'ToShortString', 'ToDLPClassification', 'ToYouTubeVideoCategory', 'JSON.FromStringIgnoreErrors',
   'JSON.AsInt64', 'JSON.IsInt64',
   'MWG.SetRaw', 'MWG.GetHTTPHeader', 'MWG.Body', 'MWG.GetPOSTFormElement', 'MWG.ProtocolIsWebSocket',
@@ -444,8 +450,9 @@ export function simulate(program, ctx) {
 }
 
 // Le générateur conserve la pile d'appels et les portées entre deux pauses.
-export function createSimulation(program, ctx) {
-  const control = {}
+export function createSimulation(program, ctx, readTime) {
+  const clock = activeClock(readTime)
+  const control = { now:clock.now }
   const execution = interpret(program, { ...ctx }, control)
   let final
   return {
@@ -454,9 +461,14 @@ export function createSimulation(program, ctx) {
       control.breakpoints = breakpoints
       control.conditional = conditional
       control.step = step
-      const { value, done } = execution.next()
-      if (done) final = value
-      return value
+      clock.resume()
+      try {
+        const { value, done } = execution.next()
+        if (done) final = value
+        return value
+      } finally {
+        clock.pause()
+      }
     },
   }
 }
@@ -478,7 +490,8 @@ function* interpret(program, ctx, control) {
   const userDefined = new Map()
   const connection = new Map()
   const properties = new Map()
-  const state = {}
+  let probing = false
+  const state = { now:control.now, probing:() => probing }
   const writers = new Map([
     ['MWG.SetUserDefinedVar', { store: userDefined, flag: 'userDefined', change: 'changedUserDefined' }],
     ['MWG.ConnectionVariablesAdd', { store: connection, flag: 'connection', change: 'changedConnection' }],
@@ -519,7 +532,7 @@ function* interpret(program, ctx, control) {
     droppedLogs = 0,
     lastRoutine
   const history = []
-  const flow = createRuleFlow(ctx.trigger)
+  const flow = createRuleFlow(ctx.trigger, control.now)
   // Capturer les valeurs avant toute sortie de portée. Les objets MWG peuvent être mutables.
   function capture(title, extra) {
     const values = []
@@ -542,7 +555,6 @@ function* interpret(program, ctx, control) {
     cells += state.vars.length
     return history.push(state) - 1
   }
-  let probing = false
   const conditions = new WeakMap()
   function testPoint(n, text) {
     const line = current, setting = lastSetting

@@ -1,6 +1,8 @@
 import React, { useState } from 'react'
 import { ShieldCheck, RotateCcw, ChevronRight } from 'lucide-react'
 import { tr } from './i18n.js'
+import { SimCaption } from './SimCaption.jsx'
+import { engineCalls } from './simulationCalls.js'
 import { engineDefaults, engineExamples, engineFields, engineNames, engineProfile, validateEngines } from './engineSettings.js'
 
 const hints = {
@@ -40,25 +42,26 @@ export function EngineFields({ value = {}, change, selectTab }) {
     change(result)
   }
   function field([key,label,initial,min = 0,max]) {
+    const caption = <SimCaption calls={engineCalls[engine][key]}>{tr(label)}</SimCaption>
     const v = current[key]
     const set = input => apply({ ...current, [key]:input })
     if (typeof initial === 'boolean') return <label key={key} className="simFlag">
-      <input type="checkbox" checked={v} onChange={e => set(e.target.checked)} />{tr(label)}
+      <input type="checkbox" checked={v} onChange={e => set(e.target.checked)} />{caption}
     </label>
-    if (Array.isArray(min)) return <label key={key}>{tr(label)}
+    if (Array.isArray(min)) return <label key={key}>{caption}
       <select value={v} onChange={e => set(e.target.value)}>
         {min.map(option => <option key={option} value={option}>{tr(locationLabels[option])}</option>)}
       </select>
     </label>
-    if (Array.isArray(initial)) return <label key={key} className="wideField">{tr(label)}
+    if (Array.isArray(initial)) return <label key={key} className="wideField">{caption}
       <textarea rows={2} value={v.join('\n')} spellCheck={false} placeholder={tr('Une valeur par ligne')}
         onChange={e => set(e.target.value.split('\n'))} />
     </label>
-    if (typeof initial === 'number') return <label key={key}>{tr(label)}
+    if (typeof initial === 'number') return <label key={key}>{caption}
       <IntegerField value={v} min={min} max={max} set={set} />
     </label>
     return <label key={key} className={['chain','sha1','sha256','cn'].includes(key) ? 'wideField' : ''}>
-      {tr(label)}
+      {caption}
       <input type="text" autoComplete="off" spellCheck={false} value={v} maxLength={10000}
         onChange={e => set(e.target.value)} />
     </label>

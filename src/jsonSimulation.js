@@ -86,6 +86,21 @@ export function jsonValue(value) {
   return value
 }
 
+// Convention locale pour les valeurs composites dont Skyhigh ne précise pas la clé.
+function sortJSONArray(text) {
+  const values = array(parseJsonValue(text))
+  const keyed = values.map(value => {
+    const rank = value === null ? 0 : typeof value === 'boolean' ? 1 : isNumber(value) ? 2 :
+      typeof value === 'string' ? 3 : Array.isArray(value) ? 4 : 5
+    const key = rank >= 4 ? JSON.stringify(value) : numberValue(value)
+    return { value, rank, key }
+  })
+  keyed.sort((a,b) => a.rank - b.rank || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))
+  const result = JSON.stringify(keyed.map(item => item.value))
+  checkLength(result.length)
+  return result
+}
+
 export function jsonAPI(trace) {
   function set(obj, key, value, format) {
     if (!isObject(obj)) throw Error(tr('Objet JSON attendu.'))
@@ -103,6 +118,7 @@ export function jsonAPI(trace) {
   return {
     GetType: v => v === null ? 'null' : Array.isArray(v) ? 'array' : isNumber(v) ? 'number' : typeof v,
     ArrayAppend: append,
+    'MWG.SortJSONArray': sortJSONArray,
     'JSON.FromString': parseJsonValue,
     'JSON.FromStringIgnoreErrors': s => parseJsonValue(s) ?? null,
     'JSON.IsValid': s => parseJsonValue(s) !== undefined,

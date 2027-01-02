@@ -8,6 +8,16 @@ import { analyzeProject, ROOT_POLICY } from '../src/language.js'
 import { simulate } from '../src/runtime.js'
 import { responseExamples, withExample } from '../src/internet.js'
 
+test('La graine des tirages est conservée et reste facultative pour les anciens projets', () => {
+  const project = workspace()
+  project.ctx.randomSeed = 'tirage 42'
+  const saved = exportProject(project)
+  assert.equal(importProject(saved).ctx.randomSeed, 'tirage 42')
+  const data = JSON.parse(saved)
+  delete data.simulation.randomSeed
+  assert.equal(importProject(JSON.stringify(data)).ctx.randomSeed, '')
+})
+
 test('Les réglages des moteurs sont exportés, restaurés et validés par cycle', () => {
   const project = workspace()
   project.ctx.engines = {

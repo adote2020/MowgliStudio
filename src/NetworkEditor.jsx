@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import { Plus, Trash2 } from 'lucide-react'
 import { tr } from './i18n.js'
+import { SimCaption } from './SimCaption.jsx'
 import { sampleDNS, validateNetwork, networkFields, metrics, dnsIndex } from './networkSimulation.js'
 import './network.css'
 
@@ -92,7 +93,7 @@ export function NetworkEditor({ ctx, close, apply }) {
             <Plus size={15} />{tr('Ajouter un hôte')}
           </button>
         </div>
-        <label>{tr('Tester un nom ou une IP')}
+        <label><SimCaption field="network">{tr('Tester un nom ou une IP')}</SimCaption>
           <input spellCheck={false} value={query} placeholder="example.org / 192.0.2.10" onChange={e => setQuery(e.target.value)} />
         </label>
         {answer && <output>{answer}</output>}
@@ -102,7 +103,7 @@ export function NetworkEditor({ ctx, close, apply }) {
         <div className="networkFields">
           {(tab === 1 ? networkFields : Object.keys(metrics)).map(key => (
             <label key={key} title={'MWG.' + key}>
-              {tab === 1 ? tr(fields[key]) : key + ' (' + metrics[key] + ')'}
+              <SimCaption calls={'MWG.' + key}>{tab === 1 ? tr(fields[key]) : key + ' (' + metrics[key] + ')'}</SimCaption>
               <input spellCheck={false} value={data[key] ?? ''} placeholder={tab === 1 ? placeholders[key] : '0'}
                 type={tab === 2 || key.endsWith('Port') ? 'number' : 'text'}
                 min={tab === 2 ? 0 : key.endsWith('Port') ? 1 : undefined} max={key.endsWith('Port') ? 65535 : undefined}
@@ -112,7 +113,7 @@ export function NetworkEditor({ ctx, close, apply }) {
           {tab === 1 && <label className="networkIM">
             <input type="checkbox" checked={!!data.ConnectionProtocolIsIM}
               onChange={e => change('ConnectionProtocolIsIM', e.target.checked)} />
-            MWG.ConnectionProtocolIsIM
+            <SimCaption calls="MWG.ConnectionProtocolIsIM">{tr('Messagerie instantanée')}</SimCaption>
           </label>}
         </div>
       </>}

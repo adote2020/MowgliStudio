@@ -13,6 +13,18 @@ export const keywords =
     ' ',
   )
 export const help = {
+  'MWG.DayOfMonthIsInRange': 'Jour du mois de 1 à 31, par exemple 1-7,29.',
+  'MWG.DayOfWeekIsInRange': 'Dimanche vaut 0 et samedi vaut 6. Utiliser 1-5 pour les jours ouvrés.',
+  'MWG.DayOfYearIsInRange': 'Le 1er janvier vaut 0. Le 31 décembre vaut 365 pour une année bissextile.',
+  'MWG.GMTTimeIsInRange': 'Plage GMT inclusive. Deux heures seules peuvent traverser minuit.',
+  'MWG.RandomNumber': 'Entier aléatoire entre deux bornes incluses. Graine facultative dans l’horloge de simulation.',
+  'MWG.ModuloNumber': 'Reste de la division du premier nombre par le second.',
+  'MWG.SortJSONArray': 'Tri croissant local. Les objets sont comparés selon leur texte JSON.',
+  'StopWatch.Start': 'Démarre ou reprend le chronomètre nommé.',
+  'StopWatch.Stop': 'Fige la durée du chronomètre nommé.',
+  'StopWatch.Reset': 'Arrête et remet le chronomètre à zéro.',
+  'StopWatch.GetMS': 'Millisecondes entières du chronomètre, hors pauses du débogueur.',
+  'StopWatch.GetUS': 'Microsecondes entières du chronomètre, hors pauses du débogueur.',
   'MWG.BodyInfected': 'Verdict local du moteur antivirus pour le cycle actif.',
   'MWG.DLPClassificationMatches': 'Correspondances DLP simulées ou recherche littérale dans le texte.',
   'MWG.DLPDictionaryMatches': 'Correspondances DLP simulées ou recherche littérale dans le texte.',

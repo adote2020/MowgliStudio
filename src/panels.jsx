@@ -1,4 +1,5 @@
 import { currentLanguage, tr } from './i18n.js'
+import { SimCaption } from './SimCaption.jsx'
 import { CloudFields } from './CloudFields.jsx'
 import { ExecutionFields } from './ExecutionFields.jsx'
 import { InternetFields } from './InternetFields.jsx'
@@ -152,7 +153,7 @@ export function SimulationMedia({ ctx, lists, apply, close }) {
       </div>
       <CategoryPicker media simulation values={values} onChange={update} />
       <div className="mediaMode">
-        <label>{tr('Objet composite')}
+        <label><SimCaption field="compositeObject">{tr('Objet composite')}</SimCaption>
           <Select options={['auto', 'true', 'false']} labelFor={v => v === 'auto' ? tr('Automatique') : v.toUpperCase()}
             value={composite} onChange={setComposite} />
         </label>
@@ -164,10 +165,10 @@ export function SimulationMedia({ ctx, lists, apply, close }) {
   )
 }
 
-function SimulationPickerField({ title, icon: SymbolIcon, values, empty, open }) {
+function SimulationPickerField({ field, title, icon: SymbolIcon, values, empty, open }) {
   return (
     <div className="simCategoryField">
-      {tr(title)}
+      <SimCaption field={field}>{tr(title)}</SimCaption>
       <button type="button" className="simCategoryButton" aria-haspopup="dialog"
         aria-label={tr(title) + ' · ' + values.length}
         title={values.join('\n') || tr(empty)} onClick={open}>
@@ -243,7 +244,7 @@ export function SimulationCategories({ ctx, lists, apply, close }) {
       <details>
         <summary><ChevronRight />{tr('Correspondances GTI (facultatif)')}</summary>
         <label>
-          {tr('Associez chaque ID numérique à un libellé de catégorie pour ToWebUrlCategory et ToIDString.')}
+          <SimCaption field="gtiMapping">{tr('Associez chaque ID numérique à un libellé de catégorie.')}</SimCaption>
           <textarea rows={3} value={gtiMapping} spellCheck={false} aria-invalid={!!mappingError}
             placeholder={'{"12345": "Test"}'} onChange={event => setMapping(event.target.value)} />
         </label>
@@ -322,27 +323,27 @@ export function Simulator({ ctx, setCtx, result, go, close, run, chooseCategorie
       <div className="simScroll" key={tab || 'compact'}>
         <div className="fields">
           {(!tab || tab === 'request') && <>
-            <label>{tr('Déclencheur')}{select('trigger', triggers)}</label>
+            <label><SimCaption field="trigger">{tr('Déclencheur')}</SimCaption>{select('trigger', triggers)}</label>
             {ctx.trigger === 'EmbeddedObject' && (
-              <label>{tr('Déclencheur initial')}{select('initial', triggers.slice(0, 2))}</label>
+              <label><SimCaption field="initial">{tr('Déclencheur initial')}</SimCaption>{select('initial', triggers.slice(0, 2))}</label>
             )}
             {ctx.trigger === 'Web.Request' && <label className="simFlag">
               <input type="checkbox" checked={autoResponse(ctx)} onChange={e => set('autoResponse')(e.target.checked)} />
               {tr('Simuler automatiquement Web.Response')}
             </label>}
             {(!tab || response || autoResponse(ctx)) && internetShortcut}
-            <label>{tr('URL cible')}{input('url', Globe)}</label>
+            <label><SimCaption field="url">{tr('URL cible')}</SimCaption>{input('url', Globe)}</label>
             <details className="simClock">
               <summary>
                 <ChevronRight />{tr('Horloge de simulation')}
-                {(ctx.simulationTime || ctx.timezoneOffset) && <Clock3 size={14} className="accent" />}
+                {(ctx.simulationTime || ctx.timezoneOffset || ctx.randomSeed) && <Clock3 size={14} className="accent" />}
               </summary>
               <label>
-                {tr('Date et heure locales')}
+                <SimCaption field="simulationTime">{tr('Date et heure locales')}</SimCaption>
                 <input type="datetime-local" step="0.001" min="0001-01-01T00:00" max="9999-12-31T23:59:59.999"
                   value={ctx.simulationTime} onChange={event => set('simulationTime')(event.target.value)} />
               </label>
-              <label>{tr('Décalage UTC')}
+              <label><SimCaption field="timezoneOffset">{tr('Décalage UTC')}</SimCaption>
                 <Select value={ctx.timezoneOffset} options={zones} labelFor={zoneLabel} onChange={set('timezoneOffset')} />
               </label>
               {ctx.simulationTime
@@ -350,13 +351,17 @@ export function Simulator({ ctx, setCtx, result, go, close, run, chooseCategorie
                     <RotateCcw size={14} />{tr('Utiliser l’heure actuelle')}
                   </button>
                 : <small>{tr('Sans date fixe, chaque simulation utilise l’heure de son démarrage.')}</small>}
+              <label><SimCaption field="randomSeed">{tr('Graine aléatoire (facultative)')}</SimCaption>
+                <input value={ctx.randomSeed ?? ''} maxLength={128} onChange={e => set('randomSeed')(e.target.value)} />
+              </label>
+              <small>{tr('Une même graine reproduit les tirages de MWG.RandomNumber à chaque simulation.')}</small>
             </details>
-            <SimulationPickerField title={categoryDialog} icon={Tag} values={categories} open={chooseCategories}
+            <SimulationPickerField field="urlCategories" title={categoryDialog} icon={Tag} values={categories} open={chooseCategories}
               empty={ctx.urlCategories ? 'Aucune catégorie' : 'Choisir des catégories…'} />
-            <SimulationPickerField title={mediaDialog} icon={FileType} values={media} open={chooseMedia}
+            <SimulationPickerField field="mediaTypes" title={mediaDialog} icon={FileType} values={media} open={chooseMedia}
               empty={ctx.mediaTypes ? 'Aucun type de média sélectionné' : 'Choisir des types de média…'} />
             <label>
-              {tr('Méthode HTTP')}
+              <SimCaption field="method">{tr('Méthode HTTP')}</SimCaption>
               {select('method', httpMethods)}
             </label>
             {!tab && <button className="secondary simCloudShortcut" onClick={() => selectTab('cloud')}>
@@ -367,13 +372,13 @@ export function Simulator({ ctx, setCtx, result, go, close, run, chooseCategorie
             </button>}
           </>}
           {(!tab || tab === 'client') && <>
-            <label>{tr('Adresse IP client')}{input('ip', Network)}</label>
-            <label title="MWG.HostName() → STRING">Client Hostname{input('clientHostname', Monitor)}</label>
-            <SimulationPickerField title={networkDialog} icon={Network} open={chooseNetwork}
+            <label><SimCaption field="ip">{tr('Adresse IP client')}</SimCaption>{input('ip', Network)}</label>
+            <label><SimCaption field="clientHostname">Client Hostname</SimCaption>{input('clientHostname', Monitor)}</label>
+            <SimulationPickerField field="network" title={networkDialog} icon={Network} open={chooseNetwork}
               values={(ctx.network?.dns ?? sampleDNS).map(row => row.host)} empty="Ajouter un hôte" />
             <div className="scpField">
               <div className="row">
-                <label htmlFor="scpClientInfo" title="MWG.ClientSystemInfo → JSON">SCP Client Info</label>
+                <label htmlFor="scpClientInfo"><SimCaption field="scpClientInfo">SCP Client Info</SimCaption></label>
                 <div className="spacer" />
                 {!ctx.scpClientInfo.trim() && (
                   <button
@@ -397,13 +402,13 @@ export function Simulator({ ctx, setCtx, result, go, close, run, chooseCategorie
               />
               {scpError && <small id="scpError" className="error" role="status">{scpError}</small>}
             </div>
-            <label title="MWG.AuthenticationMethod() → STRING">
-              Authentication Method
+            <label>
+              <SimCaption field="authenticationMethod">Authentication Method</SimCaption>
               {select('authenticationMethod', authenticationMethods)}
             </label>
-            <label title="MWG.Username() → STRING">{tr('Nom d’utilisateur')}{input('user', UserRound)}</label>
+            <label title="MWG.Username() → STRING"><SimCaption field="user">{tr('Nom d’utilisateur')}</SimCaption>{input('user', UserRound)}</label>
             <label>
-              {tr('Groupe Utilisateurs')}
+              <SimCaption field="groups">{tr('Groupe Utilisateurs')}</SimCaption>
               <textarea
                 rows={2}
                 spellCheck="false"
@@ -419,20 +424,20 @@ export function Simulator({ ctx, setCtx, result, go, close, run, chooseCategorie
           {tab === 'engines' && <EngineFields value={ctx.engines} change={set('engines')} selectTab={selectTab} />}
           {(!tab || tab === 'http') && <>
             {tab && internetShortcut}
-            {!tab && response && <label>{tr('Statut HTTP')}{input('status')}</label>}
+            {!tab && response && <label><SimCaption field="status">{tr('Statut HTTP')}</SimCaption>{input('status')}</label>}
             <details open={!!tab}>
               <summary>
                 <ChevronRight />
                 {tr('En-têtes HTTP')} <span className="count">{ctx.headers.split('\n').filter(Boolean).length}</span>
               </summary>
               <label>
-                {tr('Requête')}
+                <SimCaption field="headers">{tr('Requête')}</SimCaption>
                 <textarea rows={3} value={ctx.headers} onChange={(e) => set('headers')(e.target.value)} />
                 <small>Cookie: lang=fr; theme=dark</small>
               </label>
               {!tab && response && (
                 <label>
-                  {tr('Réponse')}
+                  <SimCaption field="responseHeaders">{tr('Réponse')}</SimCaption>
                   <textarea
                     rows={3}
                     value={ctx.responseHeaders}
@@ -444,33 +449,33 @@ export function Simulator({ ctx, setCtx, result, go, close, run, chooseCategorie
             </details>
             <details open={!!tab}>
               <summary><ChevronRight />{tr('Corps et version HTTP')}</summary>
-              <label>{tr('Version HTTP')}{select('httpVersion', httpVersions)}</label>
+              <label><SimCaption field="httpVersion">{tr('Version HTTP')}</SimCaption>{select('httpVersion', httpVersions)}</label>
               <label>
-                {tr('Corps de la requête')}
+                <SimCaption field="requestBody">{tr('Corps de la requête')}</SimCaption>
                 <textarea rows={4} spellCheck={false} value={ctx.requestBody}
                   onChange={(e) => set('requestBody')(e.target.value)} />
                 {ctx.method === 'POST' && <small>application/x-www-form-urlencoded · lang=fr&amp;id=42</small>}
               </label>
               {!tab && response && <label>
-                {tr('Corps de la réponse')}
+                <SimCaption field="responseBody">{tr('Corps de la réponse')}</SimCaption>
                 <textarea rows={4} spellCheck={false} value={ctx.responseBody}
                   onChange={(e) => set('responseBody')(e.target.value)} />
               </label>}
             </details>
             <details>
               <summary><ChevronRight />{tr('Proxy HTTP')}</summary>
-              <label title="MWG.ProxyPort()">{tr('Port du proxy')}{input('proxyPort')}</label>
-              <label>MWG.EndUserURL{input('endUserUrl')}</label>
-              <label>MWG.EndUserURLGlobalResource{input('globalResourceUrl')}</label>
-              <label title="MWG.ProtocolFailureDescription()">{tr('Erreur de protocole')}{input('protocolFailure')}</label>
+              <label title="MWG.ProxyPort()"><SimCaption field="proxyPort">{tr('Port du proxy')}</SimCaption>{input('proxyPort')}</label>
+              <label><SimCaption field="endUserUrl">{tr('URL utilisateur')}</SimCaption>{input('endUserUrl')}</label>
+              <label><SimCaption field="globalResourceUrl">{tr('URL de la ressource globale')}</SimCaption>{input('globalResourceUrl')}</label>
+              <label title="MWG.ProtocolFailureDescription()"><SimCaption field="protocolFailure">{tr('Erreur de protocole')}</SimCaption>{input('protocolFailure')}</label>
             </details>
           </>}
           {(tab === 'cloud' || tab === 'risk') && <CloudFields
             value={ctx.cloud} configuredId={configuredId} change={set('cloud')} reputation={tab === 'risk'} />}
           {['context', 'auth', 'properties'].includes(tab) &&
             <ExecutionFields tab={tab} value={ctx.execution} change={set('execution')}>
-              <label>Authentication Method{select('authenticationMethod', authenticationMethods)}</label>
-              <label>{tr('Nom d’utilisateur')}{input('user', UserRound)}</label>
+              <label><SimCaption field="authenticationMethod">Authentication Method</SimCaption>{select('authenticationMethod', authenticationMethods)}</label>
+              <label><SimCaption field="user">{tr('Nom d’utilisateur')}</SimCaption>{input('user', UserRound)}</label>
             </ExecutionFields>}
         </div>
         {(!tab || result) && <div className="resultSection">
@@ -533,7 +538,7 @@ export function Generator({ insert, create }) {
           <input autoFocus value={rule.name} onChange={(e) => change({ name: e.target.value })} />
         </label>
         <label>
-          {tr('Déclencheur')}
+          <SimCaption field="trigger">{tr('Déclencheur')}</SimCaption>
           <Select
             options={[...triggers, 'ANY']}
             value={rule.trigger}

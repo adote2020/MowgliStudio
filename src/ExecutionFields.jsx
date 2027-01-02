@@ -1,6 +1,8 @@
 import React from 'react'
 import { ChevronRight, Fingerprint, Braces, Workflow } from 'lucide-react'
 import { tr } from './i18n.js'
+import { SimCaption } from './SimCaption.jsx'
+import { executionCalls } from './simulationCalls.js'
 import { authStates, executionDefaults, jsonFields, readObject, sections } from './executionSettings.js'
 
 const states = {
@@ -19,7 +21,7 @@ function ObjectField({ name, value, set }) {
   try { readObject(name, value) } catch (e) { error = e.message }
   return <div className="simObject">
     <div className="row">
-      <label htmlFor={'execution-' + name}>{tr(label)}</label>
+      <label htmlFor={'execution-' + name}><SimCaption calls={executionCalls[name]}>{tr(label)}</SimCaption></label>
       <div className="spacer" />
       {!value.trim() && <button className="textBtn" onClick={() => set(example)}>{tr('Insérer un exemple')}</button>}
     </div>
@@ -38,17 +40,17 @@ export function ExecutionFields({ tab, value = {}, change, children }) {
     if (Object.hasOwn(jsonFields, name))
       return <ObjectField key={name} name={name} value={v} set={set} />
     if (name === 'state')
-      return <label key={name}>{tr(label)}
+      return <label key={name}><SimCaption calls={executionCalls[name]}>{tr(label)}</SimCaption>
         <select value={v} onChange={e => set(e.target.value)}>
           {authStates.map(key => <option key={key} value={key}>{tr(states[key])}</option>)}
         </select>
       </label>
     if (typeof v === 'boolean')
       return <label key={name} className="simFlag">
-        <input type="checkbox" checked={v} onChange={e => set(e.target.checked)} />{tr(label)}
+        <input type="checkbox" checked={v} onChange={e => set(e.target.checked)} /><SimCaption calls={executionCalls[name]}>{tr(label)}</SimCaption>
       </label>
     const numeric = typeof v === 'number'
-    return <label key={name}>{tr(label)}
+    return <label key={name}><SimCaption calls={executionCalls[name]}>{tr(label)}</SimCaption>
       <input spellCheck={false} autoComplete="off" type={numeric ? 'number' : 'text'} value={v}
         disabled={name.startsWith('failure') && current.state !== 'Failed'}
         onFocus={e => { if (numeric) e.target.select() }}

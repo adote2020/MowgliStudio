@@ -69,7 +69,8 @@ test('Clé absente ou vide, casse, branches ignorées et réinitialisation entre
   }
 })
 
-test('Clés calculées et mémoire partagée entre CALL, INCLUDE, points d’arrêt et Ruleset', () => {
+test('Clés calculées et mémoire partagée entre CALL, INCLUDE, points d’arrêt et Ruleset', t => {
+  t.mock.method(performance, 'now', () => 0) // Comparer les deux exécutions à horloge constante.
   const files = {
     'p.mwg': 'ROUTINE P ON ANY { MWG.ConnectionVariablesAdd("test." + "a", "1") CALL "Appel" INCLUDE "Enfant" }',
     'appel.mwg': 'ROUTINE Appel ON () { MWG.ConnectionVariablesAdd("test.a", MWG.ConnectionVariablesGet("test.a")+"2") }',

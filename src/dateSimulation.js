@@ -56,6 +56,41 @@ function utcRange(date, range) {
   return start <= end ? start <= t && t <= end : t >= start || t <= end
 }
 
+function dayInRange(day, text, min, max) {
+  const invalid = () => Error(tr('Plage de jours invalide') + ' · ' + min + '–' + max)
+  let present = false
+  for (const token of text.split(',')) {
+    const match = /^(\d{1,3})(?:-(\d{1,3}))?$/.exec(token)
+    if (!match) throw invalid()
+    const from = +match[1], to = Number(match[2] ?? match[1])
+    if (from < min || to > max || from > to) throw invalid()
+    if (day >= from && day <= to) present = true
+  }
+  return present
+}
+
+// La référence utilise des dates anglaises et l’exemple utilise des heures seules.
+function gmtRange(instant, from, to) {
+  const invalid = () => Error(tr('Plage GMT invalide.'))
+  const clock = /^\d\d:\d\d(?::\d\d)?$/
+  if (clock.test(from) && clock.test(to)) return utcRange(instant, from + '-' + to)
+  function parse(text, last) {
+    const parts = /^(?:(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun), )?(\d{1,2}) ([A-Za-z]+) (\d{4}) (\d{1,2}):(\d\d)(?::(\d\d))?(?: (AM|PM))?(?: GMT)?$/i.exec(text.trim())
+    if (!parts) throw invalid()
+    const [,day,word,year,h,m,s,period] = parts
+    const month = months.findIndex(name => [name,name.slice(0,3)].some(v => v.toLowerCase() === word.toLowerCase()))
+    if (month < 0 || (period && (+h < 1 || +h > 12))) throw invalid()
+    const hour = period ? +h % 12 + (period.toUpperCase() === 'PM' ? 12 : 0) : +h
+    const date = year + '-' + pad(month+1) + '-' + pad(day)
+    const time = pad(hour) + ':' + m + ':' + (s ?? (last ? '59' : '00'))
+    try { return parseInstant(date + 'T' + time, 0) + (last ? 999 : 0) }
+    catch { throw invalid() }
+  }
+  const start = parse(from,false), end = parse(to,true)
+  if (start > end) throw invalid()
+  return start <= instant && instant <= end
+}
+
 function stamp(seconds) {
   const d = new Date(seconds * 1000)
   if (!validDate(d)) throw Error(tr('Horodatage Unix hors plage.'))
@@ -106,14 +141,17 @@ export function dateAPI(ctx) {
   // Un seul instant par transaction, partagé avec les sous-routines et le débogueur.
   const { zone, instant, offset, local } = simulationClock(ctx)
   const format = pattern => formatDate(pattern, local, offset)
+  const first = new Date(local)
+  first.setUTCMonth(0,1)
+  const dayIndex = (local - first) / 86400000
   return {
+    'MWG.DayOfMonthIsInRange': text => dayInRange(local.getUTCDate(), text, 1, 31),
+    'MWG.DayOfWeekIsInRange': text => dayInRange(local.getUTCDay(), text, 0, 6),
+    'MWG.DayOfYearIsInRange': text => dayInRange(dayIndex, text, 0, 365),
+    'MWG.GMTTimeIsInRange': (from,to) => gmtRange(instant, from, to),
     'DateTime.DayOfMonth': () => local.getUTCDate(),
     'DateTime.DayOfWeek': () => local.getUTCDay() || 7,
-    'DateTime.DayOfYear': () => {
-      const first = new Date(local)
-      first.setUTCMonth(0,1)
-      return (local - first) / 86400000 + 1
-    },
+    'DateTime.DayOfYear': () => dayIndex + 1,
     'DateTime.GetLocalTimezoneOffset': () => offset * 60,
     'DateTime.Hour': () => local.getUTCHours(),
     'DateTime.Minute': () => local.getUTCMinutes(),
