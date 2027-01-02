@@ -1,5 +1,6 @@
 import { currentLanguage, tr } from './i18n.js'
 import { CloudFields } from './CloudFields.jsx'
+import { ExecutionFields } from './ExecutionFields.jsx'
 import { coverageCsv, simulationLabels } from './coverage.js'
 import './simulator.css'
 import { sampleDNS } from './networkSimulation.js'
@@ -279,7 +280,8 @@ function HttpResult({ http }) {
   )
 }
 const simulatorTabs = {
-  request: 'Requête', client: 'Client', http: 'HTTP', cloud: 'Cloud', risk: 'Réputation',
+  request: 'Requête', client: 'Client', http: 'HTTP', context: 'Contexte',
+  cloud: 'Cloud', risk: 'Réputation', auth: 'Auth', properties: 'Propriétés',
 }
 export function Simulator({ ctx, setCtx, result, go, close, run, chooseCategories, chooseMedia, chooseNetwork, tab, selectTab, configuredId }) {
   const categories = simulatedCategories(ctx)
@@ -308,7 +310,8 @@ export function Simulator({ ctx, setCtx, result, go, close, run, chooseCategorie
       </div>
       {tab && <div className="simTabs">
         {Object.entries(simulatorTabs).map(([id, title]) =>
-          <button key={id} aria-pressed={tab === id} onClick={() => selectTab(id)}>{tr(title)}</button>)}
+          <button key={id} aria-pressed={tab === id} title={tr(id === 'auth' ? 'Authentification' : title)}
+            onClick={() => selectTab(id)}>{tr(title)}</button>)}
       </div>}
       <div className="simScroll" key={tab || 'compact'}>
         <div className="fields">
@@ -447,6 +450,11 @@ export function Simulator({ ctx, setCtx, result, go, close, run, chooseCategorie
           </>}
           {(tab === 'cloud' || tab === 'risk') && <CloudFields
             value={ctx.cloud} configuredId={configuredId} change={set('cloud')} reputation={tab === 'risk'} />}
+          {['context', 'auth', 'properties'].includes(tab) &&
+            <ExecutionFields tab={tab} value={ctx.execution} change={set('execution')}>
+              <label>Authentication Method{select('authenticationMethod', authenticationMethods)}</label>
+              <label>{tr('Nom d’utilisateur')}{input('user', UserRound)}</label>
+            </ExecutionFields>}
         </div>
         {(!tab || result) && <div className="resultSection">
           <div className="sectionTitle">

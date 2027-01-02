@@ -1,0 +1,20 @@
+ROUTINE Contexte_Auth ON ANY {
+    DEBUG(MWG.CycleName())
+    DEBUG(MWG.AuthenticationMethod())
+    IF MWG.AuthenticationFailed() THEN {
+        DEBUG(MWG.AuthenticationFailureID())
+        MWG.Block(MWG.AuthenticationFailureMessage())
+    }
+
+    MWG.SetPropertyLongValue("demo.limit", 25)
+    MWG.SetUserDefinedInitDone()
+    MWG.InternalParameterList params = MWG.CreateParams("alice")
+    params = MWG.Add(params, "EU")
+    DEBUG(MWG.GetNumberProperty("demo.limit"))
+    DEBUG(MWG.GetPropertyValueWithConfig(MWG.InternalSetting, "demo.limit"))
+    DEBUG(MWG.GetPropertyValue("demo.role", params))
+
+    IF MWG.IsAuthenticated() THEN {
+        MWG.Allow("Authenticated")
+    }
+}

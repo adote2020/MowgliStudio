@@ -165,7 +165,7 @@ test('Référence · état par signature, variantes et cas configurables', () =>
   assert.deepEqual(status('MWG.CloudServiceID'),['configurable'])
   assert.deepEqual(status('MWG.SetRaw'),['partial'])
   assert.deepEqual(status('MWG.Enable'),['partial','unavailable'])
-  assert.deepEqual(status('MWG.GetPropertyValue'),['available','unavailable'])
+  assert.deepEqual(status('MWG.GetPropertyValue'),['available','partial'])
   assert.deepEqual(status('RegExJSi.Add'),['available','available'])
   assert.deepEqual(status('RegExJSi.Search'),['available'])
   assert.deepEqual(status('TextLanguage'),['partial'])

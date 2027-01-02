@@ -307,7 +307,7 @@ Use **File → Import file…** to import [audit.mwg](exemples/root-policy/audit
 
 ### Initialize temporary variables
 
-You can call `MWG.SetUserDefinedVar`, `MWG.ConnectionVariablesAdd` and `MWG.SetPropertyValue` directly in **Root Policy**. An `IF … THEN` block is optional. Only writes in the selected branch take effect.
+You can call `MWG.SetUserDefinedVar`, `MWG.ConnectionVariablesAdd`, `MWG.SetPropertyValue`, `MWG.SetPropertyLongValue` and `MWG.SetUserDefinedInitDone` directly in **Root Policy**. An `IF … THEN` block is optional. Only writes in the selected branch take effect.
 
 ```mowgli
 MWG.SetUserDefinedVar("demo.doAllow", FALSE)
@@ -349,7 +349,7 @@ ROUTINE verif_category ON (Web.Request, Web.Response, EmbeddedObject) [enabled="
 }
 ```
 
-Both `enabled` and `prerun` accept `"true"` or `"false"`. Hover over the routine in **Outline** to see its `displayName`. Use `CALL "verif_category"` to call it. The simulator applies `enabled` and keeps `prerun` as metadata.
+Both `enabled` and `prerun` accept `"true"` or `"false"`. Hover over the routine in **Outline** to see its `displayName`. Use `CALL "verif_category"` to call it. The simulator applies `enabled`. `Utils.IsInPreRun()` reads `prerun` from the active routine and defaults to `false`. This setting does not change rule order.
 
 ### Enable a rule and choose its triggers
 
@@ -544,7 +544,7 @@ The **Connection** badge identifies these values in **Variables** and **Debug**.
 
 ### Change the username and transaction properties
 
-`MWG.SetUserName` immediately changes the value returned by `MWG.Username()`. The new name remains available in routines invoked through `CALL`, children run through `INCLUDE` and later rules in the ruleset. An empty name makes `MWG.IsAuthenticated()` return false. Each new simulation starts with the username entered in the panel.
+`MWG.SetUserName` immediately changes the value returned by `MWG.Username()`. The new name remains available in routines invoked through `CALL`, children run through `INCLUDE` and later rules in the ruleset. In **Based on username** mode, an empty name makes `MWG.IsAuthenticated()` return false. Each new simulation starts with the username entered in the panel.
 
 ```mowgli
 MWG.SetPropertyValue("demo.originalUser", MWG.Username())
@@ -555,7 +555,7 @@ DEBUG(MWG.GetStringProperty("demo.originalUser"))
 DEBUG(MWG.GetPropertyValue("demo.role").ToString())
 ```
 
-`MWG.SetPropertyValue` creates or replaces a `STRING`, `BOOLEAN`, `NUMBER`, `Net.IP` or `VECTOR<STRING>` property. Keys are case-sensitive. Properties remain independent of user-defined and connection variables even when their keys match. Each new simulation starts with no stored properties.
+`MWG.SetPropertyValue` creates or replaces a `STRING`, `BOOLEAN`, `NUMBER`, `Net.IP` or `VECTOR<STRING>` property. Keys are case-sensitive. Properties remain independent of user-defined and connection variables even when their keys match. Each simulation starts with the properties entered in the panel.
 
 `MWG.GetPropertyValue("key")` returns an `MWG.InternalVariant`. Use `Valid` to check for a key, `ToIPAddress` for an IP address and `ToStringVector` for a vector. You can also read a value with `MWG.GetStringProperty`, `MWG.GetBooleanProperty` or `MWG.GetNumberProperty`. The **Property** badge identifies values in **Variables** and **Debug**. Click the eye to track a property in **Watch**.
 
@@ -615,6 +615,9 @@ Click the flask in the left toolbar or choose **View → Simulator**. The panel 
 | Request | Trigger, target URL, clock, categories, media types and HTTP method |
 | Client | IP, hostname, network and DNS, SCP, authentication and groups |
 | HTTP | Headers, bodies, response status, version and proxy |
+| Context | Execution, processes, progress, errors and customer data |
+| Auth | Session, failure, IAM, SAML, MCP and IP identification |
+| Properties | Transaction values, configurations and parameterized responses |
 | Cloud | Service and application, categories, risk score, activity and groups |
 | Reputation | GTI score, URL risk, source, content, TIE score and RBI flags |
 
@@ -627,6 +630,19 @@ In a fresh context, choose **Cloud → Insert example** and run [Cloud_Risques.m
 - **Network and DNS** uses the local database. **Cloud** and **DCC** override this source for the target. The names `MWG.UrlCategorizedByCloundLookup` and `MWG.ApplicationHasUnverifiedRisc` follow the catalog. The `RBI.ApplyRiskyWebSettings` procedure only logs its options.
 
 Under **Help → MOWGLI reference**, click **Export coverage (CSV)** to get the visible signatures, their type, return value and status. Clear the filters to export the entire catalog.
+
+### Test execution context, authentication and properties
+
+1. Select `Web.Request` in **Request**. In **Auth**, choose `SAML`, enter `alice` and select **Authenticated**.
+2. In **Properties**, click **Insert example** in each of the three empty fields. Run [Contexte_Auth.mwg](exemples/Contexte_Auth.mwg). The console shows `Request`, `SAML`, `25`, `50` and `Reader`. The rule allows the request.
+3. In **Auth**, select **Failed**, enter `401` and `Denied`, then run again. The rule prints the code and blocks the request before reading the properties.
+
+**Use fictional data only.** Studio stores these fields in plain text in the browser and in exported projects. It does not contact an identity provider or verify SAML signatures.
+
+- **Context** supplies the simulated duration, last terminating rule, ruleset path and process information. `MWG.CycleName()` follows the trigger. To test an error, call `MWG.SetErrorHandler("Fallback")` followed by `Error.Throw(401, "Auth", "Denied")`. A routine such as `ROUTINE Fallback ON (Error) { DEBUG(Error.Message()) }` can then read the error within the same transaction.
+- **Auth** shares the username and method with **Client**. **Based on username** follows changes made by `MWG.SetUserName`. Other states stay fixed. SAML uses the supplied attributes and domains. To accept a response, enable the corresponding option, leave the SAML error empty and pass a method, issuer and response. MCP compares the customer ID with the allowed ID. IP identification uses the first matching network.
+- **Properties** accepts three JSON objects. Use `{"demo.limit":25}` for the transaction, `{"MWG.InternalSetting":{"demo.limit":50}}` for a configuration and `{"demo.role":[{"args":["alice","EU"],"value":"Reader"}]}` for a parameterized response. Add `"config":"MWG.InternalSetting"` to the response if the call uses that configuration.
+- Build the arguments in order with `MWG.CreateParams` followed by `params = MWG.Add(params, value)`. Studio checks for an exact response first, then a named parameter, then the configuration and finally the transaction. Writes remain visible across `CALL`, `INCLUDE` and subsequent rules in the ruleset.
 
 ### Simulate networking and DNS
 
@@ -729,7 +745,7 @@ Exported projects include HTTP headers and bodies. Use fictional cookies and tes
 
 ### Check simulation support in the reference
 
-Open **Help → MOWGLI reference**. Combine the simulation filter with a search and the **Functions** or **Procedures** filter. Each badge applies to one exact signature. For example, `MWG.Add` is available for HTTP headers and unavailable for internal parameter lists.
+Open **Help → MOWGLI reference**. Combine the simulation filter with a search and the **Functions** or **Procedures** filter. Each badge applies to one exact signature. For example, `MWG.Add` is available for HTTP headers and internal parameter lists.
 
 | Badge | Meaning |
 |---|---|

@@ -53,7 +53,8 @@ export function lex(src, lists = [], includeComments = false) {
   return out
 }
 export const ROOT_POLICY = 'Root Policy'
-const temporaryWriters = new Set(['MWG.SetUserDefinedVar', 'MWG.ConnectionVariablesAdd', 'MWG.SetPropertyValue'])
+const temporaryWriters = new Set(['MWG.SetUserDefinedVar', 'MWG.ConnectionVariablesAdd', 'MWG.SetPropertyValue',
+  'MWG.SetPropertyLongValue', 'MWG.SetUserDefinedInitDone'])
 export const attributeNames = ['enabled', 'displayName', 'prerun']
 
 // Les déclarations visibles dépendent de l'ordre du Ruleset, pas de l'ordre des onglets.
@@ -378,7 +379,7 @@ function parse(src, lists, file, globals = [], configs = defaultConfigs, binding
       else if (node.kind === 'if') {
         for (const decl of node.declarations) declarations.set(decl.name, decl)
       } else if (node.kind !== 'exec' || node.x.kind !== 'call' || !temporaryWriters.has(node.x.name)) {
-        report(node.t, tr('Root Policy accepte les déclarations globales, MWG.SetUserDefinedVar, MWG.ConnectionVariablesAdd et MWG.SetPropertyValue, avec ou sans condition IF.'))
+        report(node.t, tr('Root Policy accepte les déclarations globales et les procédures d’initialisation de variables et de propriétés, avec ou sans condition IF.'))
       }
     }
     return declarations
@@ -805,11 +806,11 @@ export function staticKey(node) {
   return parts.join('')
 }
 
-function temporaryRefs(programs, writer) {
+function temporaryRefs(programs, ...writers) {
   const refs = new Map()
   for (const program of programs) {
     for (const call of program.calls) {
-      if (call.name !== writer || call.type !== 'VOID' || call.args.length !== 2) continue
+      if (!writers.includes(call.name) || call.type !== 'VOID' || call.args.length !== 2) continue
       const name = staticKey(call.args[0])
       if (!name) continue
       if (!refs.has(name)) refs.set(name, [])
@@ -898,7 +899,7 @@ function link(entry, programs, allRules = false, ruleset, members = ruleset?.mem
     routineRefs,
     userDefinedRefs: () => temporaryRefs(temporarySources, 'MWG.SetUserDefinedVar'),
     connectionRefs: () => temporaryRefs(temporarySources, 'MWG.ConnectionVariablesAdd'),
-    propertyRefs: () => temporaryRefs(temporarySources, 'MWG.SetPropertyValue'),
+    propertyRefs: () => temporaryRefs(temporarySources, 'MWG.SetPropertyValue', 'MWG.SetPropertyLongValue'),
     includes,
     rootPrograms,
     ruleset,

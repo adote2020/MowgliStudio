@@ -149,8 +149,13 @@ export function ProjectTransfer({ current, source, replace, close }) {
               type="button"
               className="textBtn"
               onClick={() => {
-                download(current, defaultName() + tr('-sauvegarde'))
-                setBackup(true)
+                try {
+                  download(current, defaultName() + tr('-sauvegarde'))
+                  setBackup(true)
+                  setError('')
+                } catch (e) {
+                  setError(e.message)
+                }
               }}
             >
               <Download />

@@ -6,6 +6,8 @@ const temporary = new Map([
   ['MWG.SetUserDefinedVar', ['user', true]],
   ['MWG.UserDefinedVar', ['user', false]],
   ['MWG.SetPropertyValue', ['property', true]],
+  ['MWG.SetPropertyLongValue', ['property', true]],
+  ['MWG.GetPropertyValueWithConfig', ['property', false]],
   ['MWG.GetPropertyValue', ['property', false]],
   ['MWG.GetBooleanProperty', ['property', false]],
   ['MWG.GetNumberProperty', ['property', false]],
@@ -77,7 +79,7 @@ export function symbolAt({ files, file, lists = [], configs, groups = [], active
     }
     for (const call of p.calls) {
       if (index.has(call.name)) add(symbol('catalog', call.name), { from: call.from, to: call.nameEnd })
-      const key = call.args[0]
+      const key = call.args[call.name === 'MWG.GetPropertyValueWithConfig' ? 1 : 0]
       const lookup = lookups.get(call.name)
       const temp = temporary.get(call.name)
       if (!key || !(lookup || temp)) continue

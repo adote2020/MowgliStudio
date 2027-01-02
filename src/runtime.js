@@ -1,5 +1,6 @@
 import { httpTransaction } from './httpSimulation.js'
 import { cloudAPI } from './cloudSimulation.js'
+import { executionAPI, Setting, ParameterList, PolicyError, readProperty, variant } from './executionSimulation.js'
 import { createNetwork, networkFunctions } from './networkSimulation.js'
 import { dateAPI } from './dateSimulation.js'
 import { DataRef, encodingAPI } from './encodingSimulation.js'
@@ -39,11 +40,6 @@ const activations = new Set([
   'MWG.SetSSLClientContextFwdProxy',
   'MWG.SetSSLClientContextRevProxy',
 ])
-class Setting {
-  constructor(id) {
-    this.id = id
-  }
-}
 function display(v) {
   if (v instanceof DataRef) return v.toString()
   if (v instanceof InternalVariant) return display(v.value)
@@ -177,7 +173,7 @@ export function parseClientInfo(text) {
   return { value }
 }
 
-function localAPI(c, stop, trace, compileRegex, configs = []) {
+function localAPI(c, stop, trace, compileRegex, configs = [], state = {}) {
   const http = httpTransaction(c, stop, trace)
   const network = createNetwork(c, http, trace)
   const { url, current, isResponse, full } = http
@@ -191,11 +187,9 @@ function localAPI(c, stop, trace, compileRegex, configs = []) {
     .flatMap((line) => (/^\s*CN\s*=/i.test(line) ? [line] : line.split(',')))
     .map((group) => group.trim())
     .filter(Boolean)
-  const initial = c.trigger === 'EmbeddedObject' ? c.initial : c.trigger
   const vec = (a, v) => sortVector(v, sorted.has(a))
   return {
-    Trigger: () => c.trigger,
-    InitialTrigger: () => initial,
+    ...executionAPI(c, state, () => username, clientInfo.value, trace),
     ...http.api,
     ...network.api,
     ...cloudAPI(c, http, configs.find(config => config.id === cloudServiceId)?.value, trace),
@@ -215,7 +209,6 @@ function localAPI(c, stop, trace, compileRegex, configs = []) {
         throw Error(tr('Catégorie URL simulée absente. Sélectionnez au moins une catégorie dans le simulateur.'))
       return categories[0]
     },
-    'MWG.AuthenticationMethod': () => c.authenticationMethod ?? defaults.authenticationMethod,
     'MWG.Username': () => username,
     'MWG.SetUserName': (value) => {
       // Ignorer les substituts isolés qui ne représentent pas du texte UTF-8 valide.
@@ -223,7 +216,6 @@ function localAPI(c, stop, trace, compileRegex, configs = []) {
       trace('MWG.SetUserName · ' + quoted(username) + ' → ' + quoted(value))
       username = value
     },
-    'MWG.IsAuthenticated': () => !!username,
     'MWG.UserGroups': () => [...userGroups],
     'MWG.SetUserGroups': (groups) => {
       userGroups = [...groups]
@@ -339,13 +331,15 @@ function vectorOperation(name, args) {
 
 function unsupportedOverload(name, args) {
   const [first] = args
-  if (name === 'MWG.Add') return first !== 'MWG.HeaderMap'
   if (name === 'Contains') return first === 'UCE.FileTransferControlList'
-  if (name === 'MWG.GetPropertyValue') return args.length !== 1
   return false
 }
 
 const interpreterCalls = new Set([
+  'MWG.CreateParams', 'MWG.SetPropertyLongValue', 'MWG.SetUserDefinedInitDone', 'Utils.IsInPreRun',
+  'MWG.CycleName', 'MWG.CycleTopName', 'MWG.AuthenticationSetRealm', 'MWG.AuthenticationSetMethod',
+  'MWG.AuthenticationSetToken', 'MWG.SAMLSetRelayState', 'MWG.SetEnduserMessageLanguage',
+  'MWG.EnableAgentlessPopup', 'LogExecutionError',
   'Get', 'Join', 'ToRegExJSi', 'RegExJSi.ToString', 'ContainsMatch', 'RoutineName', 'DEBUG',
   'MWG.SetUserDefinedVar', 'MWG.UserDefinedVar', 'MWG.SetPropertyValue', 'MWG.GetPropertyValue',
   'MWG.GetStringProperty', 'MWG.GetBooleanProperty', 'MWG.GetNumberProperty',
@@ -353,7 +347,9 @@ const interpreterCalls = new Set([
   'MWG.ConnectionVariablesRemove', 'MWG.LAST_USED_config', 'MWG.ToMWGSetting',
 ])
 const cloudMethods = new Set(Object.keys(cloudAPI(defaults, { url: defaults.url })))
+const executionMethods = new Set(Object.keys(executionAPI(defaults, {}, () => '', {})))
 const configurable = new Set([
+  ...[...executionMethods].filter(name => !interpreterCalls.has(name)),
   ...cloudMethods,
   ...networkFunctions,
   'DateTime.DayOfMonth', 'DateTime.DayOfWeek', 'DateTime.DayOfYear', 'DateTime.GetLocalTimezoneOffset',
@@ -370,6 +366,10 @@ const configurable = new Set([
   'MWG.Url', 'MWG.CommandName', 'MediaType.Ensured', 'MediaType.NotEnsured', 'Trigger', 'InitialTrigger',
 ])
 const approximations = new Set([
+  'MWG.GetPropertyValueWithConfig', 'MWG.SetErrorHandler', 'Error.Throw', 'MWG.LoggingSetStorageRegion',
+  'MWG.SAMLCreateAuthnRequest', 'MWG.SAMLParseAuthnResponse', 'MWG.GetSAMLConfiguration',
+  'MWG.SAMLGetRequestSetting', 'MWG.SAMLGetResponseSetting', 'MCP.Authenticate', 'MCP.GetSetting',
+  'MWG.AuthenticationAddMethod', 'MWG.AuthenticationClearMethodList', 'MWG.AuthenticationClearNTLMCache',
   'MWG.SetApplicationActivity', 'MWG.ServiceAndActivityContained', 'RBI.ApplyRiskyWebSettings',
   'MWG.SetNextHopAddresses',
   'DateTime.ToString', 'DateTime.DateToString', 'DateTime.TimeToString',
@@ -385,6 +385,7 @@ const approximations = new Set([
 ])
 let apiNames
 export function simulationStatus({ name, args }) {
+  if (name === 'MWG.GetPropertyValue' && args.length === 2) return 'partial'
   if (vectorOperation(name, args)) return 'available'
   if (unsupportedOverload(name, args)) return 'unavailable'
   if (activations.has(name)) return settingTypes.includes(args[0]) ? 'partial' : 'unavailable'
@@ -472,11 +473,13 @@ function* interpret(program, ctx, control) {
   const userDefined = new Map()
   const connection = new Map()
   const properties = new Map()
+  const state = {}
   const writers = new Map([
     ['MWG.SetUserDefinedVar', { store: userDefined, flag: 'userDefined', change: 'changedUserDefined' }],
     ['MWG.ConnectionVariablesAdd', { store: connection, flag: 'connection', change: 'changedConnection' }],
     ['MWG.SetPropertyValue', { store: properties, flag: 'property', change: 'changedProperty' }],
   ])
+  writers.set('MWG.SetPropertyLongValue', writers.get('MWG.SetPropertyValue'))
   const directories = new Map()
   // Les variables et instantanés gardent le motif lisible. Le moteur reste local à la simulation.
   let lastRegex
@@ -706,7 +709,13 @@ function* interpret(program, ctx, control) {
       return
     }
     if (name === 'MWG.UserDefinedVar') return userDefined.get(params[0])?.value
-    if (name === 'MWG.GetPropertyValue' && params.length === 1) return properties.get(params[0])?.value
+    if (name === 'MWG.CreateParams') return new ParameterList(params)
+    if (name === 'MWG.Add' && args[0].type === 'MWG.InternalParameterList') {
+      if (!(params[0] instanceof ParameterList)) throw Error(tr('Initialisez la liste avec MWG.CreateParams().'))
+      return params[0].add(params[1])
+    }
+    if (name === 'MWG.GetPropertyValue')
+      return readProperty(state.settings, properties, params[0], params[1])
     if (name === 'MWG.GetStringProperty' || name === 'MWG.GetBooleanProperty' || name === 'MWG.GetNumberProperty') {
       const entry = properties.get(params[0])
       return entry ? convertVariant(node.type, entry.value, display, blank) : fixture(node, params, () => blank(node.type))
@@ -739,6 +748,8 @@ function* interpret(program, ctx, control) {
     if (config instanceof Setting) {
       if (name === 'MWG.ToMWGSetting') return config
       lastSetting = config
+      if (name === 'MWG.GetPropertyValueWithConfig')
+        return readProperty(state.settings, properties, params[1], params[2], config.id)
       if (name === 'MWG.GetUserAzureGroups') {
         if (!directories.has(config.id)) {
           const setting = program.configs.find((item) => item.id === config.id)
@@ -750,6 +761,8 @@ function* interpret(program, ctx, control) {
       }
       if (name === 'MWG.UrlCategories') return fixture(node, params, () => api[name](...params))
       if (activations.has(name)) {
+        if (name === 'MWG.EnableProgressPage') state.progress = true
+        if (name === 'MWG.EnableDataTrickling') state.trickling = true
         const title = tr('Simulation locale · ') + name + ' · ' + config.id
         trace(title, snapshot(title))
         return
@@ -783,6 +796,9 @@ function* interpret(program, ctx, control) {
     if (unsupportedOverload(name, types))
       throw Error(name + tr(' · surcharge non simulée localement.'))
     // Conserver les réponses explicites des anciens projets jusqu’à la configuration du simulateur.
+    if (!ctx.execution && ctx.fixtures?.trim() && executionMethods.has(name) && params.length <= 1 &&
+        node.type !== 'VOID' && !['Trigger','InitialTrigger','MWG.IsAuthenticated','MWG.AuthenticationMethod'].includes(name))
+      return fixture(node, params, () => api[name](...params))
     if (!ctx.cloud && ctx.fixtures?.trim() && cloudMethods.has(name) && params.length <= 1 && node.type !== 'VOID')
       return fixture(node, params, () => api[name](...params))
     if (!ctx.network && ctx.fixtures?.trim() && networkFunctions.includes(name) && params.length <= 1)
@@ -793,6 +809,7 @@ function* interpret(program, ctx, control) {
       if (a instanceof Map) return a.has(k) ? a.get(k) : blank(node.type)
       return Object.hasOwn(a,k) ? a[k] : blank(node.type)
     }
+    if (name === 'Error.Throw') state.throwToken = node.t
     const v = api[name](...params)
     if (name === 'MWG.Set' || name === 'MWG.SetRaw') {
       if (!params[0] && args[0].kind === 'var') save({ ...args[0], kind: 'assign' }, v)
@@ -821,8 +838,7 @@ function* interpret(program, ctx, control) {
     current = program.line(n.t.from)
     snapshot(n.name + ' = ' + quoted(value), { changed: n.name })
   }
-  function* invoke(n) {
-    const name = evaluate(n.x)
+  function* invoke(n, name = evaluate(n.x)) {
     current = program.line(n.t.from)
     const child = n.kind === 'INCLUDE'
     const target = child
@@ -877,7 +893,7 @@ function* interpret(program, ctx, control) {
     return result
   }
   function matchesTrigger(n) {
-    return n.events.includes(ctx.trigger) || n.events.includes('ANY')
+    return n.events.includes(state.inError ? 'Error' : ctx.trigger) || n.events.includes('ANY')
   }
   // Les blocs IF et LOOP partagent la file de leur routine. Chaque appel a sa propre file.
   function* runScope(body) {
@@ -900,6 +916,8 @@ function* interpret(program, ctx, control) {
     const leave = flow.enter(n.name, program.file, current, link)
     if (frames.length >= 40) throw Error(tr('Trop d’appels imbriqués.'))
     frames.push(n.name)
+    const previousPreRun = state.prerun
+    state.prerun = n.attributes?.prerun?.toLowerCase() === 'true'
     yield* checkpoint(n)
     visited++
     const title = 'Routine ' + n.name
@@ -907,6 +925,7 @@ function* interpret(program, ctx, control) {
     const result = yield* block(n.body, n)
     leave(result?.kind === 'END' ? 'end' : 'done')
     frames.pop()
+    state.prerun = previousPreRun
     if (result?.kind === 'END') {
       if (result.target === n.name || result.target === 1) return
       if (typeof result.target === 'number') return { ...result, target: result.target - 1 }
@@ -1034,7 +1053,12 @@ function* interpret(program, ctx, control) {
       trace(title, snapshot(title))
     }
     if (!program.valid) throw Error(tr('Corrigez les erreurs avant la simulation.'))
-    api = localAPI(ctx, stop, trace, compileRegex, program.configs)
+    api = localAPI(ctx, stop, trace, compileRegex, program.configs, state)
+    for (const [name, raw] of Object.entries(state.settings.properties)) {
+      const value = variant(raw)
+      const info = { name, type: value.type, value: shorten(display(value)), property: true }
+      properties.set(name, { value, info })
+    }
     fixture = readFixtures(ctx.fixtures, trace)
     if (program.policy?.roots.length) {
       const entry = program
@@ -1075,9 +1099,22 @@ function* interpret(program, ctx, control) {
         ? tr('Toutes les règles sont désactivées')
         : tr('Aucune routine pour ') + ctx.trigger
   } catch (e) {
+    if (e instanceof PolicyError && state.handler && !state.inError) {
+      state.inError = true
+      state.errorId = e.id
+      state.error = e.message
+      const title = 'Error.Throw · ' + e.id + ' · ' + e.category + ' · ' + e.message
+      trace(title, snapshot(title), 'warn')
+      try {
+        yield* invoke({ kind: 'CALL', t: state.throwToken }, state.handler)
+        e = done
+      } catch (next) {
+        e = next
+      }
+    }
     if (e !== done) {
       decision = 'unknown'
-      reason = e.message
+      reason = e instanceof PolicyError ? 'Error.Throw · ' + e.id + ' · ' + e.category + ' · ' + e.message : e.message
     }
   }
   // Ne pas masquer les variables locales du dernier instantané de routine par les seules globales.

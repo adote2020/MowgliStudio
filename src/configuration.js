@@ -8,7 +8,8 @@ export const cloudServiceId = 'MWG.CloudServiceID'
 export const settingTypes = [
   internal,
   ...[...types]
-    .filter((t) => t !== internal && (t.endsWith('Setting') || t === 'MWG.SAMLConfiguration' || t === applicationType))
+    .filter((t) => t !== internal && (t.endsWith('Setting') || t === 'MWG.SAMLConfiguration' ||
+      t === 'MWG.SAMLDomainAuthentication' || t === 'MWG.IPRangeAuthentication' || t === applicationType))
     .sort(),
 ]
 
@@ -41,6 +42,8 @@ const descriptions = {
   ProgressPageSetting: 'Page de progression',
   ProxyControlSetting: 'Contrôle du proxy',
   SAMLConfiguration: 'Configuration SAML',
+  SAMLDomainAuthentication: 'Authentification par domaine SAML',
+  IPRangeAuthentication: 'Authentification par plage IP',
   SafeSearchEnforcerSetting: 'Filtrage SafeSearch',
   SamlAuthnRequestSetting: 'Requête d’authentification SAML',
   SamlAuthnResponseSetting: 'Réponse d’authentification SAML',

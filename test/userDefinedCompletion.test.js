@@ -28,6 +28,14 @@ function suggest(source, files = sources, cache = new Map(), group) {
 }
 const labels = (r) => r.options.map((o) => o.label).sort()
 
+test('Les propriétés numériques sont suggérées au second argument avec configuration', () => {
+  const files = { [ROOT_POLICY]: 'MWG.SetPropertyLongValue("demo.limit", 5)' }
+  const result = suggest('MWG.GetPropertyValueWithConfig(MWG.InternalSetting, "demo.l|")', files)
+  assert.deepEqual(labels(result), ['demo.limit'])
+  assert.equal(result.apply('demo.limit'), 'MWG.GetPropertyValueWithConfig(MWG.InternalSetting, "demo.limit")')
+  assert.deepEqual(labels(suggest('MWG.GetNumberProperty(|)', files)), ['demo.limit'])
+})
+
 test('Les clés initialisées dans Root Policy sont proposées dans la politique et dans les règles', () => {
   const files = { [ROOT_POLICY]: 'MWG.SetUserDefinedVar("flag", FALSE)\nIF TRUE THEN MWG.ConnectionVariablesAdd("mode", "")' }
   const root = analyzeProject(files, ROOT_POLICY)

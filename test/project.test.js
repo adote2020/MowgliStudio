@@ -44,6 +44,22 @@ test('Les paramètres Cloud et les réputations par URL suivent le projet', () =
   assert.equal(importProject(exportProject(workspace())).ctx.cloud, undefined)
 })
 
+test('Authentification, contexte et propriétés suivent le projet complet', () => {
+  const project = workspace()
+  project.ctx.execution = {
+    state: 'Failed', failureId: 401, failureMessage: 'Denied', customer: 'demo',
+    attributes: '{"email":"test@example.org"}', properties: '{"key":false}',
+  }
+  const saved = exportProject(project)
+  assert.deepEqual(importProject(saved).ctx.execution, project.ctx.execution)
+  const data = JSON.parse(saved)
+  data.simulation.execution.properties = '[]'
+  assert.throws(() => importProject(JSON.stringify(data)), /JSON/)
+  project.ctx.execution.properties = '[]'
+  assert.throws(() => exportProject(project), /JSON/)
+  assert.equal(importProject(exportProject(workspace())).ctx.execution, undefined)
+})
+
 function workspace() {
   const file = 'Contrôle accès.mwg'
   const files = {
