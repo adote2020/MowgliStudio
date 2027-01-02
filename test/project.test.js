@@ -8,6 +8,20 @@ import { analyzeProject, ROOT_POLICY } from '../src/language.js'
 import { simulate } from '../src/runtime.js'
 import { responseExamples, withExample } from '../src/internet.js'
 
+test('Les réglages des moteurs sont exportés, restaurés et validés par cycle', () => {
+  const project = workspace()
+  project.ctx.engines = {
+    common:{av:{infected:false},ssl:{days:-3},rbi:{licenses:3}},
+    request:{dlp:{terms:['Demo'],literal:true}},
+    response:{av:{infected:true,names:['Demo.TestFile']}},
+  }
+  const saved = exportProject(project)
+  assert.deepEqual(importProject(saved).ctx.engines, project.ctx.engines)
+  const invalid = JSON.parse(saved)
+  invalid.simulation.engines.response.av.infected = 'false'
+  assert.throws(() => importProject(JSON.stringify(invalid)), /moteur/)
+})
+
 test('La réponse Internet personnalisée survit à un export et un import complets', () => {
   const project = workspace()
   project.ctx = withExample(project.ctx, responseExamples[1])

@@ -1,5 +1,6 @@
 import { httpTransaction } from './httpSimulation.js'
 import { autoResponse } from './internet.js'
+import { engineAPI, engineConfigured, engineMethods, engineStatus } from './engineSimulation.js'
 import { cloudAPI } from './cloudSimulation.js'
 import { executionAPI, Setting, ParameterList, PolicyError, readProperty, variant } from './executionSimulation.js'
 import { createNetwork, networkFunctions } from './networkSimulation.js'
@@ -37,9 +38,6 @@ const activations = new Set([
   'MWG.EnableProgressPage',
   'MWG.EnableSafeSearchEnforcer',
   'MWG.SetInternalGTISettings',
-  'MWG.AntimalwareEnableStreamScanner',
-  'MWG.SetSSLClientContextFwdProxy',
-  'MWG.SetSSLClientContextRevProxy',
 ])
 function display(v) {
   if (v instanceof DataRef) return v.toString()
@@ -194,6 +192,7 @@ function localAPI(c, stop, trace, compileRegex, configs = [], state = {}) {
   return {
     ...executionAPI(c, state, () => username, clientInfo.value, trace),
     ...http.api,
+    ...engineAPI(c, http, trace),
     ...network.api,
     ...cloudAPI(c, http, configs.find(config => config.id === cloudServiceId)?.value, trace),
     ...dateAPI(c),
@@ -389,7 +388,8 @@ const approximations = new Set([
   'TextLanguage', 'ToVolumeString', 'ToBoolVector', 'ToHostAndCertificate',
 ])
 let apiNames
-export function simulationStatus({ name, args }) {
+export function simulationStatus({ name, args, result }) {
+  if (engineMethods.has(name)) return engineStatus(name, result)
   if (name === 'MWG.GetPropertyValue' && args.length === 2) return 'partial'
   if (vectorOperation(name, args)) return 'available'
   if (unsupportedOverload(name, args)) return 'unavailable'
@@ -801,6 +801,9 @@ function* interpret(program, ctx, control) {
     if (unsupportedOverload(name, types))
       throw Error(name + tr(' · surcharge non simulée localement.'))
     // Conserver les réponses explicites des anciens projets jusqu’à la configuration du simulateur.
+    if (ctx.fixtures?.trim() && engineMethods.has(name) && params.length <= 1 && node.type !== 'VOID' &&
+        !engineConfigured(ctx, name))
+      return fixture(node, params, () => api[name](...params))
     if (!ctx.execution && ctx.fixtures?.trim() && executionMethods.has(name) && params.length <= 1 &&
         node.type !== 'VOID' && !['Trigger','InitialTrigger','MWG.IsAuthenticated','MWG.AuthenticationMethod'].includes(name))
       return fixture(node, params, () => api[name](...params))

@@ -54,6 +54,17 @@
   font-weight: 600;
 }
 .simTabs button:hover { color: var(--text); }
+.simTabs .engineTab { grid-column: 1 / -1; }
+.enginePicker { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+.enginePicker button { padding: 9px 2px; color: var(--mid); font-size: 12px; }
+.enginePicker button[aria-pressed=true] { color: var(--accent); background: var(--active); font-weight: 600; }
+.enginePresets { display: flex; flex-wrap: wrap; gap: 7px; }
+.enginePresets .secondary { padding: 7px 10px; height: auto; font-size: 12px; }
+.engineSummary { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.engineSummary .textBtn { font-size: 12px; }
+.engineFields .simFlag { gap: 8px; }
+.engineFields .wideField { grid-column: 1/-1; }
+.simExpanded .engineFields textarea { min-height: 66px; }
 .simRun {
   padding: 14px 20px;
   border-top: 1px solid var(--border);

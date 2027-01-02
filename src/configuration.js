@@ -6,7 +6,7 @@ export const internal = 'MWG.InternalSetting'
 export const applicationType = 'MWG.ApplicationType'
 export const cloudServiceId = 'MWG.CloudServiceID'
 export const settingTypes = [
-  internal,
+  internal, 'RBI.ClipboardControlList', 'UCE.FileTransferControlList',
   ...[...types]
     .filter((t) => t !== internal && (t.endsWith('Setting') || t === 'MWG.SAMLConfiguration' ||
       t === 'MWG.SAMLDomainAuthentication' || t === 'MWG.IPRangeAuthentication' || t === applicationType))

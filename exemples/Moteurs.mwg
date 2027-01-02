@@ -1,0 +1,20 @@
+ROUTINE Moteurs ON (Web.Request, Web.Response) {
+    DEBUG(Trigger())
+    IF MWG.BodyInfected(MWG.AntimalwareSetting) THEN {
+        DEBUG(MWG.VirusNames(MWG.AntimalwareSetting))
+        MWG.Block("AV")
+    }
+    IF MWG.DLPClassificationMatches(MWG.DLPClassificationSetting) THEN {
+        DEBUG(MWG.DLPClassificationMatchedClassifications(MWG.DLPClassificationSetting))
+        MWG.Block("DLP")
+    }
+    IF RBI.MustBeIsolated() THEN {
+        MWG.Block("RBI")
+    }
+    DEBUG(RBI.IsInIsolation())
+    DEBUG(MWG.SSLServerProtocol())
+    IF MWG.ServerCertDaysExpired() < 0 THEN {
+        MWG.Block("SSL")
+    }
+    MWG.Allow("OK")
+}

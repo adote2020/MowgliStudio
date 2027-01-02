@@ -193,7 +193,7 @@ You can also initialize a typed object by putting its resource name in brackets,
 
 The simulator preserves JSON test values saved in older projects. A predefined result for a categorization engine takes precedence over the categories selected for that engine. The console reports which test values were used and flags invalid legacy JSON drafts that Studio ignored. **Reset context** restores all simulation settings to their defaults.
 
-The trace records supported activation calls such as `MWG.EnableContentInspection(MWG.EnableContentInspectionSetting)`. Studio does not decrypt traffic, run antivirus or DLP scans, or query GTI. An analysis with no available test result remains undetermined. In the simulator, `MWG.LAST_USED_config` refers to the most recent configuration object used during the current run.
+The trace records supported activation calls such as `MWG.EnableContentInspection(MWG.EnableContentInspectionSetting)`. Studio does not decrypt traffic, run antivirus or DLP scans, or query GTI. Configure mock results under **Simulator → Engines**. An analysis with no available test result remains undetermined. In the simulator, `MWG.LAST_USED_config` refers to the most recent configuration object used during the current run.
 
 Your browser stores configuration declarations. Exported code contains only references to them. Check that the objects exist in SSE under the expected names before deployment. Keep secrets and private keys out of Studio.
 
@@ -482,7 +482,7 @@ Declare the `AI` and `Translator` routines in the project. After `INCLUDE "`, au
 
 ## What the simulator covers
 
-Each simulation starts with a fresh context for one event. You can start from the active file or run a set of top-level rules. Use snippets without a routine to test expressions or sequences of statements.
+Each simulation starts with a fresh context. By default, an allowed request is followed by a response in the same transaction. You can start from the active file or run a set of top-level rules. Use snippets without a routine to test expressions or sequences of statements.
 
 Local validation covers typed variables, VECTOR and MAP collections, operators, calls and overloads, dot notation, `IF/THEN/ELSE`, `FOR`, `LOOP`, `BREAK`, `CONTINUE`, `ROUTINE`, `CALL`, `END` and `EXIT`. The catalog combines 861 function signatures and 149 procedure signatures from the two Skyhigh references with generic operations from the language guide.
 
@@ -618,6 +618,7 @@ Click the flask in the left toolbar or choose **View → Simulator**. The panel 
 | Internet | Local response status, headers and body, eight examples |
 | Context | Execution, processes, progress, errors and customer data |
 | Auth | Session, failure, IAM, SAML, MCP and IP identification |
+| Engines | Antivirus, DLP, RBI and SSL / TLS for one cycle or all cycles |
 | Properties | Transaction values, configurations and parameterized responses |
 | Cloud | Service and application, categories, risk score, activity and groups |
 | Reputation | GTI score, URL risk, source, content, TIE score and RBI flags |
@@ -631,6 +632,25 @@ In a fresh context, choose **Cloud → Insert example** and run [Cloud_Risques.m
 - **Network and DNS** uses the local database. **Cloud** and **DCC** override this source for the target. The names `MWG.UrlCategorizedByCloundLookup` and `MWG.ApplicationHasUnverifiedRisc` follow the catalog. The `RBI.ApplyRiskyWebSettings` procedure only logs its options.
 
 Under **Help → MOWGLI reference**, click **Export coverage (CSV)** to get the visible signatures, their type, return value and status. Clear the filters to export the entire catalog.
+
+### Simulate security engines
+
+Open **Simulator → Engines**. Pick an engine and select a preset or edit a field to activate a scenario. Project exports include these settings. A call requiring a missing result remains undetermined unless the project already supplies a compatible test response for that object.
+
+To try [Moteurs.mwg](exemples/Moteurs.mwg) in a new project, leave automatic responses enabled.
+
+1. Under **All cycles**, choose **Antivirus → Clean file**, **DLP → No matches**, **RBI → Direct browsing** and **SSL / TLS → Valid certificate**. Run the simulation. Both cycles are allowed.
+2. Return to **Antivirus**, select **Web.Response**, then **Simulated threat**. The request passes. The response displays `Demo.TestFile` and the rule calls `MWG.Block("AV")`.
+3. Select **Restore shared settings** to remove the override. Editing a single cycle creates an independent copy of that engine’s settings. Changes to shared settings will no longer affect that copy.
+
+| Engine | Local behavior |
+|---|---|
+| Antivirus | `MWG.BodyInfected`, `MWG.VirusNames`, `MWG.MalwareProbability` and `MWG.AVMitreTags` read independent values. The scenario supplies the verdict. The rule decides whether to block or continue. |
+| DLP | Choose fixed results or **Search content**. In the latter mode, put `Internal only` in the Internet response body to test classification or `Restricted` for the dictionary. Literal searches ignore case. MWG calls inspect the body or a supplied string. `DLP.LocationMatch` can also inspect headers. |
+| RBI | Configure identifiers, seats and session state. `RBI.MustBeIsolated()` indicates that isolation was required but unavailable. Set URL and session risk under **Reputation**. |
+| SSL / TLS | Set protocols, ciphers, certificate details and chain status. An empty CN uses the URL host. Negative days indicate an expired certificate. A name such as `*.example.org` matches one subdomain level. |
+
+Local DLP masks are 1 for headers, 2 for the body (including simulated attachments) and 3 for both. Local severity levels range from 1 to 5, from `SeverityInfo` to `SeverityCritical`. Use the catalog functions in your code. Chain checks use the configured states. The console records requests to create incidents, save evidence or apply RBI controls. Studio does not send files, start remote sessions or validate real certificates. Use fictional data only.
 
 ### Simulate a web round trip
 

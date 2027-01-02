@@ -187,7 +187,7 @@ IF Overlaps(autorisees, actuelles) THEN MWG.Allow("Catégorie autorisée")
 
 Le simulateur conserve les valeurs de test JSON déjà enregistrées dans le projet. Si un résultat a été défini pour un moteur de catégorisation, il reste prioritaire sur les catégories sélectionnées pour ce moteur. La console signale les valeurs utilisées et les anciens brouillons JSON invalides, qui sont ignorés. Pour repartir des réglages par défaut, utilisez **Réinitialiser le contexte**. Cette action réinitialise tous les paramètres de simulation.
 
-Les activations prises en charge, comme `MWG.EnableContentInspection(MWG.EnableContentInspectionSetting)`, sont consignées dans la trace. Studio ne déchiffre aucun trafic et n’exécute ni antivirus, ni DLP, ni interrogation GTI. Une analyse sans résultat de test disponible reste indéterminée. La simulation de `MWG.LAST_USED_config` reprend le dernier objet utilisé au cours de cette exécution.
+Les activations prises en charge, comme `MWG.EnableContentInspection(MWG.EnableContentInspectionSetting)`, sont consignées dans la trace. Studio ne déchiffre aucun trafic et n’exécute ni antivirus, ni DLP, ni interrogation GTI. Configurer les résultats fictifs sous **Simulateur → Moteurs**. Une analyse sans résultat de test disponible reste indéterminée. La simulation de `MWG.LAST_USED_config` reprend le dernier objet utilisé au cours de cette exécution.
 
 Les déclarations de configuration sont conservées dans le navigateur. Les exports de code contiennent leurs références uniquement. Vérifier les noms et la disponibilité des objets sur SSE avant tout déploiement. Ne pas enregistrer de secrets ni de clés privées dans Studio.
 
@@ -472,7 +472,7 @@ Déclarez les routines `AI` et `Translator` dans le projet. Après `INCLUDE "`, 
 
 ## Ce que couvre la simulation
 
-Chaque simulation utilise un contexte neuf pour un seul événement. Le fichier actif ou l’ensemble des racines peuvent servir de point de départ. Les fragments sans routine sont acceptés pour tester une expression ou une suite d’instructions.
+Chaque simulation démarre avec un contexte neuf. Par défaut, la réponse suit la requête autorisée dans la même transaction. Le fichier actif ou l’ensemble des racines peuvent servir de point de départ. Les fragments sans routine sont acceptés pour tester une expression ou une suite d’instructions.
 
 La validation locale couvre notamment les variables typées, les collections VECTOR et MAP, les opérateurs, les appels et surcharges, la notation pointée, IF/THEN/ELSE, FOR, LOOP, BREAK, CONTINUE, ROUTINE, CALL, END et EXIT. Les 861 signatures de fonctions et 149 signatures de procédures extraites des deux références Skyhigh sont complétées par des opérations génériques du guide du langage.
 
@@ -608,6 +608,7 @@ Cliquer sur la fiole dans la barre de gauche ou choisir **Affichage → Simulate
 | Internet | Statut, en-têtes et corps de la réponse locale, huit exemples |
 | Contexte | Exécution, processus, progression, erreurs et données du client |
 | Auth | Session, échec, IAM, SAML, MCP et identification IP |
+| Moteurs | Antivirus, DLP, RBI et SSL / TLS, par cycle ou pour tous les cycles |
 | Propriétés | Valeurs de transaction, configurations et résultats par paramètres |
 | Cloud | Service et application, catégories, score de risque, activité et groupes |
 | Réputation | Score GTI, risque URL, source, contenu, score TIE et indicateurs RBI |
@@ -621,6 +622,25 @@ Pour un essai, dans un contexte neuf, choisir **Cloud → Insérer un exemple**,
 - La source **Réseau et DNS** utilise la base locale. **Cloud** et **DCC** remplacent cette source pour la cible. Les noms `MWG.UrlCategorizedByCloundLookup` et `MWG.ApplicationHasUnverifiedRisc` respectent le catalogue. La procédure `RBI.ApplyRiskyWebSettings` consigne uniquement les options dans la trace.
 
 Dans **Aide → Référence MOWGLI**, cliquer sur **Exporter la couverture (CSV)**. Le fichier contient les signatures visibles avec leur type, leur valeur de retour et leur statut. Effacer les filtres pour obtenir le catalogue complet.
+
+### Simuler les moteurs de sécurité
+
+Ouvrir **Simulateur → Moteurs**. Choisir un moteur puis un exemple, ou modifier un champ pour activer le scénario. Les réglages sont enregistrés avec le projet. Un appel qui exige un résultat absent reste indéterminé, sauf si le projet fournit déjà une réponse de test compatible par objet.
+
+Pour tester les deux cycles avec [Moteurs.mwg](exemples/Moteurs.mwg) dans un nouveau projet, laisser la réponse automatique activée.
+
+1. Pour **Tous les cycles**, sélectionner successivement **Antivirus → Fichier sain**, **DLP → Aucune correspondance**, **RBI → Navigation directe** et **SSL / TLS → Certificat valide**. Lancer la simulation. Les deux cycles sont autorisés.
+2. Revenir à **Antivirus**, choisir **Web.Response**, puis **Menace fictive**. La requête passe. La réponse affiche `Demo.TestFile` puis la règle appelle `MWG.Block("AV")`.
+3. Choisir **Rétablir les réglages communs** pour supprimer cette exception. Une modification propre à un cycle crée une copie indépendante des réglages de ce moteur. Tant que cette copie existe, les changements communs ne l’affectent plus.
+
+| Moteur | Comportement local |
+|---|---|
+| Antivirus | `MWG.BodyInfected`, `MWG.VirusNames`, `MWG.MalwareProbability` et `MWG.AVMitreTags` lisent des valeurs indépendantes. Le scénario fournit le verdict. La règle décide de bloquer ou de poursuivre. |
+| DLP | Choisir des résultats fixes ou **Recherche dans le contenu**. Pour ce dernier mode, placer `Internal only` dans le corps de la réponse Internet pour tester la classification ou `Restricted` pour le dictionnaire. La recherche littérale ignore la casse. Les appels MWG examinent le corps ou la chaîne fournie. `DLP.LocationMatch` peut aussi examiner les en-têtes. |
+| RBI | Configurer les identifiants, les licences et l’état de la session. `RBI.MustBeIsolated()` indique une isolation requise mais impossible. Les risques de l’URL et de la session se règlent sous **Réputation**. |
+| SSL / TLS | Renseigner les protocoles, les chiffrements, le certificat et sa chaîne. Le CN vide reprend l’hôte de l’URL. Un délai négatif signale une expiration. La correspondance avec `*.example.org` accepte un seul sous-domaine. |
+
+Les valeurs DLP locales utilisent les masques 1 (en-têtes), 2 (corps, qui représente aussi les pièces jointes) et 3 (ensemble), et des niveaux de 1 à 5 de `SeverityInfo` à `SeverityCritical`. Utiliser les fonctions du catalogue dans le code. Les contrôles de chaîne utilisent les états saisis. Les demandes d’incident, de collecte de preuves et de restrictions RBI sont consignées dans la console. Studio ne transmet aucun fichier, ne lance aucune session distante et ne valide aucun certificat réel. Utiliser uniquement des données fictives.
 
 ### Simuler l’aller-retour Web
 

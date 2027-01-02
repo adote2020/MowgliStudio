@@ -13,6 +13,11 @@ export const keywords =
     ' ',
   )
 export const help = {
+  'MWG.BodyInfected': 'Verdict local du moteur antivirus pour le cycle actif.',
+  'MWG.DLPClassificationMatches': 'Correspondances DLP simulées ou recherche littérale dans le texte.',
+  'MWG.DLPDictionaryMatches': 'Correspondances DLP simulées ou recherche littérale dans le texte.',
+  'RBI.IsInIsolation': 'État de la session isolée dans le simulateur.',
+  'MWG.ServerCertDaysExpired': 'Nombre de jours avant expiration du certificat simulé.',
   'MWG.ApplicationRisk': 'Score numérique de l’application, indépendant du niveau choisi dans le simulateur.',
   'MWG.ApplicationRiskType': 'Niveau de risque de l’application · High, Medium, Low ou Unverified.',
   'MWG.ApplicationHasUnverifiedRisc': 'Vrai si le risque de l’application est non vérifié.',

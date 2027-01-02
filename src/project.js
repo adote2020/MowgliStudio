@@ -12,6 +12,7 @@ import { categoryMapping } from './dataSimulation.js'
 import { simulationClock } from './dateSimulation.js'
 import { validateCloud } from './cloudSimulation.js'
 import { executionSettings } from './executionSettings.js'
+import { validateEngines } from './engineSettings.js'
 import { validateNetwork } from './networkSimulation.js'
 
 const format = 'mowgli-studio-project'
@@ -21,6 +22,7 @@ export const fontSizes = [12, 13, 14, 15, 16, 18, 20]
 
 export function exportProject({ files, file, tabs, lists, configs, ctx, settings, rulesets }) {
   if (ctx?.execution !== undefined) executionSettings(ctx.execution)
+  if (ctx?.engines !== undefined) validateEngines(ctx.engines)
   // Les onglets ne sont qu'une vue du projet. Les fichiers fermés peuvent aussi être appelés.
   return JSON.stringify(
     {
@@ -113,6 +115,7 @@ function restoreConfig(item) {
 function restoreContext(sim) {
   check(record(sim), tr('Paramètres de simulation manquants.'))
   const ctx = {}
+  if (sim.engines !== undefined) ctx.engines = validateEngines(sim.engines)
   if (sim.autoResponse !== undefined) {
     check(typeof sim.autoResponse === 'boolean', tr('Option de réponse automatique invalide.'))
     ctx.autoResponse = sim.autoResponse

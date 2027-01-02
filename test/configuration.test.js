@@ -21,7 +21,7 @@ function run(src, fixtures = {}, configs = defaultConfigs) {
 test('Modèles de configuration · types, déclarations, noms et exemples Skyhigh', () => {
   assert.equal(new Set(defaultConfigs.map((c) => c.id)).size, defaultConfigs.length)
   assert.equal(defaultConfigs.length, 48)
-  assert.equal(settingTypes.length, 35)
+  assert.equal(settingTypes.length, 37)
   for (const type of types)
     if (type.endsWith('Setting'))
       assert.ok(
