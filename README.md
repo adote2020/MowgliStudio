@@ -610,7 +610,7 @@ Cliquer sur la fiole dans la barre de gauche ou choisir **Affichage → Simulate
 | Internet | Statut, en-têtes et corps de la réponse locale, huit exemples |
 | Contexte | Exécution, processus, progression, erreurs et données du client |
 | Auth | Session, échec, IAM, SAML, MCP et identification IP |
-| UCE | Applications privées, détection par domaine, profils du terminal et tag initial |
+| UCE | Applications privées, profils du terminal, tag, IP de sortie et coaching |
 | Moteurs | Antivirus, DLP, RBI et SSL / TLS, par cycle ou pour tous les cycles |
 | Propriétés | Valeurs de transaction, configurations et résultats par paramètres |
 | Cloud | Service et application, catégories, score de risque, activité et groupes |
@@ -644,6 +644,26 @@ En **Détection par domaine**, `UCE.GetPrivateApp()` lit l’hôte de l’URL co
 Les **Profils du terminal** sont séparés par des virgules. Avec `Managed`, la règle de démonstration conserve le marquage initial. Sinon, elle appelle `UCE.MarkForRBI(app)`. Le marquage du moteur RBI peut également activer cet indicateur. Le tag défini avec `UCE.ApplyTagID` et le marquage temporaire persistent entre routines et jusqu’à la réponse Web. Chaque nouvelle simulation repart des valeurs configurées.
 
 Le projet conserve le catalogue, les profils et le choix de simulation. **Réinitialiser le contexte** conserve les applications et rétablit la détection automatique. Aucun connecteur, certificat ou navigateur distant n’est sollicité.
+
+### IP de sortie et coaching UCE
+
+Lancer [UCE_Egress.mwg](exemples/UCE_Egress.mwg) avec **Web.Request** et la réponse automatique activée. Dans **Simulateur → UCE → IP de sortie**, cliquer sur **Disponible** pour désactiver le profil `Paris` et relancer. Déplier **Résultat → Transaction HTTP** pour vérifier l’adresse de sortie et les sessions.
+
+| Appel | Comportement du simulateur |
+|---|---|
+| `UCE.CustomEgressAvailable(id)` | Renvoie `TRUE` si le profil existe et est disponible. Les identifiants sont sensibles à la casse. |
+| `UCE.ApplyCustomEgress(id)` | Sélectionne l’IPv4 ou l’IPv6 dédiée. Si le profil manque ou est indisponible, Studio conserve la sortie courante et affiche un avertissement. |
+| `UCE.EnforceCustomEgressIP(id)` | Utilise l’IP dédiée ou se replie sur la première adresse de sortie du proxy. Si le pool est vide, Studio utilise `192.0.2.1` pour ce repli. |
+| `UCE.EnforceCustomEgressIP(id, MWG.BlockSetting)` | En cas d’échec, bloque la transaction et indique l’objet de blocage. Une requête bloquée ne passe pas à la réponse. |
+| `UCE.IngressCountry()` et `UCE.LicensedSeats()` | Lisent le code pays dans **IP de sortie** et le nombre de licences dans **Coaching**. |
+
+Après sélection, `MWG.OutboundIPFromPool(0)` lit l’adresse effective. Le bouton **IP partagée** ouvre **Connexion** pour modifier le pool. Les autres indices, l’IP du client et le DNS restent inchangés. Cette simulation locale ne modifie aucun routage réel.
+
+`UCE.GetOutboundConnectionInfo(clé)` renvoie un JSON pour l’hôte courant, une destination du DNS local, une IP, l’ID du profil actif ou de la connexion. Le schéma local contient `destination`, `destinationIP`, `outboundIP`, `outboundPort`, `egressId`, `dedicated` et `ingressCountry`. Une destination inconnue donne `{}`. La référence marque cette simulation comme partielle car les clés exactes ne sont pas documentées. Dans **Réponses JSON par destination**, saisir par exemple `{"demo.example.org":{"region":"EU"}}` puis **Appliquer** pour remplacer la réponse de cette clé.
+
+Dans **Coaching**, ajouter des sessions initiales avec leur durée restante en secondes. `UCE.StartCoachingSession("training", 30)` démarre ou renouvelle la session. Une durée nulle ou négative laisse son état inchangé. `UCE.IsCoachingSessionActive("training")` renvoie `FALSE` dès l’expiration. Dans l’exemple, régler **Délai avant Web.Response** à 35 secondes pour obtenir `TRUE` pendant la requête puis `FALSE` pendant la réponse. Seule l’horloge du coaching avance de ce délai, sans attente réelle. Les pauses de débogage ne comptent pas.
+
+Les réglages et sessions initiales sont enregistrés avec le projet. Les modifications effectuées par le code restent limitées à la transaction, y compris les sous-routines et la réponse.
 
 ### Simuler les moteurs de sécurité
 

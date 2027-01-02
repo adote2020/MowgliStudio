@@ -38,9 +38,9 @@ function parse(d) {
   return validateNetwork(values)
 }
 
-export function NetworkEditor({ ctx, close, apply }) {
+export function NetworkEditor({ ctx, close, apply, initialTab = 0 }) {
   const [data, setData] = useState(() => draft(ctx.network))
-  const [tab, setTab] = useState(0)
+  const [tab, setTab] = useState(initialTab)
   const [query, setQuery] = useState('')
   const change = (key, value) => setData({ ...data, [key]: value })
   const placeholders = {

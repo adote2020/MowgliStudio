@@ -620,7 +620,7 @@ Blue labels show the MOWGLI calls associated with each field. For example, `MWG.
 | Internet | Local response status, headers and body, eight examples |
 | Context | Execution, processes, progress, errors and customer data |
 | Auth | Session, failure, IAM, SAML, MCP and IP identification |
-| UCE | Private applications, domain detection, device profiles and initial tag |
+| UCE | Private applications, device profiles, tag, egress IP and coaching |
 | Engines | Antivirus, DLP, RBI and SSL / TLS for one cycle or all cycles |
 | Properties | Transaction values, configurations and parameterized responses |
 | Cloud | Service and application, categories, risk score, activity and groups |
@@ -654,6 +654,26 @@ In **Detect by domain** mode, `UCE.GetPrivateApp()` reads the current URL host, 
 Separate **Device profiles** with commas. With the `Managed` profile, the demo preserves the initial RBI flag. Otherwise it calls `UCE.MarkForRBI(app)`. The RBI engine setting can also enable this flag. The tag set by `UCE.ApplyTagID` and temporary RBI marks persist across routines and through Web.Response. A new simulation starts with the configured values.
 
 The project saves the catalog, profiles and selection. Resetting the simulation context preserves the applications and restores automatic detection. Studio does not contact a remote connector, certificate service or browser.
+
+### UCE egress IP and coaching
+
+Run [UCE_Egress.mwg](exemples/UCE_Egress.mwg) on **Web.Request** with automatic response enabled. In **Simulator → UCE → Egress IP**, click **Available** to disable the `Paris` profile and run again. Expand **Result → HTTP transaction** to check the egress IP and sessions.
+
+| Call | Simulator behavior |
+|---|---|
+| `UCE.CustomEgressAvailable(id)` | Returns `TRUE` for an existing, available profile. IDs are case-sensitive. |
+| `UCE.ApplyCustomEgress(id)` | Selects the dedicated IPv4 or IPv6 address. If the profile is missing or unavailable, Studio keeps the current egress and displays a warning. |
+| `UCE.EnforceCustomEgressIP(id)` | Uses the dedicated IP or falls back to the first proxy egress IP. Studio uses `192.0.2.1` for this fallback when the pool is empty. |
+| `UCE.EnforceCustomEgressIP(id, MWG.BlockSetting)` | On failure, blocks the transaction and reports the block setting ID. A blocked request skips the response. |
+| `UCE.IngressCountry()` and `UCE.LicensedSeats()` | Read the country code under **Egress IP** and the licensed seat count under **Coaching**. |
+
+After selection, `MWG.OutboundIPFromPool(0)` reads the effective address. Click **Shared IP** to open **Connection** and change the pool. Other indices, the client IP and DNS remain unchanged. Simulation does not affect real network routing.
+
+`UCE.GetOutboundConnectionInfo(key)` returns JSON for the current host, a local DNS destination, an IP, the active profile ID or the connection ID. The local schema includes `destination`, `destinationIP`, `outboundIP`, `outboundPort`, `egressId`, `dedicated` and `ingressCountry`. Unknown destinations return `{}`. The reference marks this simulation as partial because the exact keys are undocumented. Under **JSON responses by destination**, enter a mapping such as `{"demo.example.org":{"region":"EU"}}` and click **Apply** to override the response for that key.
+
+In **Coaching**, add initial sessions with their remaining duration in seconds. `UCE.StartCoachingSession("training", 30)` starts or renews the session. A zero or negative duration keeps its state unchanged. `UCE.IsCoachingSessionActive("training")` returns `FALSE` at expiry. In the example, set **Delay before Web.Response** to 35 seconds to see `TRUE` during the request and `FALSE` during the response. Only the coaching clock advances by this delay. No real wait is required. Debug pauses do not count.
+
+Projects save the settings and initial sessions. Changes made by policy code last for the current transaction, including subroutines and the response.
 
 ### Simulate security engines
 

@@ -9,6 +9,21 @@ import { simulate } from '../src/runtime.js'
 import { responseExamples, withExample } from '../src/internet.js'
 import { exampleTransfers, transferType } from '../src/fileTransfers.js'
 import { uceDefaults } from '../src/privateApps.js'
+import { serviceDefaults } from '../src/uceServices.js'
+
+test('Les réglages UCE de sortie et de coaching survivent à un aller-retour du projet', () => {
+  const project = workspace()
+  project.ctx.uce = { ...uceDefaults, selected:'app-103', services:{
+    ...serviceDefaults, seats:45, country:'CA', sessions:[{id:'training',ttl:15}], responseDelay:20,
+    connections:{ demo:{ id:12 } }, egress:[{id:'Test', ip:'2001:db8::8',available:true}],
+  } }
+  const saved = exportProject(project)
+  assert.deepEqual(importProject(saved).ctx.uce, project.ctx.uce)
+  const bad = JSON.parse(saved)
+  bad.simulation.uce.services.egress[0].ip = 'not-an-ip'
+  assert.throws(() => importProject(JSON.stringify(bad)), /IPv4/)
+  assert.throws(() => exportProject({ ...project, ctx:bad.simulation }), /IPv4/)
+})
 
 test('Le projet conserve les applications privées, les profils et le choix manuel UCE', () => {
   const project = workspace()

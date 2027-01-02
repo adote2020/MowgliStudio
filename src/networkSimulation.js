@@ -128,7 +128,8 @@ export function createNetwork(ctx, http, trace) {
   const initialUrl = http.url.href.split('#')[0]
   const useDNS = () => !['DCC', 'Cloud'].includes(ctx.cloud?.source) || http.url.href.split('#')[0] !== initialUrl
   const original = settings.OriginalDestinationIP ?? destination()
-  let nextHops
+  let nextHops, egress
+  const sharedIP = settings.OutboundIPFromPool?.[0] ?? '192.0.2.1'
   function report(name, values) {
     if (!values.length) trace(tr('Aucun résultat DNS local') + ' · ' + name, undefined, 'warn')
     return values
@@ -148,7 +149,7 @@ export function createNetwork(ctx, http, trace) {
     'MWG.OriginalDestinationIP': () => original,
     'MWG.ClientEGressIP': () => settings.ClientEGressIP ?? address(ctx.ip).toString(),
     'MWG.ClientEGressPort': () => settings.ClientEGressPort ?? 49152,
-    'MWG.OutboundIPFromPool': index => (settings.OutboundIPFromPool ?? [])[index],
+    'MWG.OutboundIPFromPool': index => index === 0 && egress ? egress.ip : settings.OutboundIPFromPool?.[index],
     'MWG.OutboundPort': () => settings.OutboundPort ?? 49153,
     'MWG.ClientLocation': () => settings.ClientLocation ?? '',
     'MWG.ClientLocationID': () => settings.ClientLocationID ?? '',
@@ -168,8 +169,28 @@ export function createNetwork(ctx, http, trace) {
   for (const key of Object.keys(metrics)) api['MWG.' + key] = () => settings[key] ?? 0
   // Mesurer le corps à son arrivée, avant les modifications des règles.
   api['MWG.BytesRecvFromServer'] = () => settings.BytesRecvFromServer ?? http.received
+  function outboundInfo(key, ingressCountry) {
+    if (!key.trim()) return {}
+    let host = key.trim()
+    if (host.includes('://')) {
+      try { host = new URL(host).hostname } catch { return {} }
+    }
+    if (key === egress?.id || key === settings.ConnectionTracingID ||
+        key === api['MWG.ConnectionID']()) host = http.url.hostname
+    const target = literal(host) ?? hostname(host)
+    if (!target) return {}
+    const destinationIP = dns.lookup(target)?.addresses[0] ?? ''
+    if (!destinationIP && target !== (literal(http.url.hostname) ?? hostname(http.url.hostname))) return {}
+    return {
+      destination:target, destinationIP, outboundIP:egress?.ip ?? sharedIP,
+      outboundPort:api['MWG.OutboundPort'](), egressId:egress?.id ?? '',
+      dedicated:egress?.dedicated ?? false, ingressCountry,
+    }
+  }
   return {
-    api,
-    snapshot: () => ({ destination: destination(), original, ms: api['MWG.ResolveHostViaDNS'](), nextHops }),
+    api, sharedIP, outboundInfo,
+    get hasEgress() { return !!egress },
+    setEgress(value) { egress = value },
+    snapshot: () => ({ destination: destination(), original, ms: api['MWG.ResolveHostViaDNS'](), nextHops, egress }),
   }
 }

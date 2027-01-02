@@ -22,6 +22,7 @@ import { writeLocations } from './watch.js'
 import { jsonAPI } from './jsonSimulation.js'
 import { conversionAPI, networkAPI, InternalVariant, convertVariant } from './dataSimulation.js'
 import { privateAppAPI, privateAppMethods } from './privateApps.js'
+import { createUCEServices } from './uceServices.js'
 import { transferMatch, transferType } from './fileTransfers.js'
 import { wildcard, validSmartMatch, smartEntry, matchContext, listSearchAPI } from './listMatches.js'
 import { coveredBy, inRange, lookups, resolveList, listValue } from './lists.js'
@@ -180,6 +181,8 @@ export function parseClientInfo(text) {
 function localAPI(c, stop, trace, compileRegex, configs = [], state = {}) {
   const http = httpTransaction(c, stop, trace, state.record)
   const network = createNetwork(c, http, trace)
+  state.hasEgress = () => network.hasEgress
+  const uce = createUCEServices(c.uce?.services, http, network, trace, stop, state.now)
   const { url, full } = http
   const media = () => mediaAPI(c, url, http.current, http.isResponse, trace, full)
   state.receiveResponse = () => ({ ...http.receiveResponse(), ...media() })
@@ -199,13 +202,14 @@ function localAPI(c, stop, trace, compileRegex, configs = [], state = {}) {
     ...http.api,
     ...engineAPI(c, http, trace),
     ...privateAppAPI(c, http, trace, state.record),
+    ...uce.api,
     ...network.api,
     ...cloudAPI(c, http, configs.find(config => config.id === cloudServiceId)?.value, trace),
     ...dateAPI(c),
     ...calculationAPI(c.randomSeed, state.probing),
     ...stopwatchAPI(state.now),
     ...encodingAPI(trace),
-    httpSnapshot: () => ({ ...http.snapshot(), network: network.snapshot() }),
+    httpSnapshot: () => ({ ...http.snapshot(), network: network.snapshot(), coaching: uce.snapshot() }),
     'MWG.UrlCategories': (_, target) => {
       if (target !== undefined && new URL(target).href !== url.href)
         throw Error(tr('Catégories indisponibles pour une autre URL que l’URL cible.'))
@@ -345,6 +349,8 @@ const interpreterCalls = new Set([
 const cloudMethods = new Set(Object.keys(cloudAPI(defaults, { url: defaults.url })))
 const executionMethods = new Set(Object.keys(executionAPI(defaults, {}, () => '', {})))
 const configurable = new Set([
+  'UCE.IngressCountry', 'UCE.LicensedSeats', 'UCE.CustomEgressAvailable', 'UCE.IsCoachingSessionActive',
+  'UCE.ApplyCustomEgress', 'UCE.EnforceCustomEgressIP',
   ...[...executionMethods].filter(name => !interpreterCalls.has(name)),
   ...cloudMethods,
   ...privateAppMethods.filter(name => !['UCE.ContainsProfile','UCE.ApplyTagID','UCE.MarkForRBI'].includes(name)),
@@ -365,6 +371,7 @@ const configurable = new Set([
   'MWG.Url', 'MWG.CommandName', 'MediaType.Ensured', 'MediaType.NotEnsured', 'Trigger', 'InitialTrigger',
 ])
 const approximations = new Set([
+  'UCE.GetOutboundConnectionInfo',
   'UCE.MarkForRBI',
   'MWG.IsSmartMatchStringValid', 'MWG.CacheListMatchInfo', 'MWG.StoreListMatchInfo',
   'MWG.GetPropertyValueWithConfig', 'MWG.SetErrorHandler', 'Error.Throw', 'MWG.LoggingSetStorageRegion',
@@ -838,7 +845,8 @@ function* interpret(program, ctx, control) {
       return fixture(node, params, () => api[name](...params))
     if (!ctx.cloud && ctx.fixtures?.trim() && cloudMethods.has(name) && params.length <= 1 && node.type !== 'VOID')
       return fixture(node, params, () => api[name](...params))
-    if (!ctx.network && ctx.fixtures?.trim() && networkFunctions.includes(name) && params.length <= 1)
+    if (!ctx.network && ctx.fixtures?.trim() && networkFunctions.includes(name) && params.length <= 1 &&
+        !(name === 'MWG.OutboundIPFromPool' && state.hasEgress()))
       return fixture(node, params, () => api[name](...params))
     if (!Object.hasOwn(api, name) && name !== 'Get') return fixture(node, params)
     if (name === 'Get') {

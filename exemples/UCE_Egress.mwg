@@ -1,0 +1,15 @@
+ROUTINE UCE_Egress ON (Web.Request, Web.Response) {
+    STRING profile = "Paris"
+    STRING session = "training"
+    IF Trigger() == "Web.Request" THEN {
+        DEBUG(UCE.IngressCountry())
+        DEBUG(UCE.LicensedSeats())
+        DEBUG(UCE.CustomEgressAvailable(profile))
+        UCE.EnforceCustomEgressIP(profile)
+        DEBUG(MWG.OutboundIPFromPool(0))
+        UCE.StartCoachingSession(session, 30)
+    }
+    JSON info = UCE.GetOutboundConnectionInfo(MWG.Host(MWG.Url()))
+    DEBUG(info)
+    DEBUG(UCE.IsCoachingSessionActive(session))
+}

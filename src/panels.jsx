@@ -1,7 +1,7 @@
 import { currentLanguage, tr } from './i18n.js'
 import { SimCaption } from './SimCaption.jsx'
 import { CloudFields } from './CloudFields.jsx'
-import { PrivateApps } from './PrivateApps.jsx'
+import { UCEFields } from './UCEServices.jsx'
 import { uceDefaults } from './privateApps.js'
 import { ExecutionFields } from './ExecutionFields.jsx'
 import { InternetFields } from './InternetFields.jsx'
@@ -272,6 +272,13 @@ function HttpResult({ http }) {
       <strong>{tr('Requête')}</strong>
       <p>MWG.ClientIP · {http.clientIp}</p>
       {http.network?.destination && <p>MWG.DestinationIP · {http.network.destination} · {http.network.ms} ms</p>}
+      {http.network?.egress && <p>
+        {http.network.egress.dedicated ? tr('IP dédiée') + ' · ' + http.network.egress.id : tr('IP partagée')}
+        {' → '}{http.network.egress.ip}
+      </p>}
+      {http.coaching?.map(({ id, remaining }) => <p key={id}>
+        Coaching · {id} · {remaining ? remaining + ' s' : tr('Session expirée')}
+      </p>)}
       {http.network?.nextHops?.map(({ host, port }, i) => <p key={i}>Proxy · {host} · {port}</p>)}
       <pre>{http.firstLine}{'\n'}{http.url}{'\n'}{http.requestHeaders}
         {http.requestBody && '\n\n' + http.requestBody}</pre>
@@ -315,7 +322,8 @@ export function Simulator({ ctx, setCtx, result, go, close, run, chooseCategorie
         <div className="spacer" />
         {!tab && <Icon icon={Maximize2} title={tr('Agrandir le simulateur')} onClick={() => selectTab()} />}
         <Icon icon={RotateCcw} title={tr('Réinitialiser le contexte')} onClick={() => setCtx(ctx.uce
-          ? { ...defaults, uce:{ ...uceDefaults, apps:ctx.uce.apps } } : { ...defaults })} />
+          ? { ...defaults, uce:{ ...uceDefaults, apps:ctx.uce.apps,
+            ...(ctx.uce.services && { services:{ ...ctx.uce.services, sessions:[], responseDelay:0 } }) } } : { ...defaults })} />
         <Icon icon={X} title={tr('Masquer le simulateur')} onClick={close} />
       </div>
       {tab && <div className="simTabs">
@@ -428,7 +436,7 @@ export function Simulator({ ctx, setCtx, result, go, close, run, chooseCategorie
           </>}
           {tab === 'internet' && <InternetFields ctx={ctx} setCtx={setCtx} />}
           {tab === 'engines' && <EngineFields value={ctx.engines} change={set('engines')} selectTab={selectTab} />}
-          {tab === 'uce' && <PrivateApps ctx={ctx} setCtx={setCtx} edit={editApp} />}
+          {tab === 'uce' && <UCEFields ctx={ctx} setCtx={setCtx} edit={editApp} chooseNetwork={chooseNetwork} />}
           {(!tab || tab === 'http') && <>
             {tab && internetShortcut}
             {!tab && response && <label><SimCaption field="status">{tr('Statut HTTP')}</SimCaption>{input('status')}</label>}

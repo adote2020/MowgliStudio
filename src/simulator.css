@@ -98,6 +98,22 @@
 .enginePicker { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
 .enginePicker button { padding: 9px 2px; color: var(--mid); font-size: 12px; }
 .enginePicker button[aria-pressed=true] { color: var(--accent); background: var(--active); font-weight: 600; }
+.uceTabs.enginePicker { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.uceTabs button { font-size: 13px; }
+.uceEntry {
+  display: grid;
+  gap: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 14px;
+  background: var(--raised);
+}
+.uceEntry .actions { margin: 0; }
+.uceServiceRow { padding: 9px 0; overflow-wrap: anywhere; }
+.uceServiceRow button[aria-pressed] { font-size: 12px; padding: 6px; background: var(--raised); }
+.uceServiceRow button[aria-pressed]:hover { background: var(--hover); }
+.uceConnections textarea { font: 12px/1.5 Jet, monospace; }
+.uceConnections .row { margin-top: 10px; flex-wrap: wrap; }
 .enginePresets { display: flex; flex-wrap: wrap; gap: 7px; }
 .enginePresets .secondary { padding: 7px 10px; height: auto; font-size: 12px; }
 .engineSummary { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }

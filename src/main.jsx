@@ -1047,7 +1047,7 @@ function Workspace({ existing, importedName, replace }) {
       configuredId={configs.find(config => config.id === cloudServiceId)?.value}
       chooseCategories={() => modal(categoryDialog)}
       chooseMedia={() => modal(mediaDialog)}
-      chooseNetwork={() => modal(networkDialog)}
+      chooseNetwork={target => modal(target === 'egress' ? 'IP partagée' : networkDialog)}
       editApp={app => {
         setEditingApp(app)
         modal(app ? editAppTitle : newAppTitle)
@@ -1786,8 +1786,8 @@ function Workspace({ existing, importedName, replace }) {
               setCtx({ ...ctx, uce })
               close()
             }} />
-          ) : dialog === networkDialog ? (
-            <NetworkEditor ctx={ctx} close={close} apply={next => {
+          ) : dialog === networkDialog || dialog === 'IP partagée' ? (
+            <NetworkEditor ctx={ctx} initialTab={dialog === 'IP partagée' ? 1 : 0} close={close} apply={next => {
               invalidate()
               setCtx(next)
               close()
@@ -1926,7 +1926,7 @@ function Workspace({ existing, importedName, replace }) {
                   ))}
               {dialog === 'À propos' && (
                 <>
-                  <b>Mowgli Studio · 0.35.0</b>
+                  <b>Mowgli Studio · 0.36.0</b>
                   <p>
                     {tr('IDE indépendant pour le langage de politique Skyhigh SSE. Les fichiers et les paramètres sont enregistrés dans ce navigateur. Utilisez Fichier → Exporter le projet pour les partager ou les sauvegarder.')}
                   </p>

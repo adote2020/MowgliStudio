@@ -1,6 +1,7 @@
 import { tr } from './i18n.js'
 import { engineProfile } from './engineSettings.js'
 import { validDomain, hostname } from './domains.js'
+import { validateServices } from './uceServices.js'
 
 export const blankApp = {
   id: '', name: '', domain: '', protocol: 'HTTPS', connector: '', certConfig: '', groups: [],
@@ -57,7 +58,8 @@ export function validateUCE(data = uceDefaults) {
   if (selected !== null && selected !== '' && !apps.some(app => app.id === selected))
     throw Error(tr('Application UCE introuvable.'))
   if (!Number.isSafeInteger(tagId) || tagId < 0) throw Error(tr('Identifiant de tag UCE invalide.'))
-  return { apps, selected, profiles:names(profiles), tagId }
+  const extra = data.services === undefined ? {} : { services:validateServices(data.services) }
+  return { apps, selected, profiles:names(profiles), tagId, ...extra }
 }
 
 export function detectPrivateApp({ apps, selected }, url) {

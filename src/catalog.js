@@ -13,6 +13,14 @@ export const keywords =
     ' ',
   )
 export const help = {
+  'UCE.CustomEgressAvailable': 'Teste la disponibilité du profil dans Simulateur → UCE → IP de sortie.',
+  'UCE.ApplyCustomEgress': 'Applique la sortie dédiée disponible. Sinon, Studio conserve la sortie actuelle.',
+  'UCE.EnforceCustomEgressIP': 'Utilise une IP dédiée ou, à défaut, une IP partagée. Avec MWG.BlockSetting, bloque en cas d’échec.',
+  'UCE.GetOutboundConnectionInfo': 'JSON local pour une destination ou un identifiant. Les réponses configurées sont prioritaires.',
+  'UCE.IngressCountry': 'Code pays à deux lettres du point d’entrée UCE.',
+  'UCE.LicensedSeats': 'Nombre de licences UCE configuré dans Coaching.',
+  'UCE.IsCoachingSessionActive': 'Teste si la durée de la session de coaching indiquée est encore positive.',
+  'UCE.StartCoachingSession': 'Démarre ou renouvelle une session de coaching. Durée en secondes, strictement positive.',
   'UCE.GetPrivateApp': 'Application sélectionnée dans Simulateur → UCE ou détectée par domaine. Renvoie NULL en l’absence de correspondance.',
   'UCE.IsPrivateApp': 'Indique si une application privée a été détectée.',
   'UCE.AppGroups': 'Groupes associés à cette application dans le catalogue UCE.',
