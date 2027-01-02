@@ -2,7 +2,7 @@ import { RE2JS } from 're2js'
 import { tr } from './i18n.js'
 import { checkLength } from './textSimulation.js'
 
-function glob(text, anchored, certificate = false) {
+export function glob(text, anchored, certificate = false) {
   const pattern = text.split(/([*?])/).map(token => {
     if (token === '*') return certificate ? '[^.]+' : '.*'
     if (token === '?') return certificate ? '[^.]' : '.'
@@ -54,7 +54,7 @@ function replaceMatches(regex, input, template, all) {
   return output + input.slice(from)
 }
 
-export function regexAPI(compile) {
+export function regexAPI(compile, record) {
   const pattern = (source, name) => compile(source, name).pattern()
   const commonName = text => pattern('(?i)' + glob(text, true, true), 'MWG.X509CommonNameToRegEx')
   const join = (list, separator) => {
@@ -67,8 +67,13 @@ export function regexAPI(compile) {
   }
   return {
     'RegExJSi.List': () => [],
-    'RegExJSi.Matches': (patterns, input) =>
-      (Array.isArray(patterns) ? patterns : [patterns]).some(p => compile(p, 'RegExJSi.Matches').matches(input)),
+    'RegExJSi.Matches': (patterns, input) => {
+      const matches = p => compile(p, 'RegExJSi.Matches').matches(input)
+      if (!Array.isArray(patterns)) return matches(patterns)
+      const found = patterns.find(matches)
+      record('RegExJSi.Matches', found)
+      return found !== undefined
+    },
     'RegExJSi.Search': (p, s) => compile(p, 'RegExJSi.Search').matcher(s).find(),
     'RegExJSi.FindAll': (p, s) => collect(compile(p, 'RegExJSi.FindAll'), s, 'groups'),
     'RegExJSi.SearchAllMatches': (p, s) => collect(compile(p, 'RegExJSi.SearchAllMatches'), s, 'whole'),
@@ -87,7 +92,9 @@ export function regexAPI(compile) {
     ToRegExJSiList: values => values.map(s => '^' + RE2JS.quote(s) + '$'),
     FindWildCardMatch: (values, wildcard) => {
       const regex = compile(glob(wildcard, true), 'FindWildCardMatch')
-      return values.findIndex(value => regex.matches(value))
+      const i = values.findIndex(value => regex.matches(value))
+      record('FindWildCardMatch', values[i])
+      return i
     },
     'MWG.GlobOrRegExToRegEx': source => {
       const wrapped = /^reg(?:ex)?\(([\s\S]*)\)$/i.exec(source)

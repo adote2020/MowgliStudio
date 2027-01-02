@@ -1,0 +1,66 @@
+{
+  "format": "mowgli-studio-project",
+  "version": 1,
+  "rootPolicy": "",
+  "files": [
+    {
+      "name": "Transferts.mwg",
+      "source": "ROUTINE Transferts ON (Web.Response) {\n    STRING host = MWG.Host(MWG.Url())\n    VECTOR<MediaType> detected = MediaType.Ensured()\n    BOOLEAN accepted = MWG.CacheListMatchInfo(Contains(MWG.FileTransfers, host, detected), \"FileTransfers\")\n    MWG.StoreListMatchInfo(RoutineName())\n    DEBUG(MWG.ListLastMatches())\n    IF accepted THEN {\n        MWG.Allow(\"Document accepté\")\n    } ELSE {\n        MWG.Block(\"Transfert hors liste\")\n    }\n}"
+    }
+  ],
+  "lists": [],
+  "configurations": [
+    {
+      "id": "MWG.FileTransfers",
+      "type": "UCE.FileTransferControlList",
+      "description": "",
+      "transfers": [
+        {
+          "domain": "files.example.org",
+          "mediaType": "application/pdf"
+        },
+        {
+          "domain": "*.example.org",
+          "mediaType": "application/zip"
+        }
+      ]
+    }
+  ],
+  "simulation": {
+    "simulationTime": "",
+    "randomSeed": "",
+    "timezoneOffset": "",
+    "trigger": "Web.Request",
+    "initial": "Web.Request",
+    "url": "https://files.example.org/guide.pdf",
+    "urlCategory": "",
+    "method": "GET",
+    "httpVersion": "HTTP/1.1",
+    "proxyPort": "8080",
+    "endUserUrl": "https://proxy.example.org/user/",
+    "globalResourceUrl": "https://proxy.example.org/global/",
+    "protocolFailure": "",
+    "requestBody": "",
+    "responseBody": "",
+    "ip": "192.168.1.25",
+    "clientHostname": "",
+    "scpClientInfo": "",
+    "authenticationMethod": "SWPS",
+    "user": "",
+    "groups": "Employés, IT",
+    "status": "200",
+    "headers": "User-Agent: Mozilla/5.0\nAccept: text/html",
+    "responseHeaders": "Content-Type: application/pdf"
+  },
+  "editor": {
+    "activeFile": "Transferts.mwg",
+    "tabs": [
+      "Transferts.mwg"
+    ],
+    "settings": {
+      "theme": "Sombre",
+      "size": 14,
+      "wrap": true
+    }
+  }
+}

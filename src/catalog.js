@@ -13,6 +13,12 @@ export const keywords =
     ' ',
   )
 export const help = {
+  'MWG.MapInList': 'Renvoie la valeur de même indice que la première clé exacte.',
+  'MWG.MapMatchInList': 'Renvoie la valeur du premier motif correspondant. Jokers locaux * et ?.',
+  'MWG.IsSmartMatchStringValid': 'Vérifie la syntaxe locale des motifs, parenthèses et opérateurs AND, OR, NOT.',
+  'MWG.ListLastMatches': 'Renvoie le dernier élément trouvé ou une chaîne vide si la recherche a échoué.',
+  'MWG.CacheListMatchInfo': 'Mémorise le résultat par nom de liste et renvoie le booléen reçu.',
+  'MWG.StoreListMatchInfo': 'Enregistre les résultats en cache pour la règle indiquée dans le débogueur.',
   'MWG.DayOfMonthIsInRange': 'Jour du mois de 1 à 31, par exemple 1-7,29.',
   'MWG.DayOfWeekIsInRange': 'Dimanche vaut 0 et samedi vaut 6. Utiliser 1-5 pour les jours ouvrés.',
   'MWG.DayOfYearIsInRange': 'Le 1er janvier vaut 0. Le 31 décembre vaut 365 pour une année bissextile.',

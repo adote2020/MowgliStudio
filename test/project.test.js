@@ -7,6 +7,19 @@ import { listTypes, makeList } from '../src/lists.js'
 import { analyzeProject, ROOT_POLICY } from '../src/language.js'
 import { simulate } from '../src/runtime.js'
 import { responseExamples, withExample } from '../src/internet.js'
+import { exampleTransfers, transferType } from '../src/fileTransfers.js'
+
+test('Les associations de transferts sont exportées et validées à la restauration', () => {
+  const project = workspace()
+  project.configs.push(makeConfig({
+    id: 'FileTransfers', type: transferType, description: '', transfers: exampleTransfers,
+  }, project.configs))
+  const saved = exportProject(project)
+  assert.deepEqual(importProject(saved).configs.at(-1).transfers, exampleTransfers)
+  const data = JSON.parse(saved)
+  data.configurations.at(-1).transfers[0].domain = 'https://invalid.example'
+  assert.throws(() => importProject(JSON.stringify(data)), /Domaine/)
+})
 
 test('La graine des tirages est conservée et reste facultative pour les anciens projets', () => {
   const project = workspace()

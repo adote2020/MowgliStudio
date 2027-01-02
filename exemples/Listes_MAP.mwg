@@ -1,0 +1,16 @@
+ROUTINE Listes_MAP ON (Web.Request) {
+    VECTOR<STRING> keys = "files.example.org", "intranet.example.org"
+    VECTOR<STRING> labels = "Documents", "Interne"
+    STRING host = "files.example.org"
+    STRING label = MWG.MapInList(keys, labels, host)
+    DEBUG(label)
+    DEBUG(MWG.ListLastMatches())
+
+    VECTOR<STRING> paths = "files.example.org/*.pdf", "intranet.example.org/*"
+    STRING result = MWG.MapMatchInList(paths, labels, host + "/guide.pdf")
+    BOOLEAN found = MWG.CacheListMatchInfo(result != "", "Documents PDF")
+    MWG.StoreListMatchInfo(RoutineName())
+    DEBUG(found)
+    DEBUG(MWG.ListLastMatches())
+    DEBUG(MWG.IsSmartMatchStringValid("finance* OR payroll*"))
+}

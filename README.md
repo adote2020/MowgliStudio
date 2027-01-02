@@ -710,6 +710,25 @@ Dans **Connexion**, régler les IP et ports de sortie, l’emplacement du client
 
 Les procédures de relais sont partielles. `MWG.SetNextHopAddresses` enregistre les relais dans la transaction HTTP, avec le port par défaut 8081 pour `TRUE` et 8080 pour `FALSE`. `MWG.SetNextHopProxy` et `MWG.ProxyControl` consignent l’activation. Aucune connexion au proxy n’est ouverte.
 
+### Listes, MAP et transferts de fichiers
+
+Ouvrir [Listes_MAP.mwg](exemples/Listes_MAP.mwg) et lancer la simulation. Dans **Débogage**, sélectionner une étape pour voir la dernière recherche, l’élément trouvé et la valeur associée. Déplier **Résultats enregistrés** pour consulter les résultats de la règle.
+
+- `MWG.MapInList(clés, valeurs, texte)` renvoie la valeur au même indice que la première clé exacte. `MWG.MapMatchInList` compare le texte entier aux motifs du premier vecteur, dans l’ordre et en respectant la casse. `*` représente zéro ou plusieurs caractères et `?` un caractère. Une clé absente ou un second vecteur trop court donne `""`.
+- `MWG.ListLastMatches()` renvoie l’élément de la dernière recherche, par exemple la clé d’une MAP ou le motif retenu. Avant toute recherche ou après un échec, Studio renvoie `""`. Le résultat est partagé entre routines pendant la simulation. Les conditions des points d’arrêt ne le modifient pas.
+- `MWG.CacheListMatchInfo(résultat, nom)` conserve le dernier résultat par nom de liste et renvoie le booléen reçu. `MWG.StoreListMatchInfo(RoutineName())` enregistre le contenu du cache sous le nom de la règle puis vide le cache. Ce stockage local reste distinct des variables utilisateur et disparaît à la prochaine simulation.
+- `MWG.IsSmartMatchStringValid("finance* OR payroll*")` vérifie le sous-ensemble local utilisé par `MWG.SmartMatch`. Il accepte les motifs, guillemets doubles, parenthèses et opérateurs `NOT`, `AND`, `OR` dans cet ordre de priorité. La validation et le stockage sont signalés comme partiels dans la référence.
+
+Pour tester un transfert, importer le [projet de démonstration](exemples/transferts.mowgli.json) après avoir sauvegardé son projet actuel. La réponse PDF de `files.example.org` est autorisée. Remplacer son en-tête par `Content-Type: image/png` pour voir la règle bloquer la réponse.
+
+Pour le reproduire dans un projet existant, ouvrir **Configuration → Nouvel objet**, choisir `UCE.FileTransferControlList`, garder `MWG.FileTransfers`, puis **Insérer un exemple → Enregistrer**. Chaque ligne associe un domaine à un type du catalogue. `*.example.org` couvre les sous-domaines et exclut le domaine racine. `*` couvre tous les domaines. Les associations sont incluses dans l’export du projet.
+
+```mowgli
+BOOLEAN accepted = Contains(MWG.FileTransfers, MWG.Host(MWG.Url()), MediaType.Ensured())
+```
+
+`Contains` accepte aussi un seul type avec `MediaType.FromHeader()`. Le domaine et au moins un type doivent correspondre à la même ligne. En réponse Web, une sélection explicite de médias confirmés est prioritaire sur l’en-tête pour `MediaType.Ensured()`. La règle décide de l’action à appliquer. Aucun fichier ne transite sur le réseau.
+
 ### Calendrier, calculs et chronomètres
 
 Importer [Calendrier.mwg](exemples/Calendrier.mwg). Dans **Simulateur → Requête → Horloge de simulation**, choisir le 29 février 2024 à 01 h 00, le fuseau **UTC+02:00** et une graine telle que `demo`. Lancer la simulation. Les quatre tests valent `TRUE`. En GMT, il est 23 h la veille. Le reste de 17 divisé par 5 vaut 2 et le tableau trié vaut `[2,7,12]`.

@@ -1,3 +1,4 @@
+import { transferType, validateTransfers } from './fileTransfers.js'
 import { tr } from './i18n.js'
 import { azureType, exampleDirectory, indexDirectory, withDirectory } from './azureDirectory.js'
 import { index, keywords, types, signatures } from './catalog.js'
@@ -6,7 +7,7 @@ export const internal = 'MWG.InternalSetting'
 export const applicationType = 'MWG.ApplicationType'
 export const cloudServiceId = 'MWG.CloudServiceID'
 export const settingTypes = [
-  internal, 'RBI.ClipboardControlList', 'UCE.FileTransferControlList',
+  internal, 'RBI.ClipboardControlList', transferType,
   ...[...types]
     .filter((t) => t !== internal && (t.endsWith('Setting') || t === 'MWG.SAMLConfiguration' ||
       t === 'MWG.SAMLDomainAuthentication' || t === 'MWG.IPRangeAuthentication' || t === applicationType))
@@ -118,6 +119,7 @@ export function makeConfig(draft, all, original) {
       throw Error(tr('Saisissez une valeur STRING non vide.'))
     config.value = draft.value
   }
+  if (draft.type === transferType) config.transfers = validateTransfers(draft.transfers)
   if (draft.type === azureType) {
     config.azureGroups = withDirectory(draft).azureGroups
     indexDirectory(config.azureGroups)
@@ -130,7 +132,10 @@ export function configUses(config) {
   return uses
     .map((s) => ({
       ...s,
-      code: s.name === 'MWG.GetUserAzureGroups'
+      code: config.type === transferType && s.name === 'Contains'
+        ? 'Contains(' + config.id + ', MWG.Host(MWG.Url()), ' +
+          (s.args[2] === 'MediaType' ? 'MediaType.FromHeader()' : 'MediaType.Ensured()') + ')'
+        : s.name === 'MWG.GetUserAzureGroups'
         ? s.name + '(' + config.id + ', ' + JSON.stringify(username ?? 'thierry') + ')'
         : s.name + '(' + [config.id, ...s.args.slice(1).map((_, i) => 'arg' + (i + 2))].join(', ') + ')',
     }))

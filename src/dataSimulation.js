@@ -82,7 +82,6 @@ export const networkAPI = {
     return x.kind === y.kind && x.start <= y.end && y.start <= x.end
   },
   'Net.IsInRange': inRange,
-  'Net.IsInRangeList': (a, v) => v.some(r => inRange(a, r)),
   'Net.Get': (values, start, count) => values.slice(start, start + count),
   'Net.Insert': vectorOperations.Insert,
   'Net.ToString': String,

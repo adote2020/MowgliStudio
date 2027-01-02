@@ -138,20 +138,6 @@ export function coveredBy(ranges) {
     return low < list.length && list[low].start <= n
   }
 }
-export function smartMatch(url, patterns) {
-  return [patterns].flat().some((p) => {
-    const target = p.includes('://')
-      ? url.href
-      : p.includes('/')
-        ? url.host + url.pathname + url.search
-        : url.hostname
-    const expression = p
-      .split('*')
-      .map((part) => part.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&'))
-      .join('.*')
-    return RE2JS.compile(expression).matches(target)
-  })
-}
 export function parseValue(kind, raw) {
   if (kind === 'Category' && !urlCategories.has(raw))
     throw Error(tr('Catégorie « ') + raw + tr(' » absente du catalogue Skyhigh. Vérifiez le libellé et sa casse.'))

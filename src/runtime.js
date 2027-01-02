@@ -21,7 +21,9 @@ import { ROOT_POLICY, breakpointExpression } from './language.js'
 import { writeLocations } from './watch.js'
 import { jsonAPI } from './jsonSimulation.js'
 import { conversionAPI, networkAPI, InternalVariant, convertVariant } from './dataSimulation.js'
-import { coveredBy, smartMatch, lookups, resolveList, listValue } from './lists.js'
+import { transferMatch, transferType } from './fileTransfers.js'
+import { wildcard, validSmartMatch, smartEntry, matchContext, listSearchAPI } from './listMatches.js'
+import { coveredBy, inRange, lookups, resolveList, listValue } from './lists.js'
 import { simulatedCategories } from './urlCategories.js'
 import { mediaAPI, mediaVector } from './mediaSimulation.js'
 import { isEnabled, skippedRuleset, skippedTransaction } from './ruleSettings.js'
@@ -175,7 +177,7 @@ export function parseClientInfo(text) {
 }
 
 function localAPI(c, stop, trace, compileRegex, configs = [], state = {}) {
-  const http = httpTransaction(c, stop, trace)
+  const http = httpTransaction(c, stop, trace, state.record)
   const network = createNetwork(c, http, trace)
   const { url, full } = http
   const media = () => mediaAPI(c, url, http.current, http.isResponse, trace, full)
@@ -232,9 +234,10 @@ function localAPI(c, stop, trace, compileRegex, configs = [], state = {}) {
     ...networkAPI,
     ...conversionAPI(c),
     ...jsonAPI(trace),
-    ...regexAPI(compileRegex),
+    ...regexAPI(compileRegex, state.record),
+    ...listSearchAPI(state.record),
     ...textAPI,
-    'MWG.SmartMatch': smartMatch,
+    'MWG.IsSmartMatchStringValid': validSmartMatch,
     ...media(),
     'MWG.Block': (reason, rule) => stop('blocked', rule ?? reason),
     'MWG.Exit': (reason) => stop('neutral', reason || tr('Déclencheur interrompu par MWG.Exit')),
@@ -281,23 +284,9 @@ function localAPI(c, stop, trace, compileRegex, configs = [], state = {}) {
     Append: (a, b) => a + b,
     At: (a, n) => a[n] ?? '',
     Split: splitString,
-    Contains: (a, b) => a.includes(b),
-    Overlaps: (a, b) => {
-      const values = new Set(a)
-      return b.some((value) => values.has(value))
-    },
-    ContainsCaseInsensitive: (a, b) => a.map(lower).includes(lower(b)),
-    Find: (a, b, d) => (d === undefined ? a.indexOf(b) : a.indexOf(d, b)),
-    FindCaseInsensitive: (a, b, d) =>
-      Array.isArray(a)
-        ? a.map(lower).indexOf(lower(b))
-        : d === undefined
-          ? lower(a).indexOf(lower(b))
-          : lower(a).indexOf(lower(d), b),
     Add: (a, b) => vec(a, [...a, b]),
     Size: (a) => a.size ?? a.length,
     IsEmpty: (a) => (a.size ?? a.length) === 0,
-    HasKey: (a, b) => a.has(b),
     GetKeys: (a) => [...a.keys()],
     RemoveLast: (a) => vec(a, a.slice(0, -1)),
     SetSorted: (a, b) => sortVector([...a], b),
@@ -325,23 +314,22 @@ function localAPI(c, stop, trace, compileRegex, configs = [], state = {}) {
 }
 
 // La référence et l'interpréteur consultent les mêmes règles de résolution des surcharges.
-function vectorOperation(name, args) {
+function vectorOperation(name, args, record) {
   const [first, second] = args
   if (first === 'VECTOR<MediaType>' && Object.hasOwn(mediaVector, name)) return mediaVector[name]
   if (name === 'Contains' && first === 'VECTOR<Net.IPRange>' && second === 'VECTOR<Net.IP>')
-    return (ranges, addresses) => addresses.some(coveredBy(ranges))
+    return (ranges, addresses) => {
+      const ip = addresses.find(coveredBy(ranges))
+      record(name, ip === undefined ? undefined : ranges.find(range => inRange(ip, range)))
+      return ip !== undefined
+    }
   if (name === 'Remove' && second === 'NUMBER' && args.length === 2) return
   if ((first?.startsWith('VECTOR<') || first === 'RegExJSi.List') && Object.hasOwn(vectorOperations, name))
     return vectorOperations[name]
 }
 
-function unsupportedOverload(name, args) {
-  const [first] = args
-  if (name === 'Contains') return first === 'UCE.FileTransferControlList'
-  return false
-}
-
 const interpreterCalls = new Set([
+  'MWG.SmartMatch', 'MWG.MapInList', 'MWG.MapMatchInList', 'MWG.ListLastMatches',
   'MWG.CreateParams', 'MWG.SetPropertyLongValue', 'MWG.SetUserDefinedInitDone', 'Utils.IsInPreRun',
   'MWG.CycleName', 'MWG.CycleTopName', 'MWG.AuthenticationSetRealm', 'MWG.AuthenticationSetMethod',
   'MWG.AuthenticationSetToken', 'MWG.SAMLSetRelayState', 'MWG.SetEnduserMessageLanguage',
@@ -374,6 +362,7 @@ const configurable = new Set([
   'MWG.Url', 'MWG.CommandName', 'MediaType.Ensured', 'MediaType.NotEnsured', 'Trigger', 'InitialTrigger',
 ])
 const approximations = new Set([
+  'MWG.IsSmartMatchStringValid', 'MWG.CacheListMatchInfo', 'MWG.StoreListMatchInfo',
   'MWG.GetPropertyValueWithConfig', 'MWG.SetErrorHandler', 'Error.Throw', 'MWG.LoggingSetStorageRegion',
   'MWG.SAMLCreateAuthnRequest', 'MWG.SAMLParseAuthnResponse', 'MWG.GetSAMLConfiguration',
   'MWG.SAMLGetRequestSetting', 'MWG.SAMLGetResponseSetting', 'MCP.Authenticate', 'MCP.GetSetting',
@@ -398,7 +387,7 @@ export function simulationStatus({ name, args, result }) {
   if (engineMethods.has(name)) return engineStatus(name, result)
   if (name === 'MWG.GetPropertyValue' && args.length === 2) return 'partial'
   if (vectorOperation(name, args)) return 'available'
-  if (unsupportedOverload(name, args)) return 'unavailable'
+  if (name === 'Contains' && args[0] === transferType) return 'configurable'
   if (activations.has(name)) return settingTypes.includes(args[0]) ? 'partial' : 'unavailable'
   if (approximations.has(name) || (name === 'MWG.Block' && args.length === 3)) return 'partial'
   if (configurable.has(name) || lookups.has(name)) return 'configurable'
@@ -491,7 +480,8 @@ function* interpret(program, ctx, control) {
   const connection = new Map()
   const properties = new Map()
   let probing = false
-  const state = { now:control.now, probing:() => probing }
+  const matches = matchContext(() => probing, display)
+  const state = { now:control.now, probing:() => probing, record:matches.record }
   const writers = new Map([
     ['MWG.SetUserDefinedVar', { store: userDefined, flag: 'userDefined', change: 'changedUserDefined' }],
     ['MWG.ConnectionVariablesAdd', { store: connection, flag: 'connection', change: 'changedConnection' }],
@@ -544,7 +534,7 @@ function* interpret(program, ctx, control) {
       vars.set(name, item)
     }
     withTemporaryVariables(values)
-    return { title, trigger: ctx.trigger, file: program.file, line: current, routine: frames.join(' → '), flowId: flow.id, vars: values, ...extra }
+    return { title, trigger: ctx.trigger, file: program.file, line: current, routine: frames.join(' → '), flowId: flow.id, listMatch: matches.snapshot(), vars: values, ...extra }
   }
   function snapshot(title, extra = {}, terminal = false) {
     if (!terminal && (history.length >= 1000 || cells + env.size + userDefined.size + connection.size + properties.size > 40000)) {
@@ -605,6 +595,7 @@ function* interpret(program, ctx, control) {
     yield {
       decision: 'paused', reason, trigger: ctx.trigger, file: program.file, line: current, steps,
       http: api?.httpSnapshot(),
+      listMatches: matches.result(),
       flow: flow.read('paused', current),
       logs: [...logs], vars: live.vars, history: [...history, live], omitted,
     }
@@ -698,14 +689,33 @@ function* interpret(program, ctx, control) {
     }
     if (name === 'RegExJSi.ToString') return params[0]
     if (name === 'MWG.ServiceAndActivityContained') return api[name](params[0], args[0].type)
-    if (name === 'Find' && args[0].type === 'VECTOR<STRING>' && args[1].type === 'RegExJSi') {
-      const regex = compileRegex(params[1], name)
-      return params[0].findIndex(value => regex.matcher(value).find())
+    if (name === 'MWG.ListLastMatches') return matches.read()
+    if (name === 'MWG.CacheListMatchInfo') return matches.remember(...params)
+    if (name === 'MWG.StoreListMatchInfo') {
+      matches.store(params[0])
+      const title = name + '(' + quoted(params[0]) + ')'
+      trace(title, snapshot(title))
+      return
     }
-    if (name === 'ContainsMatch') {
+    if (name === 'MWG.MapInList' || name === 'MWG.MapMatchInList') {
+      const [keys, values, input] = params
+      const index = name === 'MWG.MapInList' ? keys.indexOf(input) : keys.findIndex(key => wildcard(key, input))
+      const mapped = values[index] ?? ''
+      matches.record(name, keys[index], index < 0 ? undefined : mapped)
+      return mapped
+    }
+    if (name === 'MWG.SmartMatch') {
+      const entry = smartEntry(...params)
+      matches.record(name, entry)
+      return entry !== undefined
+    }
+    if (name === 'ContainsMatch' ||
+        (name === 'Find' && args[0].type === 'VECTOR<STRING>' && args[1].type === 'RegExJSi')) {
       const regex = compileRegex(params[1], name)
       const media = args[0].type === 'VECTOR<MediaType>'
-      return params[0].some(value => media ? regex.matches(value) : regex.matcher(value).find())
+      const index = params[0].findIndex(value => media ? regex.matches(value) : regex.matcher(value).find())
+      matches.record(name, params[0][index])
+      return name === 'Find' ? index : index >= 0
     }
     if (name === 'RoutineName') {
       // Comme pour INCLUDE, une règle .mwg sans en-tête prend le nom du fichier.
@@ -765,6 +775,12 @@ function* interpret(program, ctx, control) {
     if (config instanceof Setting) {
       if (name === 'MWG.ToMWGSetting') return config
       lastSetting = config
+      if (name === 'Contains' && args[0].type === transferType) {
+        const setting = program.configs.find(item => item.id === config.id)
+        const entry = transferMatch(setting?.transfers, params[1], params[2])
+        matches.record(name, entry && entry.domain + ' · ' + entry.mediaType)
+        return !!entry
+      }
       if (name === 'MWG.GetPropertyValueWithConfig')
         return readProperty(state.settings, properties, params[1], params[2], config.id)
       if (name === 'MWG.GetUserAzureGroups') {
@@ -804,14 +820,12 @@ function* interpret(program, ctx, control) {
       )
     }
     const types = args.map(a => a.type)
-    const operation = vectorOperation(name, types)
+    const operation = vectorOperation(name, types, matches.record)
     if (operation) {
       const value = operation(...params)
       if (value?.length) checkLength(value.length)
       return value
     }
-    if (unsupportedOverload(name, types))
-      throw Error(name + tr(' · surcharge non simulée localement.'))
     // Conserver les réponses explicites des anciens projets jusqu’à la configuration du simulateur.
     if (ctx.fixtures?.trim() && engineMethods.has(name) && params.length <= 1 && node.type !== 'VOID' &&
         !engineConfigured(ctx, name))
@@ -826,7 +840,10 @@ function* interpret(program, ctx, control) {
     if (!Object.hasOwn(api, name) && name !== 'Get') return fixture(node, params)
     if (name === 'Get') {
       const [a, k] = params
-      if (a instanceof Map) return a.has(k) ? a.get(k) : blank(node.type)
+      if (a instanceof Map) {
+        matches.record(name, a.has(k) ? k : undefined, a.get(k))
+        return a.has(k) ? a.get(k) : blank(node.type)
+      }
       return Object.hasOwn(a,k) ? a[k] : blank(node.type)
     }
     if (name === 'Error.Throw') state.throwToken = node.t
@@ -1210,6 +1227,7 @@ function* interpret(program, ctx, control) {
     requestMessage: ctx.trigger === 'Web.Request' ? requestMessage : undefined,
     trigger: ctx.trigger,
     http: api?.httpSnapshot(),
+    listMatches: matches.result(),
     flow: flow.read(decision, current),
     logs,
     vars: withTemporaryVariables([...vars.values()]),

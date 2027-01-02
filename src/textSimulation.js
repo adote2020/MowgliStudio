@@ -73,7 +73,6 @@ const fold = values => values.map(value => value.toLowerCase())
 export const textAPI = {
   IsDisjoinedCaseInsensitive: (a, b) => vectorOperations.IsDisjoined(fold(a), fold(b)),
   IsSubSetCaseInsensitive: (a, b) => vectorOperations.IsSubSet(fold(a), fold(b)),
-  OverlapsCaseInsensitive: (a, b) => !vectorOperations.IsDisjoined(fold(a), fold(b)),
   Slice: (text, start, count) => start < 0 ? '' :
     text.slice(start, count === undefined || count < 0 ? undefined : start + count),
   SubstringBetween: (text, left, right) => {

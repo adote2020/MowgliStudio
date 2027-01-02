@@ -18,6 +18,24 @@ export function VariableType({ variable: v }) {
   )
 }
 
+function ListMatch({ state: { last, cached, stored } }) {
+  return (
+    <div className="test">
+      <small>{tr('Dernière recherche de liste')}{last && ' · ' + last.operation}</small>
+      {last && <code>MWG.ListLastMatches() → <b className={last.matched ? 'good' : 'warn'}>
+        {last.matched ? JSON.stringify(last.element) : tr('Aucune correspondance')}</b>
+        {last.mapped !== undefined && ' → ' + JSON.stringify(last.mapped)}
+      </code>}
+      {cached && <code>{tr('En cache')} · {cached.list} → {cached.matched ? 'TRUE' : 'FALSE'}</code>}
+      {stored && <details>
+        <summary>{tr('Résultats enregistrés')} · {stored.rule} ({stored.entries.length})</summary>
+        {stored.entries.map(entry => <code key={entry.list}>{entry.list} → {entry.matched
+          ? 'TRUE · ' + JSON.stringify(entry.element) : 'FALSE'}</code>)}
+      </details>}
+    </div>
+  )
+}
+
 function duration(ms) {
   if (!ms) return '≈ 0 ms'
   if (ms < 0.001) return '< 1 µs'
@@ -161,6 +179,7 @@ export function Debugger({ result, index, select, simulate, stepForward, stop, w
             {step.branch && ' · ' + step.branch}
           </strong>
           {step.instruction && <code>{step.instruction}</code>}
+          {step.listMatch && <ListMatch state={step.listMatch} />}
           {step.condition && <code>{step.condition}</code>}
           {step.tests?.map((t, i) => (
             <div key={i} className="test">

@@ -720,6 +720,25 @@ Use **Connection** to set egress addresses and ports, client location and tracin
 
 Proxy procedures have partial support. `MWG.SetNextHopAddresses` records proxies in the HTTP transaction, using port 8081 for `TRUE` and 8080 for `FALSE` by default. `MWG.SetNextHopProxy` and `MWG.ProxyControl` log activation. Studio never connects to these proxies.
 
+### Lists, maps and file transfers
+
+Open [Listes_MAP.mwg](exemples/Listes_MAP.mwg) and run the simulation. Select a step in **Debug** to inspect the last lookup, the matching entry and its mapped value. Expand **Stored results** to inspect the results saved for the rule.
+
+- `MWG.MapInList(keys, values, text)` returns the value at the index of the first exact key. `MWG.MapMatchInList` compares the entire input against each pattern in the first vector in order. Matching is case-sensitive. `*` matches zero or more characters and `?` matches one. A missing key or a short value vector yields `""`.
+- `MWG.ListLastMatches()` returns the entry from the last lookup, such as a map key or a matching pattern. Studio returns `""` before the first lookup or after a miss. Routines share the result for the duration of a simulation. Breakpoint conditions leave it unchanged.
+- `MWG.CacheListMatchInfo(result, name)` keeps the latest result per list name and returns the input boolean. `MWG.StoreListMatchInfo(RoutineName())` stores the cached results under the rule name and clears the cache. This local store is separate from user variables and resets on each simulation.
+- `MWG.IsSmartMatchStringValid("finance* OR payroll*")` checks the subset used locally by `MWG.SmartMatch`. It supports patterns, double quotes, parentheses and the operators `NOT`, `AND`, `OR` in descending precedence. The reference marks validation and storage as partial.
+
+To try a transfer, save your current project and import the [demo project](exemples/transferts.mowgli.json). It allows the PDF response from `files.example.org`. Change its header to `Content-Type: image/png` to see the rule block the response.
+
+To configure an existing project, open **Configuration → New object**, select `UCE.FileTransferControlList`, keep `MWG.FileTransfers` and choose **Insert example → Save**. Each row pairs a domain with a catalog media type. `*.example.org` covers subdomains and excludes the root domain. `*` covers all domains. Project exports include these pairs.
+
+```mowgli
+BOOLEAN accepted = Contains(MWG.FileTransfers, MWG.Host(MWG.Url()), MediaType.Ensured())
+```
+
+`Contains` also accepts one type from `MediaType.FromHeader()`. The domain and at least one type must match the same row. During Web.Response, an explicit selection of confirmed types takes precedence over the header for `MediaType.Ensured()`. The rule decides what action to take. No files are sent over the network.
+
 ### Calendar, calculations and stopwatches
 
 Import [Calendrier.mwg](exemples/Calendrier.mwg). Under **Simulator → Request → Simulation clock**, select 29 February 2024 at 01:00, **UTC+02:00** and a seed such as `demo`. Run the simulation. All four checks return `TRUE`. In GMT it is 23:00 the previous day. The remainder of 17 divided by 5 is 2 and the sorted array is `[2,7,12]`.

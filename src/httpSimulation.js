@@ -75,7 +75,7 @@ class HeaderMap extends Map {
 }
 
 let sequence = 0
-export function httpTransaction(ctx, stop, trace) {
+export function httpTransaction(ctx, stop, trace, record) {
   let requestId
   let clientIp = ctx.ip
   const url = webURL(ctx.url)
@@ -233,7 +233,11 @@ export function httpTransaction(ctx, stop, trace) {
     'MWG.HasParameter': (u, key) => full(u.searchParams.has(key)),
     'MWG.Parameters': u => full([...u.searchParams].map(([key, value]) => key + '=' + value)),
     'MWG.ParameterString': u => full(u.search),
-    'MWG.HostIsSubdomainOfAny': (u, domains) => domains.some(d => u.hostname.endsWith('.' + d.toLowerCase())),
+    'MWG.HostIsSubdomainOfAny': (u, domains) => {
+      const domain = domains.find(d => u.hostname.endsWith('.' + d.toLowerCase()))
+      record('MWG.HostIsSubdomainOfAny', domain)
+      return domain !== undefined
+    },
     'MWG.Headers': message => message === response ? response.headers : full(message.headers),
     'MWG.BlockHeaders': () => blockHeaders,
     'MWG.Keys': h => h.labels(),

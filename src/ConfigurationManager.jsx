@@ -5,6 +5,51 @@ import { SlidersHorizontal, Plus, Search, Save, Trash2, ArrowDownToLine, RotateC
 import { Modal, Icon, Select } from './panels.jsx'
 import { applicationType, cloudServiceId, configDescription, configId, configUses, makeConfig, defaultConfigs, settingTypes, internal } from './configuration.js'
 import './configuration.css'
+import { exampleTransfers, transferType } from './fileTransfers.js'
+import { mediaGroups, mediaLabel } from './mediaCatalog.js'
+
+const transferMedia = [...new Set(mediaGroups.flatMap(([, keys]) => keys.map(mediaLabel)))].sort()
+
+function Transfers({ rows = [], change }) {
+  function edit(i, field, value) {
+    change(rows.map((item, index) => i === index ? { ...item, [field]: value } : item))
+  }
+  return (
+    <section className="transferEditor">
+      <div className="row">
+        <b>{tr('Transferts de fichiers')} · {rows.length}</b>
+        <div className="spacer" />
+        {!rows.length && <button type="button" className="accent" onClick={() => change(exampleTransfers)}>
+          {tr('Insérer un exemple')}
+        </button>}
+      </div>
+      <small>{tr('Associez un domaine à un type de média. Utilisez *.example.org pour les sous-domaines ou * pour tous les domaines.')}</small>
+      <datalist id="transferTypes">
+        {transferMedia.map(type => <option value={type} key={type} />)}
+      </datalist>
+      {!!rows.length && <div className="transferRows">
+        <div><b>{tr('Domaine')}</b><b>{tr('Type de média')}</b></div>
+        {rows.map((entry, i) => (
+          <div key={i}>
+            <input required spellCheck="false" aria-label={tr('Domaine') + ' ' + (i + 1)}
+              placeholder="files.example.org" value={entry.domain}
+              onChange={event => edit(i, 'domain', event.target.value)} />
+            <input required spellCheck="false" aria-label={tr('Type de média') + ' ' + (i + 1)}
+              placeholder="application/pdf" value={entry.mediaType} list="transferTypes"
+              onChange={event => edit(i, 'mediaType', event.target.value)} />
+            <Icon type="button" title={tr('Supprimer') + ' · ' + (i + 1)} icon={Trash2}
+              onClick={() => change(rows.filter((_, n) => n !== i))} />
+          </div>
+        ))}
+      </div>}
+      <button type="button" className="secondary" disabled={rows.length >= 1000}
+        onClick={() => change([...rows, { domain: '', mediaType: '' }])}>
+        <Plus />{tr('Ajouter une entrée')}
+      </button>
+      <code>Contains(…, MWG.Host(MWG.Url()), MediaType.Ensured())</code>
+    </section>
+  )
+}
 
 const empty = { id: '', type: internal, description: '' }
 
@@ -66,6 +111,8 @@ export function ConfigurationManager({ configs, commit, close, insert, initial }
     if (type === applicationType && !id.trim() && !configs.some((c) => c.id === cloudServiceId))
       id = cloudServiceId
     if (application && type !== applicationType && id === cloudServiceId && !current) id = ''
+    if (type === transferType && !id.trim() && !configs.some(c => c.id === 'MWG.FileTransfers'))
+      id = 'MWG.FileTransfers'
     update({ type, id })
   }
   function addUser() {
@@ -115,7 +162,8 @@ export function ConfigurationManager({ configs, commit, close, insert, initial }
     }
   }
   const uses = current ? configUses(current) : []
-  const sample = uses.find((s) => s.name === 'MWG.UrlCategories' && s.args.length === 1) || uses[0]
+  const sample = uses.find(s => s.name === 'Contains' && s.args[2] === 'VECTOR<MediaType>') ||
+    uses.find((s) => s.name === 'MWG.UrlCategories' && s.args.length === 1) || uses[0]
   return (
     <Modal title="Configuration" close={leave}>
       <div className="listManager configManager">
@@ -233,6 +281,8 @@ export function ConfigurationManager({ configs, commit, close, insert, initial }
               onChange={(e) => update({ description: e.target.value })}
             />
           </label>
+          {draft.type === transferType &&
+            <Transfers rows={draft.transfers} change={transfers => update({ transfers })} />}
           {azure && (
             <section className="azureDirectory">
               <div className="row">
