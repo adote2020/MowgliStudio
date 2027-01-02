@@ -300,7 +300,7 @@ VECTOR<STRING> sites
 
 Use **File → Import file…** to import [audit.mwg](exemples/root-policy/audit.mwg), then [test.mwg](exemples/root-policy/test.mwg). Simulate **test.mwg**. Each call to `Audit` increments `compteur` and appends the domain to `sites`. After two calls, the console shows `2` and a vector containing the same domain twice. Run the simulation again to verify that the counter starts at zero.
 
-- Studio evaluates declarations in order, once per simulation, before the active file runs. They can use the HTTP context, SSE lists and previously declared variables. Click **Simulate** in the Root Policy tab to check initialization alone.
+- Studio evaluates declarations in order, once per cycle, before the active file runs. They can use the HTTP context, SSE lists and previously declared variables. Click **Simulate** in the Root Policy tab to check initialization alone.
 - Rules can read and write a global variable by name. Keep filtering decisions, assignments and routines in rule files.
 - To start from an existing list, choose **Insert a list** and then **Declaration**. For example, `VECTOR<STRING> sites = list_DomaineBlacklist` initializes a copy of the list. A routine can then run `sites = Add(sites, MWG.Url.Host)`. For a MAP, use `MAP<STRING,STRING> roles = MWG.GetMapByName("Proxy roles")` followed by `roles = Set(roles, "IT", "allowed")`. Changes during simulation leave the saved SSE lists intact.
 - Autocomplete identifies Root Policy variables. **Variables** and **Debug** mark them as **Global**. Click an initialization error to open the corresponding line in Root Policy.
@@ -368,7 +368,7 @@ For a file without a header, the first criteria change wraps the existing code i
 
 **Standalone Rule** shows top-level rules that belong to no ruleset. When a rule joins a group, it appears there with its children. Several groups can reference the same file. Removing the rule from its last group or deleting that group returns it to **Standalone Rule** without deleting its code.
 
-The simulator checks the group criteria first, then each rule’s criteria. It initializes Root Policy once and shares the transaction across members. Rules run from top to bottom. Each rule finishes its children before the next rule begins. A terminal decision, a stop instruction that ends the trigger or an error stops the run. If a member becomes a child, it stops running separately at the top level. The group retains its position in case it becomes a top-level rule again.
+The simulator checks the group criteria first, then each rule’s criteria. It initializes Root Policy once per cycle and shares the transaction across members. Rules run from top to bottom. Each rule finishes its children before the next rule begins. A terminal decision, a stop instruction that ends the trigger or an error stops the run. If a member becomes a child, it stops running separately at the top level. The group retains its position in case it becomes a top-level rule again.
 
 Studio saves ruleset names, criteria and execution order in the browser and in full project exports. A single `.mwg` export keeps its routine’s criteria.
 
@@ -447,7 +447,7 @@ After a move, check that rules declaring variables still come before the rules t
 
 Studio updates the affected `INCLUDE` statements and saves the project. **Undo move** is available for seven seconds. Studio rejects cycles and duplicates. To preserve the logic of conditions and loops, edit any inclusions inside those blocks by hand. Within a single file, top-level routines run in declaration order.
 
-Click **▶ Simulate standalone rules** next to **Standalone Rule** to run the top-level rules in that section in the order shown. Explicit `CALL` and `INCLUDE` references still work. Root Policy initializes once. A terminal decision stops the run. Outside a ruleset, the toolbar’s **Simulate** button runs only the active file and the routines it calls or includes.
+Click **▶ Simulate standalone rules** next to **Standalone Rule** to run the top-level rules in that section in the order shown. Explicit `CALL` and `INCLUDE` references still work. Root Policy initializes once per cycle. A terminal decision stops the current cycle. Outside a ruleset, the toolbar’s **Simulate** button runs only the active file and the routines it calls or includes.
 
 ### Create a child rule
 
@@ -614,7 +614,8 @@ Click the flask in the left toolbar or choose **View → Simulator**. The panel 
 |---|---|
 | Request | Trigger, target URL, clock, categories, media types and HTTP method |
 | Client | IP, hostname, network and DNS, SCP, authentication and groups |
-| HTTP | Headers, bodies, response status, version and proxy |
+| HTTP | Request headers and body, version and proxy |
+| Internet | Local response status, headers and body, eight examples |
 | Context | Execution, processes, progress, errors and customer data |
 | Auth | Session, failure, IAM, SAML, MCP and IP identification |
 | Properties | Transaction values, configurations and parameterized responses |
@@ -630,6 +631,38 @@ In a fresh context, choose **Cloud → Insert example** and run [Cloud_Risques.m
 - **Network and DNS** uses the local database. **Cloud** and **DCC** override this source for the target. The names `MWG.UrlCategorizedByCloundLookup` and `MWG.ApplicationHasUnverifiedRisc` follow the catalog. The `RBI.ApplyRiskyWebSettings` procedure only logs its options.
 
 Under **Help → MOWGLI reference**, click **Export coverage (CSV)** to get the visible signatures, their type, return value and status. Clear the filters to export the entire catalog.
+
+### Simulate a web round trip
+
+With **Request → Web.Request**, **Automatically simulate Web.Response** is checked by default. Studio runs the active rule, standalone rules or selected ruleset for the request, then for the response from the **Internet** tab. Criteria apply separately to each cycle. An `ON ANY` routine may therefore run twice.
+
+- `MWG.Block()` during the request prevents a response cycle. `MWG.Allow()` and `MWG.Exit()` end the current cycle. A response rule can still block the transaction. A redirect or locally generated response ends the simulation without contacting the simulated server.
+- The URL, modified request headers, identity, groups, properties and temporary variables remain available. Root Policy runs in each cycle to refresh values such as `STRING cycleName = Trigger()`. To avoid resetting a value on the response, initialize it inside `IF Trigger() == "Web.Request" THEN { … }`.
+- The console, debugger and flow diagram distinguish the two cycles. To pause only on the return path, use the breakpoint condition `Trigger() == "Web.Response"`.
+
+Try [Aller_Retour.mwg](exemples/Aller_Retour.mwg) with **403 · Access denied**. The rule allows the request and then blocks the response. With the URL `https://blocked.example/`, it blocks the request immediately. Clear the checkbox to run the request alone or select `Web.Response` to test only the response. The project saves this choice.
+
+### Simulate an Internet response
+
+1. Click the flask in the left toolbar, then **Internet**. Under **Insert example**, select **200 · JSON API**. Inserting a response keeps automatic round trips or an embedded object already associated with a response. Otherwise it selects `Web.Response`.
+2. Open [Internet_Local.mwg](exemples/Internet_Local.mwg) and run the simulation. The rule prints the status, MIME type, `lang` cookie, byte count and the value `alice` from the `user` field.
+3. Choose **403 · Access denied** and run again. The same rule blocks the response. Expand **Result → HTTP transaction** to see the headers and body after the rules run.
+
+For a custom scenario, click **Enable Web.Response** if needed. Enter a status from 100 to 599, one header per line and a UTF-8 body. Selecting HTML, JSON or text updates `Content-Type`. You can add multiple `Set-Cookie` lines. Invalid JSON triggers a warning and preserves the raw text. The simulator never contacts a server or executes HTML scripts.
+
+```mowgli
+STRING cycleName = Trigger()
+IF cycleName == "Web.Response" THEN {
+    DEBUG(MWG.StatusCode(MWG.Response()))
+    DEBUG(MWG.Get(MWG.Headers(MWG.Response()), "Content-Type"))
+    DEBUG(MWG.BodyAsString(0, MWG.BodySize()))
+}
+```
+
+- `Trigger()` returns `Web.Response` and `MWG.CycleName()` returns `Response`. For embedded objects, check `InitialTrigger()`. The response becomes available at the start of the `Web.Response` cycle.
+- The local server calculates `Content-Length` when both that header and `Transfer-Encoding` are absent. HEAD responses and statuses 1xx, 204 and 304 ignore the body. Rule changes last one simulation. Project exports retain your original inputs.
+- Explicit media selections override `Content-Type` for `MediaType.Ensured()`. An explicit network measurement overrides the initial body size for `MWG.BytesRecvFromServer()`.
+- HTML text extraction and language detection are approximate. The body is immediately available, without decompression or archive extraction. `MWG.BodyWordCount` counts non-overlapping literal occurrences.
 
 ### Test execution context, authentication and properties
 

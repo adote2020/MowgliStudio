@@ -59,7 +59,7 @@ function Diagram({ result, visit, inspect, step, stepForward, stop }) {
   const fit = Math.min(1, size.w / chartWidth, size.h / chartHeight)
   const scale = zoom ?? Math.max(0.8, fit)
   const stepFor = (card) => {
-    if (card.stopLine) return result.history.length - 1
+    if (card.stopLine) return card.stopStep ?? result.history.length - 1
     const index = result.history.findIndex((s) => s.flowId === card.id)
     return index < 0 ? undefined : index
   }
@@ -102,7 +102,7 @@ function Diagram({ result, visit, inspect, step, stepForward, stop }) {
         <Icon icon={ChevronRight} title={tr('Passage suivant')} disabled={current === last} onClick={() => choose(current + 1)} />
         <span className="flowCounter">{current + 1} / {cards.length}</span>
         {!!omitted && <small className="warn">+{omitted} {tr('passages omis')}</small>}
-        <span className="flowEntry" title={result.entry}>{result.entry}</span>
+        <span className="flowEntry" title={result.entry}>{selected.trigger} · {result.entry}</span>
         <span className={'flowVerdict ' + result.decision} title={result.reason}>
           <Verdict size={14} />{tr(label)}
         </span>
@@ -157,13 +157,13 @@ function Diagram({ result, visit, inspect, step, stepForward, stop }) {
                   )}
                   <button className={'flowCard' + (skipped(card) ? ' skipped' : '')}
                     aria-pressed={card.id === current}
-                    title={[card.name, location, tr(state), card.stopLine && result.reason].filter(Boolean).join('\n')}
+                    title={[card.trigger, card.name, location, tr(state), card.stopLine && (card.reason ?? result.reason)].filter(Boolean).join('\n')}
                     style={{ left: left(card), top: top(card), width, height, '--status': color }}
                     onClick={() => choose(card.id)}>
                     <span className="flowOrder">{card.id + 1}</span>
                     <b>{card.name}</b>
                     <Mark size={15} />
-                    <small><span>{tr(state)}</span> · {tr('Ligne')} {line}</small>
+                    <small><span>{tr(state)}</span> · {card.trigger?.replace('Web.', '')} · {line}</small>
                   </button>
                 </React.Fragment>
               )

@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { analyze } from '../src/language.js'
 import { simulate } from '../src/runtime.js'
-import { examples, defaults, generate, template, fields, operations } from '../src/samples.js'
+import { examples, singleCycle as defaults, generate, template, fields, operations } from '../src/samples.js'
 import { signatures } from '../src/catalog.js'
 
 function run(src, overrides = {}) {

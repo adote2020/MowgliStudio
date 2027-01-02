@@ -105,7 +105,7 @@ export function Debugger({ result, index, select, simulate, stepForward, stop, w
       {watchOpen ? <Watches watch={watch} history={history} index={index} /> :
       <div className="stepContent" key={index}>
         <div>
-          <small>{[step.file, step.routine].filter(Boolean).join(' · ')}</small>
+          <small>{[step.trigger, step.file, step.routine].filter(Boolean).join(' · ')}</small>
           {session && index !== last && (
             <button className="accent" onClick={() => select(last)}>
               {tr('En pause')} · {result.file} · {tr('Ligne')} {result.line}

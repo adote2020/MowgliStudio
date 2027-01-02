@@ -87,7 +87,11 @@ export const mediaVector = {
 }
 
 export function mediaAPI(ctx, url, current, isResponse, trace, full) {
-  const ensured = ctx.mediaTypes ?? []
+  const header = () => normalizedMediaName(current.headers.get('content-type')?.[0] ?? '')
+  // Une sélection explicite, même vide, est prioritaire sur le type annoncé par le serveur.
+  const announced = isResponse ? header() : ''
+  const ensured = ctx.mediaTypes ?? (announced && !ctx.notEnsuredMediaTypes?.includes(announced) ? [announced] : [])
+  const fromHeader = () => isResponse ? header() : full(header())
   const tentative = ctx.notEnsuredMediaTypes ?? []
   const detected = new Set(ensured.map(normalizedMediaName))
   const memberships = new Set()
@@ -100,14 +104,13 @@ export function mediaAPI(ctx, url, current, isResponse, trace, full) {
     }
   }
   const inGroup = group => memberships.has(group)
-  const header = () => normalizedMediaName(current.headers.get('content-type')?.[0] ?? '')
   const composite = () => inGroup('Archives') || [...detected].some(type =>
     /^(multipart\/|message\/rfc822$|application\/vnd\.(openxmlformats-|oasis\.opendocument\.))/.test(type))
   return {
     'MediaType.Ensured': () => [...ensured],
     'MediaType.NotEnsured': () => [...tentative],
-    'MediaType.FromHeader': () => full(header()),
-    'MWG.BodyMediaTypeFromHeader': () => full(header()),
+    'MediaType.FromHeader': fromHeader,
+    'MWG.BodyMediaTypeFromHeader': fromHeader,
     ToMediaType: normalizedMediaName,
     'MediaType.FromExtension': () => fromExtension(url, current.headers),
     'MediaType.FindMatch': findMatch,

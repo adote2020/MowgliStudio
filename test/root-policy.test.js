@@ -4,7 +4,7 @@ import { analyzePolicy, analyzeProject, ROOT_POLICY } from '../src/language.js'
 import { ruleEvents } from '../src/ruleSettings.js'
 import { makeList } from '../src/lists.js'
 import { simulate } from '../src/runtime.js'
-import { defaults } from '../src/samples.js'
+import { singleCycle as defaults } from '../src/samples.js'
 
 const main = 'test.mwg'
 

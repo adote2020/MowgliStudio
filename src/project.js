@@ -113,6 +113,10 @@ function restoreConfig(item) {
 function restoreContext(sim) {
   check(record(sim), tr('Paramètres de simulation manquants.'))
   const ctx = {}
+  if (sim.autoResponse !== undefined) {
+    check(typeof sim.autoResponse === 'boolean', tr('Option de réponse automatique invalide.'))
+    ctx.autoResponse = sim.autoResponse
+  }
   if (sim.execution !== undefined) {
     executionSettings(sim.execution)
     ctx.execution = sim.execution

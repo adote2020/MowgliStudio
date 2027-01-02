@@ -6,6 +6,30 @@ import { defaultConfigs, makeConfig } from '../src/configuration.js'
 import { listTypes, makeList } from '../src/lists.js'
 import { analyzeProject, ROOT_POLICY } from '../src/language.js'
 import { simulate } from '../src/runtime.js'
+import { responseExamples, withExample } from '../src/internet.js'
+
+test('La réponse Internet personnalisée survit à un export et un import complets', () => {
+  const project = workspace()
+  project.ctx = withExample(project.ctx, responseExamples[1])
+  project.ctx.status = '201'
+  project.ctx.responseBody = '{"ville":"Montréal"}'
+  const restored = importProject(exportProject(project)).ctx
+  for (const key of ['trigger','status','responseHeaders','responseBody','headers','requestBody'])
+    assert.equal(restored[key], project.ctx[key])
+})
+
+test('Le choix du cycle automatique est conservé et les anciens projets restent compatibles', () => {
+  const p = workspace()
+  for (const enabled of [false, true]) {
+    p.ctx.autoResponse = enabled
+    assert.equal(importProject(exportProject(p)).ctx.autoResponse, enabled)
+  }
+  const raw = JSON.parse(exportProject(p))
+  delete raw.simulation.autoResponse
+  assert.notEqual(importProject(JSON.stringify(raw)).ctx.autoResponse, false)
+  raw.simulation.autoResponse = 'false'
+  assert.throws(() => importProject(JSON.stringify(raw)), /automatique/)
+})
 
 test('Les objets ApplicationType conservent leur valeur STRING dans le projet', () => {
   const project = workspace()

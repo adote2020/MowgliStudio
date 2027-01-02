@@ -1,6 +1,7 @@
 import { parse } from 'tldts'
 import { tr } from './i18n.js'
 import { bodyAPI, httpBody } from './httpBody.js'
+import { isResponseCycle, noPayload, responseError, validStatus } from './internet.js'
 import { checkLength } from './textSimulation.js'
 import { address } from './lists.js'
 
@@ -80,19 +81,34 @@ export function httpTransaction(ctx, stop, trace) {
   const url = webURL(ctx.url)
   url.raw = ctx.url
   let originalUrl = ctx.url
-  const isResponse = (ctx.trigger === 'EmbeddedObject' ? ctx.initial : ctx.trigger) === 'Web.Response'
+  let isResponse = false
   const version = ctx.httpVersion ?? 'HTTP/1.1'
   const request = {
     headers: new HeaderMap(ctx.headers), status: 0, method: ctx.method,
     body: httpBody(ctx.requestBody), version,
   }
-  const response = {
-    headers: new HeaderMap(ctx.responseHeaders), status: Number(ctx.status),
-    body: httpBody(ctx.responseBody), version,
+  // Ne jamais lire un brouillon de réponse pendant Web.Request.
+  const response = { version }
+  let current = request, received = 0
+  function receive() {
+    const error = responseError(ctx)
+    if (error) throw Error(tr('Internet local') + ' · ' + error)
+    response.status = Number(ctx.status)
+    response.headers = new HeaderMap(ctx.responseHeaders)
+    const empty = noPayload(request.method, response.status)
+    response.body = httpBody(empty ? '' : ctx.responseBody)
+    if (!empty && !response.headers.has('content-length') && !response.headers.has('transfer-encoding')) {
+      response.headers.add('Content-Length', String(response.body.data.length))
+      response.headers.original = [response.headers.original, 'Content-Length: ' + response.body.data.length]
+        .filter(Boolean).join('\r\n')
+    }
+    received = response.body.data.length
+    current = response
+    isResponse = true
   }
+  if (isResponseCycle(ctx)) receive()
   const blockHeaders = new HeaderMap()
   if (!request.headers.has('host')) request.headers.add('Host', url.host)
-  const current = isResponse ? response : request
   const basic = () => ['CONNECT', 'CERTVERIFY'].includes(request.method)
   const full = value => {
     if (basic()) throw Error(tr('Contexte HTTP incomplet pour ') + request.method + '.')
@@ -218,7 +234,7 @@ export function httpTransaction(ctx, stop, trace) {
     'MWG.Parameters': u => full([...u.searchParams].map(([key, value]) => key + '=' + value)),
     'MWG.ParameterString': u => full(u.search),
     'MWG.HostIsSubdomainOfAny': (u, domains) => domains.some(d => u.hostname.endsWith('.' + d.toLowerCase())),
-    'MWG.Headers': message => full(message.headers),
+    'MWG.Headers': message => message === response ? response.headers : full(message.headers),
     'MWG.BlockHeaders': () => blockHeaders,
     'MWG.Keys': h => h.labels(),
     'MWG.Get': (h, k) => h.get(k.toLowerCase())?.[0] ?? '',
@@ -244,6 +260,7 @@ export function httpTransaction(ctx, stop, trace) {
     },
     'MWG.StatusCode': message => message.status,
     'MWG.SetHTTPStatusCode': n => {
+      if (!validStatus(n)) throw Error(tr('Le statut HTTP doit être compris entre 100 et 599.'))
       getResponse().status = n
       trace(tr('Statut HTTP → ') + n)
     },
@@ -255,5 +272,14 @@ export function httpTransaction(ctx, stop, trace) {
     },
     ...bodyAPI(request, current, getResponse),
   }
-  return { api, url, current, isResponse, full, snapshot }
+  return {
+    api, url, full, snapshot,
+    get current() { return current },
+    get isResponse() { return isResponse },
+    get received() { return received },
+    receiveResponse() {
+      receive()
+      return bodyAPI(request, current, getResponse)
+    },
+  }
 }

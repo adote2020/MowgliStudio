@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { analyze, analyzePolicy, ROOT_POLICY } from '../src/language.js'
 import { createSimulation, simulate } from '../src/runtime.js'
 import { ruleEvents } from '../src/ruleSettings.js'
-import { defaults } from '../src/samples.js'
+import { singleCycle as defaults } from '../src/samples.js'
 import { variableKey, watchName, parseWatch, restoreWatches, watchRows } from '../src/watch.js'
 import { symbolAt } from '../src/navigation.js'
 

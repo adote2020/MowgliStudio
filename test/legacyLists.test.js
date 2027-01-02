@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { analyze } from '../src/language.js'
-import { defaults } from '../src/samples.js'
+import { singleCycle as defaults } from '../src/samples.js'
 import { simulate } from '../src/runtime.js'
 import { upgradeLists, makeList } from '../src/lists.js'
 import { importProject, exportProject } from '../src/project.js'

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { analyze } from '../src/language.js'
 import { createSimulation, simulate, simulationStatus } from '../src/runtime.js'
 import { signatures } from '../src/catalog.js'
-import { defaults } from '../src/samples.js'
+import { singleCycle as defaults } from '../src/samples.js'
 
 const context = { ...defaults, url: 'https://shop.example.co.uk:8443/path/file.txt?q=a+b&q=x&lang=fr' }
 function parse(lines) {

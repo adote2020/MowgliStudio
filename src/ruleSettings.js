@@ -1,4 +1,5 @@
 import { tr } from './i18n.js'
+import { autoResponse } from './internet.js'
 import { keywords, triggers } from './catalog.js'
 import { applyEdit, parentRoutines, prepareRule } from './childRule.js'
 import { lex, ROOT_POLICY } from './language.js'
@@ -24,6 +25,10 @@ export function ruleTree(roots, groups) {
 }
 
 export const isEnabled = (node) => node.attributes?.enabled?.toLowerCase() !== 'false'
+export function skippedTransaction(program, ctx) {
+  const reason = skippedRuleset(program, ctx.trigger)
+  return reason && autoResponse(ctx) && !skippedRuleset(program, 'Web.Response') ? undefined : reason
+}
 export function skippedRuleset(program, trigger) {
   const group = program.ruleset
   if (!group) return

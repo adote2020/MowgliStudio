@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { analyze, ROOT_POLICY } from '../src/language.js'
 import { index } from '../src/catalog.js'
 import { simulate } from '../src/runtime.js'
-import { clientInfoExample, defaults, generate, template } from '../src/samples.js'
+import { clientInfoExample, singleCycle as defaults, generate, template } from '../src/samples.js'
 import { exportProject, importProject } from '../src/project.js'
 
 const ctx = {

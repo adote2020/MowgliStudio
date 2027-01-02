@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { analyze } from '../src/language.js'
 import { simulate, simulationStatus, createSimulation } from '../src/runtime.js'
-import { defaults } from '../src/samples.js'
+import { singleCycle as defaults } from '../src/samples.js'
 import { signatures } from '../src/catalog.js'
 
 const clock = { ...defaults, simulationTime: '2024-02-29T00:15:05.123', timezoneOffset: '+05:30' }

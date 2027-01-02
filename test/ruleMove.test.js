@@ -5,7 +5,7 @@ import { moveRule, moveExplorerRule } from '../src/ruleMove.js'
 import { ruleTree } from '../src/ruleSettings.js'
 import { exportProject, importProject } from '../src/project.js'
 import { simulate } from '../src/runtime.js'
-import { defaults, examples } from '../src/samples.js'
+import { singleCycle as defaults, examples } from '../src/samples.js'
 
 const files = {
   [ROOT_POLICY]: 'NUMBER n=0',

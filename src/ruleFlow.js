@@ -1,13 +1,13 @@
 // Une entrée par passage, même si plusieurs appels ciblent la même routine.
 // La pile reste indépendante de la trace des variables et de ses limites.
-export function createRuleFlow() {
+export function createRuleFlow(trigger) {
   const nodes = []
   let active, omitted = 0
 
   function enter(name, file, line, link) {
     const parent = active
     if (nodes.length < 1000) {
-      active = { id: nodes.length, parent: parent?.id, name, file, line, ...link, status: 'waiting' }
+      active = { id: nodes.length, trigger, parent: parent?.id, name, file, line, ...link, status: 'waiting' }
       nodes.push(active)
     } else {
       active = undefined
@@ -21,6 +21,17 @@ export function createRuleFlow() {
 
   return {
     enter,
+    nextCycle(next, decision, line, step, reason) {
+      for (const node of nodes) {
+        if (node.status !== 'waiting') continue
+        if (node !== active) node.status = 'interrupted'
+        else Object.assign(node, {
+          status: decision === 'neutral' ? 'exit' : decision, stopLine: line, stopStep: step, reason,
+        })
+      }
+      active = undefined
+      trigger = next
+    },
     get id() { return active?.id },
     read(decision, line) {
       // Ne pas modifier une pause déjà affichée lorsque l'exécution reprend.

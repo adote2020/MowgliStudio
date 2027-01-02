@@ -1,0 +1,26 @@
+ROUTINE Internet_Local ON (Web.Response) {
+    STRING cycleName = Trigger()
+    IF cycleName == "Web.Response" THEN {
+        MWG.RequestResponse message = MWG.Response()
+        MWG.HeaderMap headers = MWG.Headers(message)
+        NUMBER status = MWG.StatusCode(message)
+        DEBUG(status)
+        DEBUG(MWG.Get(headers, "Content-Type"))
+        DEBUG(MWG.GetCookie(headers, "lang"))
+        DEBUG(MWG.BodySize())
+
+        IF status >= 400 THEN {
+            MWG.Block("HTTP " + ToString(status))
+        }
+        IF status == 302 THEN {
+            DEBUG(MWG.Get(headers, "Location"))
+        }
+        IF MediaType.FromHeader().ToString() == "application/json" THEN {
+            JSON payload = JSON.FromString(MWG.BodyAsString(0, MWG.BodySize()))
+            DEBUG(JSON.GetAsString(payload, "user"))
+        } ELSE {
+            DEBUG(MWG.BodyExtractedText())
+        }
+        MWG.Allow("OK")
+    }
+}

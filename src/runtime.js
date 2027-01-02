@@ -1,4 +1,5 @@
 import { httpTransaction } from './httpSimulation.js'
+import { autoResponse } from './internet.js'
 import { cloudAPI } from './cloudSimulation.js'
 import { executionAPI, Setting, ParameterList, PolicyError, readProperty, variant } from './executionSimulation.js'
 import { createNetwork, networkFunctions } from './networkSimulation.js'
@@ -20,7 +21,7 @@ import { conversionAPI, networkAPI, InternalVariant, convertVariant } from './da
 import { coveredBy, smartMatch, lookups, resolveList, listValue } from './lists.js'
 import { simulatedCategories } from './urlCategories.js'
 import { mediaAPI, mediaVector } from './mediaSimulation.js'
-import { isEnabled, skippedRuleset } from './ruleSettings.js'
+import { isEnabled, skippedRuleset, skippedTransaction } from './ruleSettings.js'
 
 // Ces procédures enregistrent l’activation demandée sans effectuer de traitement distant.
 const activations = new Set([
@@ -176,7 +177,9 @@ export function parseClientInfo(text) {
 function localAPI(c, stop, trace, compileRegex, configs = [], state = {}) {
   const http = httpTransaction(c, stop, trace)
   const network = createNetwork(c, http, trace)
-  const { url, current, isResponse, full } = http
+  const { url, full } = http
+  const media = () => mediaAPI(c, url, http.current, http.isResponse, trace, full)
+  state.receiveResponse = () => ({ ...http.receiveResponse(), ...media() })
   const categories = simulatedCategories(c)
   const clientInfo = parseClientInfo(c.scpClientInfo)
   if (clientInfo.error) throw Error(clientInfo.error)
@@ -229,7 +232,7 @@ function localAPI(c, stop, trace, compileRegex, configs = [], state = {}) {
     ...regexAPI(compileRegex),
     ...textAPI,
     'MWG.SmartMatch': smartMatch,
-    ...mediaAPI(c, url, current, isResponse, trace, full),
+    ...media(),
     'MWG.Block': (reason, rule) => stop('blocked', rule ?? reason),
     'MWG.Exit': (reason) => stop('neutral', reason || tr('Déclencheur interrompu par MWG.Exit')),
     'MWG.Allow': (reason) => stop('allowed', reason),
@@ -379,6 +382,8 @@ const approximations = new Set([
   'MWG.EnableWebSocketSupport', 'MWG.EnableHTTPTunnel', 'MWG.BodyIsMultipartObject',
   'MWG.BodyHasMimeHeader', 'MWG.BodyHasMimeHeaderParameter', 'MWG.BodyMimeHeaderValue',
   'MWG.BodyMimeHeaderParameterValue', 'MWG.BodyFileName',
+  'MWG.BodyFullFileName', 'MWG.BodyExtractedText', 'MWG.BodyWordCount', 'MWG.BodyTextLanguage',
+  'MWG.BodyIsCompleteWithTimeout', 'MWG.BodyUncompressedSize',
   'MediaType.IsMagicBytesMismatch', 'MediaType.IsCompositeobject', 'MediaType.FromExtension',
   'MWG.GlobOrRegExToRegEx', 'MWG.X509CommonNameToRegEx', 'MWG.X509CommonNamesToRegExList',
   'TextLanguage', 'ToVolumeString', 'ToBoolVector', 'ToHostAndCertificate',
@@ -441,7 +446,7 @@ export function simulate(program, ctx) {
 // Le générateur conserve la pile d'appels et les portées entre deux pauses.
 export function createSimulation(program, ctx) {
   const control = {}
-  const execution = interpret(program, ctx, control)
+  const execution = interpret(program, { ...ctx }, control)
   let final
   return {
     resume(breakpoints, step = false, conditional = true) {
@@ -514,7 +519,7 @@ function* interpret(program, ctx, control) {
     droppedLogs = 0,
     lastRoutine
   const history = []
-  const flow = createRuleFlow()
+  const flow = createRuleFlow(ctx.trigger)
   // Capturer les valeurs avant toute sortie de portée. Les objets MWG peuvent être mutables.
   function capture(title, extra) {
     const values = []
@@ -526,7 +531,7 @@ function* interpret(program, ctx, control) {
       vars.set(name, item)
     }
     withTemporaryVariables(values)
-    return { title, file: program.file, line: current, routine: frames.join(' → '), flowId: flow.id, vars: values, ...extra }
+    return { title, trigger: ctx.trigger, file: program.file, line: current, routine: frames.join(' → '), flowId: flow.id, vars: values, ...extra }
   }
   function snapshot(title, extra = {}, terminal = false) {
     if (!terminal && (history.length >= 1000 || cells + env.size + userDefined.size + connection.size + properties.size > 40000)) {
@@ -586,7 +591,7 @@ function* interpret(program, ctx, control) {
     })
     // Afficher la pause même si la trace est pleine, sans décaler les indices des journaux.
     yield {
-      decision: 'paused', reason, file: program.file, line: current, steps,
+      decision: 'paused', reason, trigger: ctx.trigger, file: program.file, line: current, steps,
       http: api?.httpSnapshot(),
       flow: flow.read('paused', current),
       logs: [...logs], vars: live.vars, history: [...history, live], omitted,
@@ -939,7 +944,7 @@ function* interpret(program, ctx, control) {
     if (routine) {
       if (!result) current = program.line(routine.close)
       const title = tr('Fin de ') + routine.name
-      lastRoutine = { title, file: program.file, line: current }
+      lastRoutine = { title, trigger: ctx.trigger, file: program.file, line: current }
       if (snapshot(title) === undefined && frames.length === 1) {
         // Conserver la fin de la dernière routine, même si les boucles ont saturé la trace.
         lastRoutine.vars = withTemporaryVariables([...env.keys()].map((name) => vars.get(name)))
@@ -1045,101 +1050,150 @@ function* interpret(program, ctx, control) {
       if (result) return result
     }
   }
-  try {
-    if (ruleset) {
-      const title = 'Ruleset ' + ruleset.name
+  const entryProgram = program
+  const skipped = skippedTransaction(entryProgram, ctx)
+  function* runCycle() {
+    try {
       const skip = skippedRuleset(program, ctx.trigger)
-      if (skip) stop('neutral', title + ' · ' + skip)
-      trace(title, snapshot(title))
-    }
-    if (!program.valid) throw Error(tr('Corrigez les erreurs avant la simulation.'))
-    api = localAPI(ctx, stop, trace, compileRegex, program.configs, state)
-    for (const [name, raw] of Object.entries(state.settings.properties)) {
-      const value = variant(raw)
-      const info = { name, type: value.type, value: shorten(display(value)), property: true }
-      properties.set(name, { value, info })
-    }
-    fixture = readFixtures(ctx.fixtures, trace)
-    if (program.policy?.roots.length) {
-      const entry = program
-      program = entry.policy
-      current = program.line(program.roots[0].t.from)
-      const leave = flow.enter(ROOT_POLICY, program.file, current)
-      const title = tr('Root Policy · Initialisation des variables globales')
-      trace(title, snapshot(title))
-      yield* run(program.roots)
-      leave()
-      program = entry
-      current = 0
-    }
-    const roots = program.rootPrograms || [program]
-    for (const root of roots) {
-      if (root !== program) {
-        // Seules les déclarations réellement exécutées passent à la règle suivante.
-        program = root
+      if (skipped) stop('neutral', 'Ruleset ' + ruleset.name + ' · ' + skipped)
+      if (!program.valid) throw Error(tr('Corrigez les erreurs avant la simulation.'))
+      if (!api) {
+        api = localAPI(ctx, stop, trace, compileRegex, program.configs, state)
+        for (const [name, raw] of Object.entries(state.settings.properties)) {
+          const value = variant(raw)
+          const info = { name, type: value.type, value: shorten(display(value)), property: true }
+          properties.set(name, { value, info })
+        }
+        fixture = readFixtures(ctx.fixtures, trace)
+      } else {
+        Object.assign(api, state.receiveResponse())
+        const title = 'Web.Response · ' + tr('Internet local') + ' · HTTP ' + ctx.status
+        trace(title, snapshot(title), 'info')
+      }
+      if (ruleset) {
+        const title = 'Ruleset ' + ruleset.name
+        if (skip) {
+          trace(title + ' · ' + skip, snapshot(title))
+          return
+        }
+        trace(title, snapshot(title))
+      }
+      if (program.policy?.roots.length) {
+        const entry = program
+        program = entry.policy
+        current = program.line(program.roots[0].t.from)
+        const leave = flow.enter(ROOT_POLICY, program.file, current)
+        const title = tr('Root Policy · Initialisation des variables globales')
+        trace(title, snapshot(title))
+        yield* run(program.roots)
+        leave()
+        program = entry
         current = 0
-        routines = new Map()
-        env = new Map([...env].filter(([key]) => shared.has(key)))
-        vars = new Map([...vars].filter(([key]) => shared.has(key)))
       }
-      // Les fichiers sans en-tête peuvent eux aussi contenir CALL ou INCLUDE.
-      const leave = root.roots.some((n) => n.kind !== 'routine')
-        ? flow.enter(root.file?.replace(/\.mwg$/i, '') || 'MOWGLI', root.file, root.line(root.roots[0].t.from))
-        : null
-      const result = yield* runScope(root.roots)
-      leave?.(result?.kind === 'END' ? 'end' : 'done')
-      if (result?.kind === 'END' && result.target !== 1) break
-    }
-    if (
-      !visited &&
-      roots.length &&
-      roots.every((p) => p.roots.length && p.roots.every((n) => n.kind === 'routine'))
-    )
-      reason = roots.every((p) => p.roots.every((n) => !isEnabled(n) || includes.localChildren.has(n)))
-        ? tr('Toutes les règles sont désactivées')
-        : tr('Aucune routine pour ') + ctx.trigger
-  } catch (e) {
-    if (e instanceof PolicyError && state.handler && !state.inError) {
-      state.inError = true
-      state.errorId = e.id
-      state.error = e.message
-      const title = 'Error.Throw · ' + e.id + ' · ' + e.category + ' · ' + e.message
-      trace(title, snapshot(title), 'warn')
-      try {
-        yield* invoke({ kind: 'CALL', t: state.throwToken }, state.handler)
-        e = done
-      } catch (next) {
-        e = next
+      const roots = program.rootPrograms || [program]
+      for (const root of roots) {
+        if (root !== program) {
+          // Seules les déclarations réellement exécutées passent à la règle suivante.
+          program = root
+          current = 0
+          routines = new Map()
+          env = new Map([...env].filter(([key]) => shared.has(key)))
+          vars = new Map([...vars].filter(([key]) => shared.has(key)))
+        }
+        // Les fichiers sans en-tête peuvent eux aussi contenir CALL ou INCLUDE.
+        const leave = root.roots.some((n) => n.kind !== 'routine')
+          ? flow.enter(root.file?.replace(/\.mwg$/i, '') || 'MOWGLI', root.file, root.line(root.roots[0].t.from))
+          : null
+        const result = yield* runScope(root.roots)
+        leave?.(result?.kind === 'END' ? 'end' : 'done')
+        if (result?.kind === 'END' && result.target !== 1) break
+      }
+      if (
+        !visited &&
+        roots.length &&
+        roots.every((p) => p.roots.length && p.roots.every((n) => n.kind === 'routine'))
+      )
+        reason = roots.every((p) => p.roots.every((n) => !isEnabled(n) || includes.localChildren.has(n)))
+          ? tr('Toutes les règles sont désactivées')
+          : tr('Aucune routine pour ') + ctx.trigger
+    } catch (e) {
+      if (e instanceof PolicyError && state.handler && !state.inError) {
+        state.inError = true
+        state.errorId = e.id
+        state.error = e.message
+        const title = 'Error.Throw · ' + e.id + ' · ' + e.category + ' · ' + e.message
+        trace(title, snapshot(title), 'warn')
+        try {
+          yield* invoke({ kind: 'CALL', t: state.throwToken }, state.handler)
+          e = done
+        } catch (next) {
+          e = next
+        }
+      }
+      if (e !== done) {
+        decision = 'unknown'
+        reason = e instanceof PolicyError ? 'Error.Throw · ' + e.id + ' · ' + e.category + ' · ' + e.message : e.message
       }
     }
-    if (e !== done) {
-      decision = 'unknown'
-      reason = e instanceof PolicyError ? 'Error.Throw · ' + e.id + ' · ' + e.category + ' · ' + e.message : e.message
+    // Ne pas masquer les variables locales du dernier instantané de routine par les seules globales.
+    const atRoutineEnd =
+      lastRoutine &&
+      program.file === lastRoutine.file &&
+      current === lastRoutine.line &&
+      env.size === shared.size
+    if (decision === 'neutral' && atRoutineEnd && lastRoutine.vars) {
+      history.push(lastRoutine)
+      omitted--
+    } else if (
+      decision !== 'neutral' ||
+      reason !== tr('Aucune décision explicite') ||
+      !history.length ||
+      omitted ||
+      (env.size && !atRoutineEnd)
+    ) {
+      snapshot(reason, { terminal: true }, true)
     }
   }
-  // Ne pas masquer les variables locales du dernier instantané de routine par les seules globales.
-  const atRoutineEnd =
-    lastRoutine &&
-    program.file === lastRoutine.file &&
-    current === lastRoutine.line &&
-    env.size === shared.size
-  if (decision === 'neutral' && atRoutineEnd && lastRoutine.vars) {
-    history.push(lastRoutine)
-    omitted--
-  } else if (
-    decision !== 'neutral' ||
-    reason !== tr('Aucune décision explicite') ||
-    !history.length ||
-    omitted ||
-    (env.size && !atRoutineEnd)
-  ) {
-    snapshot(reason, { terminal: true }, true)
+
+  yield* runCycle()
+  const requestPassed = ctx.trigger === 'Web.Request' && !skipped && !state.inError &&
+    (decision === 'neutral' || decision === 'allowed')
+  // Le passage vers Internet ne préjuge pas du verdict de la réponse.
+  const requestMessage = requestPassed
+    ? ['Web.Request', tr('Autorisé'), reason !== tr('Aucune décision explicite') && reason].filter(Boolean).join(' · ')
+    : undefined
+  if (requestPassed && autoResponse(ctx)) {
+    // Une sortie peut venir du milieu d’un CALL. Refermer sa pile avant le retour du serveur.
+    const request = { decision, reason }
+    const step = history.length - 1
+    trace(requestMessage, step, 'good')
+    flow.nextCycle('Web.Response', decision, current, step, reason)
+    ctx.trigger = 'Web.Response'
+    program = entryProgram
+    current = 1
+    frames.length = 0
+    pending = []
+    routines = new Map()
+    visited = 0
+    lastRoutine = lastSetting = evaluating = undefined
+    state.prerun = false
+    env = new Map([...env].filter(([key]) => shared.has(key)))
+    vars = new Map([...vars].filter(([key]) => shared.has(key)))
+    decision = 'neutral'
+    reason = tr('Aucune décision explicite')
+    yield* runCycle()
+    if (decision === 'neutral' && request.decision === 'allowed') {
+      decision = request.decision
+      reason = request.reason
+    }
   }
   if (droppedLogs)
     logs.push({ message: droppedLogs + tr(' messages supplémentaires non affichés.'), type: 'warn' })
   return {
     decision,
     reason,
+    requestMessage: ctx.trigger === 'Web.Request' ? requestMessage : undefined,
+    trigger: ctx.trigger,
     http: api?.httpSnapshot(),
     flow: flow.read(decision, current),
     logs,

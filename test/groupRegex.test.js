@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { analyze } from '../src/language.js'
 import { createSimulation, simulate } from '../src/runtime.js'
-import { defaults } from '../src/samples.js'
+import { singleCycle as defaults } from '../src/samples.js'
 import { makeList } from '../src/lists.js'
 
 function program(source, lists = []) {

@@ -1,0 +1,24 @@
+ROUTINE Aller_Retour ON (Web.Request, Web.Response) {
+    STRING cycleName = Trigger()
+    DEBUG(cycleName)
+
+    IF cycleName == "Web.Request" THEN {
+        IF MWG.Host(MWG.Url()) == "blocked.example" THEN {
+            MWG.Block("Request blocked")
+        }
+        MWG.ConnectionVariablesAdd("host", MWG.Host(MWG.Url()))
+        MWG.Add(MWG.Request.Headers, "X-Demo", "Studio")
+        MWG.Allow("Request allowed")
+    }
+
+    IF cycleName == "Web.Response" THEN {
+        DEBUG(MWG.ConnectionVariablesGet("host"))
+        DEBUG(MWG.Get(MWG.Request.Headers, "X-Demo"))
+        NUMBER status = MWG.Response.StatusCode
+        DEBUG(status)
+        IF status >= 400 THEN {
+            MWG.Block("HTTP " + ToString(status))
+        }
+        MWG.Allow("Response allowed")
+    }
+}

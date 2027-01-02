@@ -36,6 +36,8 @@ export const defaults = {
   headers: 'User-Agent: Mozilla/5.0\nAccept: text/html',
   responseHeaders: 'Content-Type: text/html',
 }
+// Contexte explicite pour exécuter un seul déclencheur, y compris les tests unitaires par cycle.
+export const singleCycle = { ...defaults, autoResponse: false }
 export const clientInfoExample = {
   systemname: 'desktop-demo',
   av: 'true',

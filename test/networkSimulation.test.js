@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { defaults } from '../src/samples.js'
+import { singleCycle as defaults } from '../src/samples.js'
 import { signatures } from '../src/catalog.js'
 import { analyze } from '../src/language.js'
 import { simulate, simulationStatus } from '../src/runtime.js'

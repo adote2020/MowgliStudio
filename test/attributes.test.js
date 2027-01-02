@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { analyze, analyzeProject } from '../src/language.js'
 import { simulate } from '../src/runtime.js'
-import { defaults } from '../src/samples.js'
+import { singleCycle as defaults } from '../src/samples.js'
 
 const example = readFileSync(new URL('../exemples/attributs-routine.mwg', import.meta.url), 'utf8')
 function debug(program, trigger) {

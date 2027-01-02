@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { analyze, analyzeProject, ROOT_POLICY } from '../src/language.js'
 import { simulate } from '../src/runtime.js'
 import { makeList } from '../src/lists.js'
-import { defaults } from '../src/samples.js'
+import { singleCycle as defaults } from '../src/samples.js'
 import { urlCategories } from '../src/urlCategories.js'
 
 const rule = readFileSync(new URL('../exemples/Category_Filtering.mwg', import.meta.url), 'utf8')

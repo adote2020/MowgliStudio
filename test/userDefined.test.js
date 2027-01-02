@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { analyze, analyzePolicy } from '../src/language.js'
-import { defaults } from '../src/samples.js'
+import { singleCycle as defaults } from '../src/samples.js'
 import { simulate } from '../src/runtime.js'
 import { ruleEvents } from '../src/ruleSettings.js'
 

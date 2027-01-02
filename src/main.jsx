@@ -105,7 +105,7 @@ import {
   rulesetTitle,
   editRulesetTitle,
 } from './Rulesets.jsx'
-import { headerChanges, ruleTree, skippedRuleset, updateMembership } from './ruleSettings.js'
+import { headerChanges, ruleTree, skippedTransaction, updateMembership } from './ruleSettings.js'
 import './style.css'
 import './lists.css'
 
@@ -134,7 +134,7 @@ function execute(p, ctx, files, points, single = false, previous, conditional = 
     time: clock(),
     files,
     entry: p.ruleset ? 'Ruleset · ' + p.ruleset.name : p.rootPrograms ? standaloneTitle : p.file,
-    skipped: skippedRuleset(p, ctx.trigger),
+    skipped: skippedTransaction(p, ctx),
     ctx,
   }
 }
@@ -426,8 +426,8 @@ function Workspace({ existing, importedName, replace }) {
       ...r.logs.map((l) => ({ ...log(l.message, l.type, l.line), step: l.step, file: l.file })),
       {
         ...log(
-          () => tr(decisions[r.decision][0]) + ' · ' + r.reason,
-          r.decision === 'allowed' ? 'good' : r.decision === 'blocked' ? 'error' : ['redirected', 'responded'].includes(r.decision) ? 'info' : 'warn',
+          () => r.requestMessage ?? (tr(decisions[r.decision][0]) + ' · ' + r.reason),
+          r.requestMessage || r.decision === 'allowed' ? 'good' : r.decision === 'blocked' ? 'error' : ['redirected', 'responded'].includes(r.decision) ? 'info' : 'warn',
           r.line,
         ),
         step: r.history.length - 1,
@@ -932,7 +932,7 @@ function Workspace({ existing, importedName, replace }) {
     if (group && group !== activeGroup) setScope(group.name)
     if (!group) setScope(null)
     const issue = policy.issues.find((i) => i.severity === 'error')
-    if (issue && !skippedRuleset(policy, ctx.trigger)) {
+    if (issue && !skippedTransaction(policy, ctx)) {
       setResult(null)
       panel('Problèmes')
       showLocation(issue.file || policy.file, issue.line, true, issue.column)
@@ -1912,7 +1912,7 @@ function Workspace({ existing, importedName, replace }) {
                   ))}
               {dialog === 'À propos' && (
                 <>
-                  <b>Mowgli Studio · 0.30.0</b>
+                  <b>Mowgli Studio · 0.31.0</b>
                   <p>
                     {tr('IDE indépendant pour le langage de politique Skyhigh SSE. Les fichiers et les paramètres sont enregistrés dans ce navigateur. Utilisez Fichier → Exporter le projet pour les partager ou les sauvegarder.')}
                   </p>

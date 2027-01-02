@@ -166,6 +166,8 @@ export function createNetwork(ctx, http, trace) {
     },
   }
   for (const key of Object.keys(metrics)) api['MWG.' + key] = () => settings[key] ?? 0
+  // Mesurer le corps à son arrivée, avant les modifications des règles.
+  api['MWG.BytesRecvFromServer'] = () => settings.BytesRecvFromServer ?? http.received
   return {
     api,
     snapshot: () => ({ destination: destination(), original, ms: api['MWG.ResolveHostViaDNS'](), nextHops }),

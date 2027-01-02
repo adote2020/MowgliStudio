@@ -35,7 +35,7 @@
 }
 .simTabs {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0 4px;
   padding: 5px 12px;
 }
@@ -93,12 +93,14 @@
 .simObject textarea { font: 13px/1.5 Jet, monospace; }
 .simObject textarea[aria-invalid=true] { border-color: var(--red); }
 .simExpanded input:disabled { opacity: .55; }
-@container (max-width: 340px) {
-  .simTabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
+.internetCode textarea { font: 13px/1.5 Jet, monospace; }
+.internetExample .select { display: flex; width: 100%; }
+.internetStatus label { min-width: 0; }
+.simExpanded .simHeading { flex-wrap: wrap; }
+.simExpanded .simHeading .textBtn, .simHeading code { font-size: 12px; }
 @container (max-width: 415px) {
   .simExpanded .fields { padding: 14px; }
-  .simPair { grid-template-columns: minmax(0, 1fr); }
+  .simPair:not(.internetStatus) { grid-template-columns: minmax(0, 1fr); }
   .simTabs { padding: 0 6px; gap: 2px; }
   .simTabs button { font-size: 12px; }
   .simRun { padding: 10px; }

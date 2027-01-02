@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { analyze, analyzePolicy } from '../src/language.js'
 import { createSimulation, simulate } from '../src/runtime.js'
 import { defaultConfigs } from '../src/configuration.js'
-import { defaults } from '../src/samples.js'
+import { singleCycle as defaults } from '../src/samples.js'
 import { ruleEvents } from '../src/ruleSettings.js'
 
 function run(program) {

@@ -1,6 +1,8 @@
 import { currentLanguage, tr } from './i18n.js'
 import { CloudFields } from './CloudFields.jsx'
 import { ExecutionFields } from './ExecutionFields.jsx'
+import { InternetFields } from './InternetFields.jsx'
+import { autoResponse, isResponseCycle } from './internet.js'
 import { coverageCsv, simulationLabels } from './coverage.js'
 import './simulator.css'
 import { sampleDNS } from './networkSimulation.js'
@@ -280,8 +282,9 @@ function HttpResult({ http }) {
   )
 }
 const simulatorTabs = {
-  request: 'Requête', client: 'Client', http: 'HTTP', context: 'Contexte',
-  cloud: 'Cloud', risk: 'Réputation', auth: 'Auth', properties: 'Propriétés',
+  request: 'Requête', http: 'HTTP', internet: 'Internet',
+  client: 'Client', auth: 'Auth', context: 'Contexte',
+  cloud: 'Cloud', risk: 'Réputation', properties: 'Propriétés',
 }
 export function Simulator({ ctx, setCtx, result, go, close, run, chooseCategories, chooseMedia, chooseNetwork, tab, selectTab, configuredId }) {
   const categories = simulatedCategories(ctx)
@@ -296,8 +299,10 @@ export function Simulator({ ctx, setCtx, result, go, close, run, chooseCategorie
     </span>
   )
   const [label, Mark] = decisions[result?.decision] || []
-  const response =
-    ctx.trigger === 'Web.Response' || (ctx.trigger === 'EmbeddedObject' && ctx.initial === 'Web.Response')
+  const response = isResponseCycle(ctx)
+  const internetShortcut = <button className="secondary simCloudShortcut" onClick={() => selectTab('internet')}>
+    <Globe size={16} />{tr('Internet local')} · {tr('Réponse')} HTTP {ctx.status}<ChevronRight size={14} />
+  </button>
   return (
     <aside className={tab ? 'simPanel simExpanded' : 'simPanel'}>
       <div className="panelTitle">
@@ -320,6 +325,11 @@ export function Simulator({ ctx, setCtx, result, go, close, run, chooseCategorie
             {ctx.trigger === 'EmbeddedObject' && (
               <label>{tr('Déclencheur initial')}{select('initial', triggers.slice(0, 2))}</label>
             )}
+            {ctx.trigger === 'Web.Request' && <label className="simFlag">
+              <input type="checkbox" checked={autoResponse(ctx)} onChange={e => set('autoResponse')(e.target.checked)} />
+              {tr('Simuler automatiquement Web.Response')}
+            </label>}
+            {(!tab || response || autoResponse(ctx)) && internetShortcut}
             <label>{tr('URL cible')}{input('url', Globe)}</label>
             <details className="simClock">
               <summary>
@@ -401,8 +411,10 @@ export function Simulator({ ctx, setCtx, result, go, close, run, chooseCategorie
             </label>
             <small id="userGroupsHint">{tr('Groupes AD séparés par des virgules ou des retours à la ligne.')}</small>
           </>}
+          {tab === 'internet' && <InternetFields ctx={ctx} setCtx={setCtx} />}
           {(!tab || tab === 'http') && <>
-            {response && <label>{tr('Statut HTTP')}{input('status')}</label>}
+            {tab && internetShortcut}
+            {!tab && response && <label>{tr('Statut HTTP')}{input('status')}</label>}
             <details open={!!tab}>
               <summary>
                 <ChevronRight />
@@ -413,7 +425,7 @@ export function Simulator({ ctx, setCtx, result, go, close, run, chooseCategorie
                 <textarea rows={3} value={ctx.headers} onChange={(e) => set('headers')(e.target.value)} />
                 <small>Cookie: lang=fr; theme=dark</small>
               </label>
-              {response && (
+              {!tab && response && (
                 <label>
                   {tr('Réponse')}
                   <textarea
@@ -434,7 +446,7 @@ export function Simulator({ ctx, setCtx, result, go, close, run, chooseCategorie
                   onChange={(e) => set('requestBody')(e.target.value)} />
                 {ctx.method === 'POST' && <small>application/x-www-form-urlencoded · lang=fr&amp;id=42</small>}
               </label>
-              {response && <label>
+              {!tab && response && <label>
                 {tr('Corps de la réponse')}
                 <textarea rows={4} spellCheck={false} value={ctx.responseBody}
                   onChange={(e) => set('responseBody')(e.target.value)} />
@@ -459,6 +471,7 @@ export function Simulator({ ctx, setCtx, result, go, close, run, chooseCategorie
         {(!tab || result) && <div className="resultSection">
           <div className="sectionTitle">
             {tr('Résultat')}{' '}
+            {result?.trigger && <small>{result.trigger}</small>}
             {result && (
               <small>
                 <Clock3 size={12} />

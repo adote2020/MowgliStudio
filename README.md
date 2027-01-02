@@ -292,7 +292,7 @@ VECTOR<STRING> sites
 
 Importer [audit.mwg](exemples/root-policy/audit.mwg) puis [test.mwg](exemples/root-policy/test.mwg) avec **Fichier → Importer un fichier…**. Simuler **test.mwg**. La routine Audit incrémente le compteur et ajoute le domaine à chaque appel. Après les deux appels, la console affiche `2` et le vecteur contenant deux fois le domaine. Relancer la simulation pour vérifier que le compteur repart de zéro.
 
-- Les déclarations sont évaluées dans l’ordre, une seule fois par simulation, avant le code du fichier actif. Elles peuvent utiliser le contexte HTTP, les listes SSE et les variables déclarées plus haut. **Simuler** dans l’onglet Root Policy permet de vérifier uniquement l’initialisation.
+- Les déclarations sont évaluées dans l’ordre, une fois par cycle, avant le code du fichier actif. Elles peuvent utiliser le contexte HTTP, les listes SSE et les variables déclarées plus haut. **Simuler** dans l’onglet Root Policy permet de vérifier uniquement l’initialisation.
 - Une règle lit et modifie une globale directement par son nom. Gardez les décisions de filtrage, les affectations et les routines dans les fichiers de règles.
 - Pour partir d’une liste existante, choisir **Insérer une liste** puis **Déclaration**. Par exemple, `VECTOR<STRING> sites = list_DomaineBlacklist` initialise une copie de la liste. Une routine peut ensuite écrire `sites = Add(sites, MWG.Url.Host)`. Pour une MAP, utiliser par exemple `MAP<STRING,STRING> roles = MWG.GetMapByName("Rôles proxy")` puis `roles = Set(roles, "IT", "autorisé")`. Les changements de la simulation ne modifient pas les listes SSE enregistrées.
 - La complétion signale les variables de Root Policy. Les panneaux **Variables** et **Débogage** les identifient par la mention **Globale**. Un clic sur une erreur d’initialisation ouvre la ligne concernée dans Root Policy.
@@ -360,7 +360,7 @@ Pour du code sans en-tête, la première modification d’un critère crée une 
 
 **Standalone Rule** affiche les règles racines qui n’appartiennent à aucun Ruleset. Dès qu’une règle rejoint un groupe, elle s’affiche dans celui-ci avec ses enfants. Un même fichier peut être référencé par plusieurs groupes. Retirer la règle de son dernier groupe ou supprimer ce groupe la fait réapparaître dans **Standalone Rule** sans supprimer son code.
 
-Le simulateur vérifie d’abord les critères du groupe, puis ceux des règles. Il initialise la Root Policy une seule fois et partage la transaction entre les membres. Il exécute chaque règle de haut en bas, enfants compris, avant de passer à la suivante. Une décision terminale, un arrêt ou une erreur interrompt le parcours. Si une règle membre devient enfant, elle ne s’exécute plus séparément à la racine. Le groupe conserve sa place pour le cas où elle redeviendrait une racine.
+Le simulateur vérifie d’abord les critères du groupe, puis ceux des règles. Il initialise la Root Policy une fois par cycle et partage la transaction entre les membres. Il exécute chaque règle de haut en bas, enfants compris, avant de passer à la suivante. Une décision terminale, un arrêt ou une erreur interrompt le parcours. Si une règle membre devient enfant, elle ne s’exécute plus séparément à la racine. Le groupe conserve sa place pour le cas où elle redeviendrait une racine.
 
 Le nom, les critères et l’ordre des Rulesets sont enregistrés dans le navigateur et dans l’export du projet complet. L’export d’un fichier `.mwg` conserve les critères de sa routine.
 
@@ -437,7 +437,7 @@ Après un déplacement, vérifiez que les règles qui déclarent des variables p
 
 Studio modifie les `INCLUDE` concernés et enregistre le projet. Le bouton **Annuler le déplacement** apparaît pendant sept secondes. Les cycles et les doublons sont refusés. Pour préserver la logique des conditions et des boucles, modifiez à la main les inclusions situées dans ces blocs. Dans un même fichier, l’ordre des routines racines suit leurs déclarations.
 
-Cliquez sur **▶ Simuler les règles autonomes** à droite de **Standalone Rule** pour parcourir uniquement les racines de cette section dans l’ordre affiché. Les références explicites par `CALL` et `INCLUDE` restent disponibles. La Root Policy est initialisée une seule fois. Une décision terminale interrompt le parcours. Hors Ruleset, le bouton **Simuler** de la barre d’outils reste limité au fichier actif et à ses appels et inclusions.
+Cliquez sur **▶ Simuler les règles autonomes** à droite de **Standalone Rule** pour parcourir uniquement les racines de cette section dans l’ordre affiché. Les références explicites par `CALL` et `INCLUDE` restent disponibles. La Root Policy est initialisée une fois par cycle. Une décision terminale interrompt le cycle courant. Hors Ruleset, le bouton **Simuler** de la barre d’outils reste limité au fichier actif et à ses appels et inclusions.
 
 ### Créer une règle enfant
 
@@ -604,7 +604,8 @@ Cliquer sur la fiole dans la barre de gauche ou choisir **Affichage → Simulate
 |---|---|
 | Requête | Déclencheur, URL cible, horloge, catégories, types de média et méthode HTTP |
 | Client | IP, nom d’hôte, réseau et DNS, SCP, authentification et groupes |
-| HTTP | En-têtes, corps, statut en réponse, version et proxy |
+| HTTP | En-têtes et corps de la requête, version et proxy |
+| Internet | Statut, en-têtes et corps de la réponse locale, huit exemples |
 | Contexte | Exécution, processus, progression, erreurs et données du client |
 | Auth | Session, échec, IAM, SAML, MCP et identification IP |
 | Propriétés | Valeurs de transaction, configurations et résultats par paramètres |
@@ -620,6 +621,38 @@ Pour un essai, dans un contexte neuf, choisir **Cloud → Insérer un exemple**,
 - La source **Réseau et DNS** utilise la base locale. **Cloud** et **DCC** remplacent cette source pour la cible. Les noms `MWG.UrlCategorizedByCloundLookup` et `MWG.ApplicationHasUnverifiedRisc` respectent le catalogue. La procédure `RBI.ApplyRiskyWebSettings` consigne uniquement les options dans la trace.
 
 Dans **Aide → Référence MOWGLI**, cliquer sur **Exporter la couverture (CSV)**. Le fichier contient les signatures visibles avec leur type, leur valeur de retour et leur statut. Effacer les filtres pour obtenir le catalogue complet.
+
+### Simuler l’aller-retour Web
+
+Avec **Requête → Web.Request**, la case **Simuler automatiquement Web.Response** est cochée par défaut. La règle active, les règles autonomes ou le Ruleset sélectionné sont évalués pour la requête, puis pour la réponse de l’onglet **Internet**. Les critères sont vérifiés à chaque passage. Une routine `ON ANY` peut donc s’exécuter deux fois.
+
+- `MWG.Block()` pendant la requête empêche tout passage en réponse. `MWG.Allow()` et `MWG.Exit()` terminent le cycle courant. Une règle de réponse peut encore bloquer la transaction. Une redirection ou une réponse générée localement termine la simulation sans contacter le serveur simulé.
+- L’URL, les en-têtes de requête modifiés, l’identité, les groupes, les propriétés et les variables temporaires restent accessibles. La Root Policy est réévaluée par cycle pour actualiser les valeurs comme `STRING cycleName = Trigger()`. Pour éviter de réinitialiser une valeur à la réponse, placer son initialisation dans `IF Trigger() == "Web.Request" THEN { … }`.
+- La console, le débogueur et le parcours distinguent les deux cycles. Pour arrêter une routine uniquement au retour, utiliser la condition de point d’arrêt `Trigger() == "Web.Response"`.
+
+Essayer [Aller_Retour.mwg](exemples/Aller_Retour.mwg) avec la réponse **403 · Accès refusé**. La requête est autorisée, puis la règle bloque la réponse. Avec l’URL `https://blocked.example/`, le blocage intervient dès la requête. Décocher la case pour tester uniquement la requête ou choisir directement `Web.Response` pour tester uniquement la réponse. Le projet conserve ce choix.
+
+### Simuler une réponse Internet
+
+1. Ouvrir la fiole à gauche, puis **Internet**. Dans **Insérer un exemple**, choisir **200 · API JSON**. L’insertion conserve l’aller-retour automatique ou un objet intégré déjà associé à une réponse. Sinon elle sélectionne `Web.Response`.
+2. Ouvrir [Internet_Local.mwg](exemples/Internet_Local.mwg) et lancer la simulation. La règle affiche le statut, le type MIME, le cookie `lang`, la taille en octets et la valeur `alice` du champ `user`.
+3. Choisir **403 · Accès refusé** et relancer. La même règle bloque la réponse. Déplier **Résultat → Transaction HTTP** pour voir les en-têtes et le corps après le passage des règles.
+
+Pour votre propre scénario, cliquer sur **Activer Web.Response** si nécessaire. Saisir un statut entre 100 et 599, un en-tête par ligne et un corps UTF-8. Le format HTML, JSON ou texte met à jour `Content-Type`. Plusieurs lignes `Set-Cookie` sont possibles. Un avertissement signale un JSON incorrect et conserve le texte brut. Le simulateur ne contacte aucun serveur et n’exécute aucun script HTML.
+
+```mowgli
+STRING cycleName = Trigger()
+IF cycleName == "Web.Response" THEN {
+    DEBUG(MWG.StatusCode(MWG.Response()))
+    DEBUG(MWG.Get(MWG.Headers(MWG.Response()), "Content-Type"))
+    DEBUG(MWG.BodyAsString(0, MWG.BodySize()))
+}
+```
+
+- `Trigger()` renvoie `Web.Response` et `MWG.CycleName()` renvoie `Response`. Pour un objet intégré, vérifier `InitialTrigger()`. La réponse devient accessible au début du cycle `Web.Response`.
+- Le serveur local calcule `Content-Length` en l’absence de cette valeur et de `Transfer-Encoding`. Les réponses à HEAD et les statuts 1xx, 204 et 304 ignorent le corps. Les modifications par les règles durent une simulation. L’export du projet conserve les champs saisis.
+- Une sélection explicite de types de média prime sur `Content-Type` pour `MediaType.Ensured()`. Une mesure réseau explicite prime sur la taille initiale du corps pour `MWG.BytesRecvFromServer()`.
+- L’extraction du texte HTML et la détection de langue sont approximatives. Le corps est disponible immédiatement, sans décompression ni ouverture d’archive. `MWG.BodyWordCount` compte les occurrences littérales non superposées.
 
 ### Tester le contexte, l’authentification et les propriétés
 

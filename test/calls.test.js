@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { analyze, analyzeProject } from '../src/language.js'
 import { simulate } from '../src/runtime.js'
-import { defaults, examples } from '../src/samples.js'
+import { singleCycle as defaults, examples } from '../src/samples.js'
 import { makeList } from '../src/lists.js'
 
 const main = 'test.mwg'

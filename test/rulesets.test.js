@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { analyzePolicy, analyzeProject, analyzeStandalone, ROOT_POLICY, rulesetVariables } from '../src/language.js'
 import { simulate } from '../src/runtime.js'
-import { defaults } from '../src/samples.js'
+import { singleCycle as defaults } from '../src/samples.js'
 import {
   headerChanges,
   toggleEvent,

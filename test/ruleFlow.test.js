@@ -5,7 +5,7 @@ import { analyzePolicy, analyzeProject, analyzeStandalone, ROOT_POLICY } from '.
 import { importProject } from '../src/project.js'
 import { createSimulation, simulate } from '../src/runtime.js'
 import { layoutFlow } from '../src/ruleFlow.js'
-import { defaults } from '../src/samples.js'
+import { singleCycle as defaults } from '../src/samples.js'
 
 const project = importProject(readFileSync(new URL('../exemples/parcours.mowgli.json', import.meta.url), 'utf8'))
 const demo = analyzePolicy(project.files, project.lists, new Map(), project.configs, project.rulesets[0])
@@ -18,7 +18,7 @@ function run(files) {
 
 test('Exemple importable · appels, enfants différés, lignes et hiérarchie du Ruleset', () => {
   assert.deepEqual(demo.issues, [])
-  const result = simulate(demo, project.ctx)
+  const result = simulate(demo, { ...project.ctx, autoResponse: false })
   assert.equal(result.decision, 'allowed')
   assert.deepEqual(names(result), ['Web', 'Journal', 'Acces', 'Identite', 'Domaine', 'Decision'])
   const { nodes } = result.flow

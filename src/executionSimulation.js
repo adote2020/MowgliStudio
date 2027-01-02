@@ -79,7 +79,7 @@ export function executionAPI(ctx, state, username, client, trace) {
   state.inError = ctx.trigger === 'Error'
   state.progress = c.progress
   state.trickling = c.trickling
-  const initial = ctx.trigger === 'EmbeddedObject' ? ctx.initial : ctx.trigger
+  const initial = () => ctx.trigger === 'EmbeddedObject' ? ctx.initial : ctx.trigger
   const methods = new Map()
   const tenants = new Map(Object.entries(c.tenants).map(([key,value]) => [domain(key), value]))
   let method = ctx.authenticationMethod ?? 'SWPS'
@@ -93,9 +93,9 @@ export function executionAPI(ctx, state, username, client, trace) {
   }
   return {
     Trigger: () => state.inError ? 'Error' : ctx.trigger,
-    InitialTrigger: () => initial,
+    InitialTrigger: initial,
     'MWG.CycleName': () => cycle(ctx.trigger),
-    'MWG.CycleTopName': () => cycle(initial),
+    'MWG.CycleTopName': () => cycle(initial()),
     'Utils.IsInPreRun': () => !!state.prerun,
     'MWG.PolicyExecutionDuration': () => c.duration,
     'MWG.PolicyExecutionError': () => state.error,
