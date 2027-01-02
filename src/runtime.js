@@ -21,6 +21,7 @@ import { ROOT_POLICY, breakpointExpression } from './language.js'
 import { writeLocations } from './watch.js'
 import { jsonAPI } from './jsonSimulation.js'
 import { conversionAPI, networkAPI, InternalVariant, convertVariant } from './dataSimulation.js'
+import { privateAppAPI, privateAppMethods } from './privateApps.js'
 import { transferMatch, transferType } from './fileTransfers.js'
 import { wildcard, validSmartMatch, smartEntry, matchContext, listSearchAPI } from './listMatches.js'
 import { coveredBy, inRange, lookups, resolveList, listValue } from './lists.js'
@@ -197,6 +198,7 @@ function localAPI(c, stop, trace, compileRegex, configs = [], state = {}) {
     ...executionAPI(c, state, () => username, clientInfo.value, trace),
     ...http.api,
     ...engineAPI(c, http, trace),
+    ...privateAppAPI(c, http, trace, state.record),
     ...network.api,
     ...cloudAPI(c, http, configs.find(config => config.id === cloudServiceId)?.value, trace),
     ...dateAPI(c),
@@ -345,6 +347,7 @@ const executionMethods = new Set(Object.keys(executionAPI(defaults, {}, () => ''
 const configurable = new Set([
   ...[...executionMethods].filter(name => !interpreterCalls.has(name)),
   ...cloudMethods,
+  ...privateAppMethods.filter(name => !['UCE.ContainsProfile','UCE.ApplyTagID','UCE.MarkForRBI'].includes(name)),
   ...networkFunctions,
   'DateTime.DayOfMonth', 'DateTime.DayOfWeek', 'DateTime.DayOfYear', 'DateTime.GetLocalTimezoneOffset',
   'MWG.DayOfMonthIsInRange', 'MWG.DayOfWeekIsInRange', 'MWG.DayOfYearIsInRange', 'MWG.GMTTimeIsInRange',
@@ -362,6 +365,7 @@ const configurable = new Set([
   'MWG.Url', 'MWG.CommandName', 'MediaType.Ensured', 'MediaType.NotEnsured', 'Trigger', 'InitialTrigger',
 ])
 const approximations = new Set([
+  'UCE.MarkForRBI',
   'MWG.IsSmartMatchStringValid', 'MWG.CacheListMatchInfo', 'MWG.StoreListMatchInfo',
   'MWG.GetPropertyValueWithConfig', 'MWG.SetErrorHandler', 'Error.Throw', 'MWG.LoggingSetStorageRegion',
   'MWG.SAMLCreateAuthnRequest', 'MWG.SAMLParseAuthnResponse', 'MWG.GetSAMLConfiguration',
@@ -760,9 +764,8 @@ function* interpret(program, ctx, control) {
     if (args[0]?.type === 'MWG.InternalVariant' && name.startsWith('To'))
       return convertVariant(node.type, params[0], display, blank)
     if (name === 'DEBUG') {
-      const text = args[0].type === 'MWG.InternalVariant' && params[0] === undefined
-        ? tr('invalide')
-        : api.ToString(params[0])
+      const text = params[0] !== undefined ? api.ToString(params[0])
+        : args[0].type === 'UCE.PrivateApp' ? 'NULL' : tr('invalide')
       const title = 'DEBUG · ' + (text === '' ? '""' : text)
       trace(title, snapshot(title), 'debug')
       return
@@ -864,7 +867,7 @@ function* interpret(program, ctx, control) {
     if (n.kind === 'declare' && (globalNames.has(n.name) || program.bindings?.exported.has(n.t.from)))
       shared.add(n.name)
     if (n.sorted && Array.isArray(value)) value = sortVector([...value], true)
-    const str = display(value) ?? tr('invalide')
+    const str = n.type === 'UCE.PrivateApp' && value === undefined ? 'NULL' : display(value) ?? tr('invalide')
     if (str.length > 100000) throw Error(tr('Valeur trop volumineuse.'))
     env.set(n.name, value)
     const info = { name: n.name, type: n.type, value: shorten(str) }

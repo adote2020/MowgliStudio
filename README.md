@@ -610,6 +610,7 @@ Cliquer sur la fiole dans la barre de gauche ou choisir **Affichage → Simulate
 | Internet | Statut, en-têtes et corps de la réponse locale, huit exemples |
 | Contexte | Exécution, processus, progression, erreurs et données du client |
 | Auth | Session, échec, IAM, SAML, MCP et identification IP |
+| UCE | Applications privées, détection par domaine, profils du terminal et tag initial |
 | Moteurs | Antivirus, DLP, RBI et SSL / TLS, par cycle ou pour tous les cycles |
 | Propriétés | Valeurs de transaction, configurations et résultats par paramètres |
 | Cloud | Service et application, catégories, score de risque, activité et groupes |
@@ -624,6 +625,25 @@ Pour un essai, dans un contexte neuf, choisir **Cloud → Insérer un exemple**,
 - La source **Réseau et DNS** utilise la base locale. **Cloud** et **DCC** remplacent cette source pour la cible. Les noms `MWG.UrlCategorizedByCloundLookup` et `MWG.ApplicationHasUnverifiedRisc` respectent le catalogue. La procédure `RBI.ApplyRiskyWebSettings` consigne uniquement les options dans la trace.
 
 Dans **Aide → Référence MOWGLI**, cliquer sur **Exporter la couverture (CSV)**. Le fichier contient les signatures visibles avec leur type, leur valeur de retour et leur statut. Effacer les filtres pour obtenir le catalogue complet.
+
+### Applications privées UCE
+
+Dans **Simulateur → UCE**, choisir **Ajouter** pour créer une application fictive. Renseigner un nom, un identifiant unique, un domaine et un protocole. Les groupes, le connecteur et l’identifiant TLS sont facultatifs. Les cases à cocher définissent l’accès par navigateur, le double chiffrement, le routage persistant et le marquage RBI initial. Après création, Studio sélectionne l’application sans changer l’URL. Le crayon permet de la modifier et la corbeille de la supprimer.
+
+Pour tester [Applications_Privees.mwg](exemples/Applications_Privees.mwg), lancer une simulation **Web.Request** et changer d’application dans la liste.
+
+| Exemple | Domaine | Comportement de la règle de démonstration |
+|---|---|---|
+| Atlas RH | `rh.example.org` | Accès navigateur autorisé, double chiffrement activé |
+| Orion Finance | `finance.example.org` | Accès autorisé, marquage RBI déjà actif |
+| Forge Git | `git.example.org` | Accès navigateur bloqué, protocole SSH |
+| Nova Lab | `*.lab.example.org` | Accès autorisé, routage persistant activé |
+
+En **Détection par domaine**, `UCE.GetPrivateApp()` lit l’hôte de l’URL courante, y compris après une réécriture. Le domaine exact a priorité, puis le suffixe le plus précis. `*.lab.example.org` correspond à `test.lab.example.org` et exclut `lab.example.org`. Le port, le chemin et le protocole ne participent pas à la détection locale. Choisir **Aucune application** pour forcer le cas public. Sans correspondance, `app == NULL` vaut `TRUE` et `UCE.IsPrivateApp(app)` vaut `FALSE`.
+
+Les **Profils du terminal** sont séparés par des virgules. Avec `Managed`, la règle de démonstration conserve le marquage initial. Sinon, elle appelle `UCE.MarkForRBI(app)`. Le marquage du moteur RBI peut également activer cet indicateur. Le tag défini avec `UCE.ApplyTagID` et le marquage temporaire persistent entre routines et jusqu’à la réponse Web. Chaque nouvelle simulation repart des valeurs configurées.
+
+Le projet conserve le catalogue, les profils et le choix de simulation. **Réinitialiser le contexte** conserve les applications et rétablit la détection automatique. Aucun connecteur, certificat ou navigateur distant n’est sollicité.
 
 ### Simuler les moteurs de sécurité
 

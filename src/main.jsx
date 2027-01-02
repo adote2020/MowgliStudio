@@ -1,6 +1,7 @@
 import { currentLanguage, languages, setLanguage, tr } from './i18n.js'
 import { ExplorerPanel } from './ExplorerPanel.jsx'
 import { NetworkEditor, networkDialog } from './NetworkEditor.jsx'
+import { PrivateAppEditor, newAppTitle, editAppTitle } from './PrivateApps.jsx'
 import { ProjectSearch } from './ProjectSearch.jsx'
 import { TodoTree } from './TodoTree.jsx'
 import { formatChanges, indentSizes } from './format.js'
@@ -282,6 +283,7 @@ function Workspace({ existing, importedName, replace }) {
   const [ctx, setCtx] = useState(() => ({ ...defaults, ...existing?.ctx }))
   const [groups, setGroups] = useState(existing?.rulesets ?? [])
   const [editingGroup, setEditingGroup] = useState(null)
+  const [editingApp, setEditingApp] = useState(null)
   const [scope, setScope] = useState(null)
   const [lists, setLists] = useState(() => upgradeLists(existing?.lists || []))
   const [incoming, setIncoming] = useState(null)
@@ -1046,6 +1048,10 @@ function Workspace({ existing, importedName, replace }) {
       chooseCategories={() => modal(categoryDialog)}
       chooseMedia={() => modal(mediaDialog)}
       chooseNetwork={() => modal(networkDialog)}
+      editApp={app => {
+        setEditingApp(app)
+        modal(app ? editAppTitle : newAppTitle)
+      }}
       ctx={ctx}
       setCtx={(c) => {
         invalidate()
@@ -1756,6 +1762,8 @@ function Workspace({ existing, importedName, replace }) {
           title={tr(dialog)}
           close={close}
           wide={[
+            newAppTitle,
+            editAppTitle,
             'Générer une règle',
             'Référence MOWGLI',
             rulesetTitle,
@@ -1772,6 +1780,12 @@ function Workspace({ existing, importedName, replace }) {
               save={saveGroup}
               close={close}
             />
+          ) : dialog === newAppTitle || dialog === editAppTitle ? (
+            <PrivateAppEditor initial={editingApp} data={ctx.uce} configs={configs} close={close} apply={uce => {
+              invalidate()
+              setCtx({ ...ctx, uce })
+              close()
+            }} />
           ) : dialog === networkDialog ? (
             <NetworkEditor ctx={ctx} close={close} apply={next => {
               invalidate()
@@ -1912,7 +1926,7 @@ function Workspace({ existing, importedName, replace }) {
                   ))}
               {dialog === 'À propos' && (
                 <>
-                  <b>Mowgli Studio · 0.34.0</b>
+                  <b>Mowgli Studio · 0.35.0</b>
                   <p>
                     {tr('IDE indépendant pour le langage de politique Skyhigh SSE. Les fichiers et les paramètres sont enregistrés dans ce navigateur. Utilisez Fichier → Exporter le projet pour les partager ou les sauvegarder.')}
                   </p>

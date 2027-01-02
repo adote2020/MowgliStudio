@@ -8,6 +8,22 @@ import { analyzeProject, ROOT_POLICY } from '../src/language.js'
 import { simulate } from '../src/runtime.js'
 import { responseExamples, withExample } from '../src/internet.js'
 import { exampleTransfers, transferType } from '../src/fileTransfers.js'
+import { uceDefaults } from '../src/privateApps.js'
+
+test('Le projet conserve les applications privées, les profils et le choix manuel UCE', () => {
+  const project = workspace()
+  const app = { ...uceDefaults.apps[0], id:'custom', name:'Tempo', domain:'tempo.example.org' }
+  const uce = { apps:[app], selected:app.id, profiles:['Managed'], tagId:42 }
+  project.ctx.uce = uce
+  const text = exportProject(project)
+  assert.deepEqual(importProject(text).ctx.uce, uce)
+  const bad = JSON.parse(text)
+  bad.simulation.uce.apps.push(app)
+  assert.throws(() => importProject(JSON.stringify(bad)), /identifiant/)
+  assert.throws(() => exportProject({ ...project, ctx:bad.simulation }), /identifiant/)
+  project.ctx.uce = { ...uceDefaults, apps:[] }
+  assert.deepEqual(importProject(exportProject(project)).ctx.uce.apps, [])
+})
 
 test('Les associations de transferts sont exportées et validées à la restauration', () => {
   const project = workspace()

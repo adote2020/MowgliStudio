@@ -10,6 +10,7 @@ import { restoreRulesets } from './ruleSettings.js'
 import { indentSizes } from './format.js'
 import { categoryMapping } from './dataSimulation.js'
 import { simulationClock } from './dateSimulation.js'
+import { validateUCE } from './privateApps.js'
 import { validateCloud } from './cloudSimulation.js'
 import { executionSettings } from './executionSettings.js'
 import { validateEngines } from './engineSettings.js'
@@ -21,6 +22,7 @@ export const projectExtension = '.mowgli.json'
 export const fontSizes = [12, 13, 14, 15, 16, 18, 20]
 
 export function exportProject({ files, file, tabs, lists, configs, ctx, settings, rulesets }) {
+  if (ctx?.uce !== undefined) validateUCE(ctx.uce)
   if (ctx?.execution !== undefined) executionSettings(ctx.execution)
   if (ctx?.engines !== undefined) validateEngines(ctx.engines)
   // Les onglets ne sont qu'une vue du projet. Les fichiers fermés peuvent aussi être appelés.
@@ -124,6 +126,7 @@ function restoreContext(sim) {
     executionSettings(sim.execution)
     ctx.execution = sim.execution
   }
+  if (sim.uce !== undefined) ctx.uce = validateUCE(sim.uce)
   if (sim.cloud !== undefined) ctx.cloud = validateCloud(sim.cloud)
   if (sim.network !== undefined) ctx.network = validateNetwork(sim.network)
   if (sim.gtiMapping !== undefined) {

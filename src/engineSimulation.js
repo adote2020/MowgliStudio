@@ -7,7 +7,7 @@ const locations = { headers:1, body:2, both:3 }
 const severity = ['Info','Warning','Minor','Major','Critical']
 export function engineConfigured(ctx, name) {
   const engine = name.includes('DLP') ? 'dlp'
-    : /^(RBI|UCE)\./.test(name) ? 'rbi'
+    : /^RBI\./.test(name) ? 'rbi'
     : /^MWG\.(BodyInfected|MalwareProbability|VirusNames|AVMitreTags|Antimalware)/.test(name) ? 'av' : 'ssl'
   const scope = isResponseCycle(ctx) ? 'response' : 'request'
   return Boolean(ctx.engines?.[scope]?.[engine] || ctx.engines?.common?.[engine])
@@ -35,8 +35,7 @@ export function engineAPI(ctx, http, trace) {
   const av = () => read('av')
   const rbi = () => read('rbi')
   const tls = () => read('ssl')
-  let clientApplied = false, marked = false
-  const app = { name:'Local' }
+  let clientApplied = false
   const classifier = { calls:0, bypass:[] }
   let customBody, customScope
   function scan(kind, text, mask = locations.body, target) {
@@ -117,9 +116,6 @@ export function engineAPI(ctx, http, trace) {
     'RBI.HasUserIsolateAllSeat': () => rbi().seat,
     'RBI.LicensedFullIsolationSeats': () => rbi().licenses,
     'RBI.GetIsolateAllSeatInfo': () => ({ licensed:rbi().licenses, used:rbi().used, assigned:rbi().seat }),
-    'UCE.GetPrivateApp': () => app,
-    'UCE.IsMarkedForRBI': () => marked || rbi().marked,
-    'UCE.MarkForRBI': () => { marked = true; action('UCE.MarkForRBI') },
 
     'MWG.CreateCertificateAuthorityList': () => [],
     'MWG.IsSSLClientContextApplied': () => clientApplied || tls().applied,
@@ -178,7 +174,7 @@ export const engineMethods = new Set(Object.keys(engineAPI({},{})))
 export function engineStatus(name, result) {
   if (result === 'VOID' || name.startsWith('MWG.ServerChain') || name.startsWith('DLP.Scan') ||
       name.startsWith('DLP.Severity') || ['MWG.HasMatchingCertificate','MWG.ServerHostAndCert','MWG.ServerOnlyCert',
-        'RBI.GetIsolateAllSeatInfo','UCE.GetPrivateApp','DLP.DLPServiceCallCount'].includes(name)) return 'partial'
+        'RBI.GetIsolateAllSeatInfo','DLP.DLPServiceCallCount'].includes(name)) return 'partial'
   if (['MWG.CreateCertificateAuthorityList','MWG.GetDLPClassifier','DLP.StartRoutine','DLP.HasAtLeast'].includes(name))
     return 'available'
   return 'configurable'

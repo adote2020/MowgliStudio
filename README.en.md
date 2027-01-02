@@ -620,6 +620,7 @@ Blue labels show the MOWGLI calls associated with each field. For example, `MWG.
 | Internet | Local response status, headers and body, eight examples |
 | Context | Execution, processes, progress, errors and customer data |
 | Auth | Session, failure, IAM, SAML, MCP and IP identification |
+| UCE | Private applications, domain detection, device profiles and initial tag |
 | Engines | Antivirus, DLP, RBI and SSL / TLS for one cycle or all cycles |
 | Properties | Transaction values, configurations and parameterized responses |
 | Cloud | Service and application, categories, risk score, activity and groups |
@@ -634,6 +635,25 @@ In a fresh context, choose **Cloud → Insert example** and run [Cloud_Risques.m
 - **Network and DNS** uses the local database. **Cloud** and **DCC** override this source for the target. The names `MWG.UrlCategorizedByCloundLookup` and `MWG.ApplicationHasUnverifiedRisc` follow the catalog. The `RBI.ApplyRiskyWebSettings` procedure only logs its options.
 
 Under **Help → MOWGLI reference**, click **Export coverage (CSV)** to get the visible signatures, their type, return value and status. Clear the filters to export the entire catalog.
+
+### UCE private applications
+
+Open **Simulator → UCE** and select **Add** to create a fictitious application. Enter a name, unique ID, domain and protocol. Application groups, connector and TLS configuration ID are optional. Checkboxes control browser access, double encryption, sticky routing and the initial RBI flag. Studio selects the new application and leaves the target URL unchanged. Use the pencil to edit an entry or the trash icon to delete it.
+
+Run [Applications_Privees.mwg](exemples/Applications_Privees.mwg) on **Web.Request** and switch between the sample applications.
+
+| Example | Domain | Demo rule behavior |
+|---|---|---|
+| Atlas RH | `rh.example.org` | Browser access allowed, double encryption enabled |
+| Orion Finance | `finance.example.org` | Access allowed, already marked for RBI |
+| Forge Git | `git.example.org` | Browser access blocked, SSH protocol |
+| Nova Lab | `*.lab.example.org` | Access allowed, sticky routing enabled |
+
+In **Detect by domain** mode, `UCE.GetPrivateApp()` reads the current URL host, including after a rewrite. Exact matches take priority, followed by the most specific wildcard suffix. `*.lab.example.org` matches `test.lab.example.org` and excludes `lab.example.org`. Local detection ignores the port, path and protocol. Select **No application** to force a public destination. Without a match, `app == NULL` returns `TRUE` and `UCE.IsPrivateApp(app)` returns `FALSE`.
+
+Separate **Device profiles** with commas. With the `Managed` profile, the demo preserves the initial RBI flag. Otherwise it calls `UCE.MarkForRBI(app)`. The RBI engine setting can also enable this flag. The tag set by `UCE.ApplyTagID` and temporary RBI marks persist across routines and through Web.Response. A new simulation starts with the configured values.
+
+The project saves the catalog, profiles and selection. Resetting the simulation context preserves the applications and restores automatic detection. Studio does not contact a remote connector, certificate service or browser.
 
 ### Simulate security engines
 

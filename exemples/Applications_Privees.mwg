@@ -1,0 +1,29 @@
+ROUTINE Private_Access ON (Web.Request) {
+    UCE.PrivateApp app = UCE.GetPrivateApp()
+    IF NOT UCE.IsPrivateApp(app) THEN {
+        DEBUG("Public")
+        END
+    }
+
+    DEBUG(UCE.Name(app))
+    DEBUG(UCE.ID(app))
+    DEBUG(UCE.AppGroups(app))
+    DEBUG(UCE.GetProtocol(app))
+    DEBUG(UCE.UsedConnector(app))
+    DEBUG(UCE.GetCertConfig(app))
+    DEBUG(UCE.DoubleEncrypt(app))
+    DEBUG(UCE.IsSticky(app))
+
+    VECTOR<UCE.DeviceProfile> profiles = UCE.GetClientDeviceProfiles()
+    IF NOT UCE.ContainsProfile(profiles, "Managed") THEN {
+        UCE.MarkForRBI(app)
+    }
+    DEBUG(UCE.IsMarkedForRBI(app))
+    IF UCE.GetBrowserAccess(app) THEN {
+        UCE.ApplyTagID(101)
+        DEBUG(UCE.GetTagID())
+        MWG.Allow("Browser access")
+    } ELSE {
+        MWG.Block("Browser access disabled")
+    }
+}

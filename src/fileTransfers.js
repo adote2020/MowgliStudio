@@ -1,3 +1,4 @@
+import { validDomain, hostname } from './domains.js'
 import { tr } from './i18n.js'
 import { mediaCount } from './mediaCatalog.js'
 import { normalizedMediaName } from './mediaSimulation.js'
@@ -7,14 +8,6 @@ export const exampleTransfers = [
   { domain: 'files.example.org', mediaType: 'application/pdf' },
   { domain: '*.example.org', mediaType: 'application/zip' },
 ]
-
-const hostname = value => value.trim().toLowerCase().replace(/\.$/, '')
-function validDomain(domain) {
-  if (domain === '*') return true
-  const host = domain.replace(/^\*\./, '')
-  return host.length <= 253 && host.split('.').every(part =>
-    /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(part))
-}
 
 export function validateTransfers(rows = []) {
   if (!Array.isArray(rows) || rows.length > 1000)

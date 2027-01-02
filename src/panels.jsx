@@ -1,6 +1,8 @@
 import { currentLanguage, tr } from './i18n.js'
 import { SimCaption } from './SimCaption.jsx'
 import { CloudFields } from './CloudFields.jsx'
+import { PrivateApps } from './PrivateApps.jsx'
+import { uceDefaults } from './privateApps.js'
 import { ExecutionFields } from './ExecutionFields.jsx'
 import { InternetFields } from './InternetFields.jsx'
 import { EngineFields } from './EngineFields.jsx'
@@ -286,9 +288,9 @@ function HttpResult({ http }) {
 const simulatorTabs = {
   request: 'Requête', http: 'HTTP', internet: 'Internet',
   client: 'Client', auth: 'Auth', context: 'Contexte',
-  cloud: 'Cloud', risk: 'Réputation', properties: 'Propriétés', engines: 'Moteurs',
+  cloud: 'Cloud', risk: 'Réputation', properties: 'Propriétés', uce: 'UCE', engines: 'Moteurs',
 }
-export function Simulator({ ctx, setCtx, result, go, close, run, chooseCategories, chooseMedia, chooseNetwork, tab, selectTab, configuredId }) {
+export function Simulator({ ctx, setCtx, result, go, close, run, chooseCategories, chooseMedia, chooseNetwork, editApp, tab, selectTab, configuredId }) {
   const categories = simulatedCategories(ctx)
   const media = [...(ctx.mediaTypes ?? []), ...(ctx.notEnsuredMediaTypes ?? []).map(type => type + ' (?)')]
   const { error: scpError } = parseClientInfo(ctx.scpClientInfo)
@@ -312,12 +314,13 @@ export function Simulator({ ctx, setCtx, result, go, close, run, chooseCategorie
         {tr('Simulateur')}
         <div className="spacer" />
         {!tab && <Icon icon={Maximize2} title={tr('Agrandir le simulateur')} onClick={() => selectTab()} />}
-        <Icon icon={RotateCcw} title={tr('Réinitialiser le contexte')} onClick={() => setCtx({ ...defaults })} />
+        <Icon icon={RotateCcw} title={tr('Réinitialiser le contexte')} onClick={() => setCtx(ctx.uce
+          ? { ...defaults, uce:{ ...uceDefaults, apps:ctx.uce.apps } } : { ...defaults })} />
         <Icon icon={X} title={tr('Masquer le simulateur')} onClick={close} />
       </div>
       {tab && <div className="simTabs">
         {Object.entries(simulatorTabs).map(([id, title]) =>
-          <button key={id} className={id === 'engines' ? 'engineTab' : undefined} aria-pressed={tab === id} title={tr(id === 'auth' ? 'Authentification' : title)}
+          <button key={id} className={id === 'engines' ? 'engineTab' : undefined} aria-pressed={tab === id} title={tr(id === 'auth' ? 'Authentification' : id === 'uce' ? 'Applications privées UCE' : title)}
             onClick={() => selectTab(id)}>{tr(title)}</button>)}
       </div>}
       <div className="simScroll" key={tab || 'compact'}>
@@ -366,6 +369,9 @@ export function Simulator({ ctx, setCtx, result, go, close, run, chooseCategorie
             </label>
             {!tab && <button className="secondary simCloudShortcut" onClick={() => selectTab('cloud')}>
               <Cloud size={16} />{tr('Cloud, réputation et risques')}<ChevronRight size={14} />
+            </button>}
+            {!tab && <button className="secondary simCloudShortcut" onClick={() => selectTab('uce')}>
+              <Network size={16} />{tr('Applications privées UCE')}<ChevronRight size={14} />
             </button>}
             {!tab && <button className="secondary simCloudShortcut" onClick={() => selectTab('engines')}>
               <ShieldCheck size={16} />{tr('Moteurs')} · AV, DLP, RBI, SSL<ChevronRight size={14} />
@@ -422,6 +428,7 @@ export function Simulator({ ctx, setCtx, result, go, close, run, chooseCategorie
           </>}
           {tab === 'internet' && <InternetFields ctx={ctx} setCtx={setCtx} />}
           {tab === 'engines' && <EngineFields value={ctx.engines} change={set('engines')} selectTab={selectTab} />}
+          {tab === 'uce' && <PrivateApps ctx={ctx} setCtx={setCtx} edit={editApp} />}
           {(!tab || tab === 'http') && <>
             {tab && internetShortcut}
             {!tab && response && <label><SimCaption field="status">{tr('Statut HTTP')}</SimCaption>{input('status')}</label>}

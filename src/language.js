@@ -226,6 +226,7 @@ function parse(src, lists, file, globals = [], configs = defaultConfigs, binding
       next()
       return { kind: 'literal', value: Number(s), type: 'NUMBER', t }
     }
+    if (!scope.has(s) && eat('NULL')) return { kind: 'literal', value: undefined, type: 'UCE.PrivateApp', t }
     if (eat('TRUE') || eat('FALSE')) return { kind: 'literal', value: s === 'TRUE', type: 'BOOLEAN', t }
     id()
     if (scope.has(s)) return { kind: 'var', name: s, type: variable(t), t }

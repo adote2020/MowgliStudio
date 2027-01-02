@@ -13,6 +13,13 @@ export const keywords =
     ' ',
   )
 export const help = {
+  'UCE.GetPrivateApp': 'Application sélectionnée dans Simulateur → UCE ou détectée par domaine. Renvoie NULL en l’absence de correspondance.',
+  'UCE.IsPrivateApp': 'Indique si une application privée a été détectée.',
+  'UCE.AppGroups': 'Groupes associés à cette application dans le catalogue UCE.',
+  'UCE.ContainsProfile': 'Recherche un profil du terminal sans tenir compte de la casse.',
+  'UCE.GetCertConfig': 'Identifiant de la configuration TLS du proxy inverse.',
+  'UCE.MarkForRBI': 'Marque cet accès pour isolation pendant la transaction simulée.',
+  'UCE.ApplyTagID': 'Définit le tag Shadow IT de la transaction simulée.',
   'MWG.MapInList': 'Renvoie la valeur de même indice que la première clé exacte.',
   'MWG.MapMatchInList': 'Renvoie la valeur du premier motif correspondant. Jokers locaux * et ?.',
   'MWG.IsSmartMatchStringValid': 'Vérifie la syntaxe locale des motifs, parenthèses et opérateurs AND, OR, NOT.',

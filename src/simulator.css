@@ -76,7 +76,25 @@
   font-weight: 600;
 }
 .simTabs button:hover { color: var(--text); }
-.simTabs .engineTab { grid-column: 1 / -1; }
+.simTabs .engineTab { grid-column: span 2; }
+.uceTools { justify-content: space-between; flex-wrap: wrap; }
+.uceSummary, .uceList { display: grid; gap: 7px; overflow-wrap: anywhere; min-width: 0; }
+.uceSummary { display: block; background: var(--raised); border-radius: 7px; padding: 11px 13px; line-height: 1.65; }
+.uceSummary small, .uceRow small { display: block; }
+.uceSummary button { font-size: 12px; margin-top: 5px; }
+.uceTools .secondary { height: 32px; font-size: 12px; }
+.uceRows { max-height: 320px; overflow: auto; }
+.uceRow { display: flex; align-items: center; gap: 5px; padding: 4px 0; border-bottom: 1px solid var(--border); }
+.uceRow > :first-child { flex: 1; min-width: 0; }
+.uceSelect { text-align: left; justify-content: space-between; padding: 7px 10px; line-height: 1.65; font-size: 13px; }
+.uceSelect span { min-width: 0; overflow-wrap: anywhere; }
+.uceSelect svg { flex-shrink: 0; }
+.uceSelect:hover { background: var(--hover); }
+.uceSelect[aria-pressed=true] { background: var(--active); color: var(--accent); }
+.uceEditor small { color: var(--muted); line-height: 1.5; }
+.uceEditor .pair { grid-template-columns: repeat(auto-fit, minmax(min(260px,100%),1fr)); }
+.uceEditor label:not(.simFlag) .simCaption { flex: 1; }
+.uceEditor .actions { margin-top: 0; flex-wrap: wrap; }
 .enginePicker { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
 .enginePicker button { padding: 9px 2px; color: var(--mid); font-size: 12px; }
 .enginePicker button[aria-pressed=true] { color: var(--accent); background: var(--active); font-weight: 600; }
